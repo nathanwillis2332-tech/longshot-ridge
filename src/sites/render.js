@@ -32,10 +32,10 @@ export class SiteRender {
   update() {
     for (const x of this.dirty) if (!x.updateRanges.length) { drop.call(x); this.dirty.delete(x); } // the blanked ranges are on the GPU
     if (this.todo?.length) { const t0 = performance.now(); do { const [e, l] = this.todo.shift(); this.build(e, l); } while (this.todo.length && performance.now() - t0 < 2.5); }
-    const w = this.ctx.camera.matrixWorld.elements, x = w[12], y = w[13], z = w[14], k = Math.max(.25, this.ctx.lodScale) * (this.ctx.settings.lodBias || 1), now = this.ctx.time, sync = this.ctx.freeCam || this.force != null; let budget = 1;
-    for (const c of this.chunks) { const s = c.s, d = Math.max(0, Math.hypot(s.center.x - x, s.center.y - y, s.center.z - z) - s.radius * .8) / k; let l = c.lod; if (d < LOD_DIST[0] * (l === 0 ? 1.12 : 1)) l = 0; else if (d < LOD_DIST[1] * (l <= 1 ? 1.12 : 1)) l = 1; else l = 2; if (this.force != null) l = this.force;
-      if (l === 0) c.used = now; else if (c.lods[0] && now - c.used > 25 && d > LOD_DIST[0] * 3) this.drop(c, 0);                                     // full detail only stays near the player
-      if (!c.lods[l]) { if (sync || budget-- > 0) this.build(c, l); else l = c.lods[1] ? 1 : c.lod; } else if (l === 1 && d < LOD_DIST[0] * 2 && !c.lods[0] && budget > 0 && k <= 1.5) { budget--; c.used = now; this.build(c, 0); }
+    const w = this.ctx.camera.matrixWorld.elements, x = w[12], y = w[13], z = w[14], pocket = this.ctx.settings.phone, near = LOD_DIST[0] * (pocket ? .65 : 1), k = Math.max(.25, Math.min(this.ctx.lodScale, pocket ? 6 : 14)) * (this.ctx.settings.lodBias || 1), now = this.ctx.time, sync = this.ctx.freeCam || this.force != null; let budget = 1;
+    for (const c of this.chunks) { const s = c.s, d = Math.max(0, Math.hypot(s.center.x - x, s.center.y - y, s.center.z - z) - s.radius * .8) / k; let l = c.lod; if (d < near * (l === 0 ? 1.12 : 1)) l = 0; else if (d < LOD_DIST[1] * (l <= 1 ? 1.12 : 1)) l = 1; else l = 2; if (this.force != null) l = this.force;
+      if (l === 0) c.used = now; else if (c.lods[0] && now - c.used > 25 && d > near * 3) this.drop(c, 0);                                     // full detail only stays near the player
+      if (!c.lods[l]) { if (sync || budget-- > 0) this.build(c, l); else l = c.lods[1] ? 1 : c.lod; } else if (l === 1 && d < near * 2 && !c.lods[0] && budget > 0 && k <= 1.5) { budget--; c.used = now; this.build(c, 0); }
       if (l !== c.lod || !c.lods[l].visible) { c.lod = l; for (let i = 0; i < 3; i++) if (c.lods[i]) c.lods[i].visible = i === l; } }
   }
   pouch(k = 1) { const H = this.head; if (H?.props?.pouch) { const m = new THREE.Mesh(merge(H, { nt: 0 }, [['pouch', 0, 0, 0, 0, 1.15, k, k, 1, 1, 1]], 0), this.material); m.castShadow = m.receiveShadow = true; m.name = 'fieldDressing'; return m; }

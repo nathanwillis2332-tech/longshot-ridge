@@ -10,6 +10,7 @@ import { Nav } from './core/nav.js';
 import { DynRes } from './core/dynres.js';
 import { loadPacks } from './core/pack.js';
 import { makeRng } from './core/noise.js';
+import { warmUp } from './core/warm.js';
 import { createPhysics } from './physics/physics.js';
 
 const q = new URLSearchParams(location.search);
@@ -40,6 +41,8 @@ const MODULES = [
 { const stop = (e) => { if (e.cancelable) e.preventDefault(); }, o = { passive: false, capture: true }; for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, stop, o); document.addEventListener('touchmove', stop2, o); let last = 0; document.addEventListener('touchend', (e) => { const ui = e.target?.closest?.('button,input,select,a,.sheet,.guns'); if (!ui && e.timeStamp - last < 400) stop(e); last = e.timeStamp; }, o); // already zoomed (a tab restored that way): asking for a fixed scale brings the page back
   const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]'), base = meta?.content; let busy = 0; const unzoom = () => { if (!vv || !meta || vv.scale < 1.02 || performance.now() < busy) return; busy = performance.now() + 700; meta.content = base + ',maximum-scale=1,minimum-scale=1'; setTimeout(() => { meta.content = base; scrollTo(0, 0); dispatchEvent(new Event('resize')); }, 320); }; vv?.addEventListener('resize', unzoom); vv?.addEventListener('scroll', unzoom); setInterval(unzoom, 1500);
   function stop2(e) { if (e.touches.length > 1 || !e.target?.closest?.('input,.sheet,.guns')) stop(e); } }
+// The system takes the graphics memory away when it runs short; the picture would freeze for good. Start again one level lower instead.
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; const next = { high: 'medium', medium: 'low' }[ctx.settings.quality]; let n = 0; try { n = +(sessionStorage.getItem('lr.lost') || 0); sessionStorage.setItem('lr.lost', String(n + 1)); if (next) localStorage.setItem('lr.quality', next); } catch {} const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;text-align:center;padding:24px;background:#0b0e12;color:#eef2f6;font:15px/1.5 Helvetica Neue,Arial,sans-serif'; d.textContent = n < 3 ? 'The graphics memory ran out. Starting again with lighter graphics.' : 'This device ran out of graphics memory. Close other tabs and apps, then reload.'; document.body.append(d); if (n < 3) setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('q'); location.replace(u.href); }, 1400); });
 
 async function boot() {
   ctx.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -66,7 +69,7 @@ async function boot() {
   ctx.draw = (dt = 1 / 60) => { ctx.lodScale = Math.tan(25 * Math.PI / 180) / Math.tan(ctx.camera.fov * Math.PI / 360) * (ctx.shed >= 3 ? 0.7 : ctx.shed >= 2 ? 0.85 : 1); for (const [n] of MODULES) ctx.mods[n]?.preRender?.(dt); ctx.frame++; if (ctx.pipeline) ctx.pipeline.render(dt); else { ctx.renderer.render(ctx.scene, ctx.camera); } };
   /** Headless helper: run n seconds at 60 Hz without drawing. */
   ctx.advance = (sec, step = 1 / 60) => { const n = Math.round(sec / step); for (let i = 0; i < n; i++) ctx.update(step); };
-  ctx.update(1 / 60); ctx.assets.pack?.release(); document.getElementById('load')?.remove();
+  ctx.update(1 / 60); if (!q.has('nowarm')) { const p = document.querySelector('#load p'); if (p) p.textContent = 'Getting ready'; try { await warmUp(ctx); } catch (e) { console.warn('warm-up failed', e); } } ctx.assets.pack?.release(); document.getElementById('load')?.remove();
   ctx.ready = true; ctx.events.emit('boot:done', {});
   if (q.get('auto') !== '0') { let last = performance.now(); const dyn = (ctx.dyn = new DynRes(ctx)); const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0.0005, (now - last) / 1000)); if (!ctx.paused) dyn.frame(now - last); last = now; if (!ctx.paused) ctx.update(dt); ctx.draw(dt); }; requestAnimationFrame(loop); }
   else ctx.draw();

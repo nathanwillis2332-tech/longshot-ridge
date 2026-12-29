@@ -18,7 +18,7 @@ async function loadRocks() {
 export const PLANTS = [['mound', 11, 0.74, 0.74], ['mound', 23, 0.74, 0.74], ['mound', 37, 0.74, 0.74], ['open', 5, 0.95, 1.45], ['open', 19, 0.95, 1.45], ['low', 8, 0.85, 0.42], ['grass', 3, 0.46, 0.50], ['grass', 14, 0.46, 0.50], ['tree', 7, 1.30, 1.50], ['tree', 31, 1.30, 1.50]];
 
 function bakeCards(ctx, geos, size) {
-  const r = ctx.renderer, cols = PLANTS.length, rows = 2, rt = new THREE.WebGLRenderTarget(cols * size, rows * size, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true, samples: 4, type: THREE.HalfFloatType });
+  const r = ctx.renderer, cols = PLANTS.length, rows = 2, rt = new THREE.WebGLRenderTarget(cols * size, rows * size, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true, samples: ctx.settings.phone ? 0 : 4, type: THREE.HalfFloatType });
   const sc = new THREE.Scene(), mat = plantMaterial('bake', false), cam = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 40); const prev = r.getRenderTarget(), col = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(col); r.setClearColor(0x000000, 0); r.setRenderTarget(rt); r.clear();
   const g0 = new THREE.InstancedBufferGeometry(); const one = (a) => new THREE.InstancedBufferAttribute(new Float32Array(a), 4); g0.setAttribute('iA', one([0, 0, 0, 0])); g0.setAttribute('iB', one([0, 0, 0, 1])); g0.setAttribute('iC', one([1, 1, 1, 0.5])); g0.instanceCount = 1;
   const mesh = new THREE.Mesh(g0, mat); mesh.frustumCulled = false; sc.add(mesh); rt.scissorTest = true;

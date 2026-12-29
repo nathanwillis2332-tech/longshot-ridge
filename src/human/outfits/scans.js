@@ -37,10 +37,10 @@ function material(tex, u) {
   m.customProgramCacheKey = () => 'lr-person-2' + (tex ? 't' : 'v'); return m;
 }
 export async function loadScans(ctx, list = BASES) {
-  const q = ctx.settings.quality, out = []; const [c, n, k] = q === 'high' ? [0, 0, 0] : q === 'medium' ? [0, 1024, 512] : [1024, 512, 512];
+  const q = ctx.settings.quality, out = []; const [c, n, k] = ctx.settings.phone ? (q === 'low' ? [768, 512, 256] : [1024, 768, 512]) : q === 'high' ? [0, 0, 0] : q === 'medium' ? [0, 1024, 512] : [1024, 512, 512];
   for (const b of list) {
     const g = await ctx.assets.glb('human/' + b.name + '.glb'), geo = [0, 1, 2].map((l) => { const s = g.scene.getObjectByName('lod' + l), e = s.geometry; e.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 1.7); e.boundingBox = new THREE.Box3(V3(-1, 0, -1), V3(1, 1.9, 1)); return e; });
-    const P = (f, mode, srgb, max) => packTexture(ctx.renderer, assetUrl('human/' + b.name + f), { mode, srgb, max, fallbackMax: Math.min(max || 1024, 1024), aniso: q === 'low' ? 2 : 6 });
+    const P = (f, mode, srgb, max) => packTexture(ctx.renderer, assetUrl('human/' + b.name + f), { mode, srgb, max, fallbackMax: ctx.settings.phone ? 512 : Math.min(max || 1024, 1024), aniso: q === 'low' ? 2 : 6 });
     out.push({ ...b, geo, tex: { c: await P('_c.webp', 'bc1', true, c), n: await P('_n.webp', 'bc5', false, n), m: await P('_m.webp', 'bc1', false, k) } });
   }
   return out;

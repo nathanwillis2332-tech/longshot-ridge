@@ -65,7 +65,7 @@ export function glassMaterial(tex) {
 const NONE = new Uint8Array(0); function free() { this.array = NONE; }
 /** one atlas and one truck at a time, so the peak stays near one decoded image */
 export async function loadTrucks(ctx) {
-  const R = ctx.renderer, Q = ctx.settings.quality, low = Q === 'low', aniso = low ? 4 : 8, url = (f) => assetUrl('trucks/' + f), pack = (f, mode, srgb, max, fallbackMax) => packTexture(R, url(f), { mode, srgb, aniso, max, fallbackMax });
+  const R = ctx.renderer, Q = ctx.settings.quality, low = Q === 'low' || !!ctx.settings.phone, aniso = low ? 4 : 8, url = (f) => assetUrl('trucks/' + f), pack = (f, mode, srgb, max, fallbackMax) => packTexture(R, url(f), { mode, srgb, aniso, max, fallbackMax });
   const meta = await (await fetch(url('trucks.json'))).json(), kits = {}; const shared = { detail: detailTexture(), glass: await pack('glass.webp', 'bc3', true, low ? 1024 : 0, 1024), holes: await pack('holes.webp', 'bc3', true, 0, 1024) }; let bytes = shared.glass.userData.bytes + shared.holes.userData.bytes + 256 * 256 * 4 * 4 / 3, geoBytes = 0, treeBytes = 0;
   for (const n of Object.keys(meta)) {
     const f = `trucks/${n}.glb`, g = await ctx.assets.glb(f); ctx.assets.cache.delete(f); const geo = {};

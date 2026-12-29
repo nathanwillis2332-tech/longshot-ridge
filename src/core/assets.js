@@ -7,8 +7,9 @@ export class Assets {
   constructor(renderer) { this.renderer = renderer; this.gltf = new GLTFLoader(); this.gltf.setMeshoptDecoder(MeshoptDecoder); this.tex = new THREE.TextureLoader(); this.cache = new Map(); this.onProgress = null; this.done = 0; this.total = 0; }
   _t(key, f) { if (!this.cache.has(key)) { this.total++; const p = f(); p.then(() => { this.done++; this.onProgress?.(this.done, this.total); }, () => {}); this.cache.set(key, p); } return this.cache.get(key); }
   glb(path) { return this._t(path, () => this.gltf.loadAsync(assetUrl(path))); }
-  texture(path, { srgb = false, repeat = true, aniso = 8 } = {}) {
-    return this._t(path + srgb, async () => { const b = this.pack?.blobUrl(assetUrl(path)); const t = await this.tex.loadAsync(b || assetUrl(path)); if (b) URL.revokeObjectURL(b); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; });
+  /** max: shrink to this many pixels wide (phones). flip false: first row stays first. */
+  texture(path, { srgb = false, repeat = true, aniso = 8, max = 0, flip = true } = {}) {
+    return this._t(path + srgb, async () => { const b = this.pack?.blobUrl(assetUrl(path)); let t = await this.tex.loadAsync(b || assetUrl(path)); if (b) URL.revokeObjectURL(b); const im = t.image; if (max && im.width > max) try { const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: flip ? 'flipY' : 'from-image', resizeWidth: max, resizeHeight: Math.max(1, Math.round(im.height * max / im.width)), resizeQuality: 'high' }, s = await createImageBitmap(im, o); if (s.width === max) { t = new THREE.Texture(s); t.flipY = false; t.needsUpdate = true; t.onUpdate = () => { s.close?.(); t.onUpdate = null; }; } } catch {} t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; });
   }
   buffer(path) { return this._t(path, async () => { const r = await fetch(assetUrl(path)); if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); }); }
 }

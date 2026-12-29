@@ -15,9 +15,9 @@ import { createPoles } from './poles.js';
 export default async function init(ctx) {
   patchChunks();
   const A = ctx.assets, st = ctx.settings, aniso = Math.min(ctx.renderer.capabilities.getMaxAnisotropy(), st.quality === 'low' ? 4 : 16);
-  const T = (n, o = {}) => A.texture('world/' + n, { aniso, ...o });
-  const [noise, ripples, gravelC, gravelN, grain, cirrus, maskNear, maskFar, zones, mud, rockC, rockN, mountains] = await Promise.all([T('noise.png'), T('ripples.webp'), T('gravel_c.webp', { srgb: true }), T('gravel_n.webp'), T('grain.webp'), T('cirrus.webp', { aniso: 4 }), T('mask_near.webp', { repeat: false }), T('mask_far.webp', { repeat: false }), T('zones.webp', { repeat: false }), T('mud.webp'), T('rock_c.webp', { srgb: true }), T('rock_n.webp'), T('mountains.webp', { repeat: false })]);
-  for (const m of [maskNear, maskFar, zones]) { m.flipY = false; m.needsUpdate = true; }
+  const T = (n, o = {}) => A.texture('world/' + n, { aniso: st.phone ? Math.min(aniso, 6) : aniso, max: st.phone ? 1024 : 0, ...o });
+  const [noise, ripples, gravelC, gravelN, grain, cirrus, maskNear, maskFar, zones, mud, rockC, rockN, mountains] = await Promise.all([T('noise.png'), T('ripples.webp'), T('gravel_c.webp', { srgb: true }), T('gravel_n.webp'), T('grain.webp'), T('cirrus.webp', { aniso: 4 }), T('mask_near.webp', { repeat: false, flip: false }), T('mask_far.webp', { repeat: false, flip: false }), T('zones.webp', { repeat: false, flip: false }), T('mud.webp'), T('rock_c.webp', { srgb: true }), T('rock_n.webp'), T('mountains.webp', { repeat: false, max: 0 })]);
+  for (const m of [maskNear, maskFar, zones]) if (m.flipY) { m.flipY = false; m.needsUpdate = true; }
   const tex = { noise, ripples, gravelC, gravelN, grain, cirrus, maskNear, maskFar, zones, mud, rockC, rockN, mountains };
   sunMapUniforms.lrSunMap.value = maskNear; sunMapUniforms.lrSunMapR.value.set(MAPS.near.x0, MAPS.near.z0, 1 / MAPS.near.size, 1 / MAPS.near.size);
 

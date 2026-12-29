@@ -13,8 +13,11 @@ function guess() {
   } catch {}
   return 'high';
 }
+/** Phones and tablets: a page that takes too much graphics memory is frozen or thrown out by the system, so every level has a tighter version. */
+export const PHONE = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches));
+const POCKET = { high: { maxPx: 1.7, minPx: 0.8, msaa: 2, shadowSize: 1024, texSize: 1024, particles: 0.65, grass: 0.6, lodBias: 0.8 }, medium: { maxPx: 1.25, minPx: 0.65, msaa: 2, shadowSize: 1024, texSize: 1024, particles: 0.5, grass: 0.45, lodBias: 0.65 }, low: { maxPx: 0.95, minPx: 0.55, shadowSize: 1024, texSize: 512 } };
 export function makeSettings(q) {
   let s = q; try { s ||= localStorage.getItem('lr.quality'); } catch {}
   if (!P[s]) s = guess();
-  return { quality: s, ...P[s], presets: P };
+  const phone = PHONE || /[?&]phone=1/.test(location.search); return { quality: s, ...P[s], ...(phone ? POCKET[s] : {}), phone, presets: P };
 }

@@ -17,7 +17,7 @@ const onArm = (x, y, z) => (Math.abs(x) - A0.x) * D45.x + (y - A0.y) * D45.y;
 export default async function init(ctx) {
   const weapons = await loadWeapons(ctx).catch((e) => { console.warn('weapons failed', e); return null; }); let lib = null, tex = null;
   try {
-    const t = (f, srgb, rep = false, an = 8) => ctx.assets.texture('human/' + f, { srgb, repeat: rep, aniso: an });
+    const old = ctx.params?.has('oldpeople'), t = (f, srgb, rep = false, an = 8) => ctx.assets.texture('human/' + f, { srgb, repeat: rep, aniso: an, max: old ? 0 : /foliage/.test(f) ? (ctx.settings?.phone ? 1024 : 0) : 128 });
     const [l, n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm] = await Promise.all([loadParts(ctx), t('cloth0_normal.jpg'), t('cloth1_normal.jpg'), t('cloth0_mask.jpg'), t('cloth1_mask.jpg'), t('weave.webp', false, true), t('crumple.webp', false, true), t('camo.webp', false, true), t('check.webp', false, true), t('foliage.webp', true), t('hair.webp', false, true), t('skin_albedo.jpg', true), t('skin_normal.jpg'), t('skin_mask.jpg')]);
     lib = l; tex = { n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm };
   } catch (e) { console.warn('human assets missing, using stand-ins:', String(e).slice(0, 200)); }
