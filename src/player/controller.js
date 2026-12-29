@@ -32,7 +32,7 @@ export class Controller {
       this.scopedT = m.scope ? (this.scopedT || 0) + dt : 0; this.push = m.scope && mag > 0.35 ? (this.push || 0) + dt : 0; if (m.scope && moving && !this.autoKnelt && this.scopedT > 0.4) this.autoKnelt = 'stay';
       if (m.scope && !moving && p.stance === 'stand' && !this.autoKnelt && this.grounded) { // scoping on your feet drops you to a knee, unless a wall or sill would then block the view
         this.autoKnelt = this._blockedAt(T.eye.kneel, 4) && !this._blockedAt(T.eye.stand, 4) ? 'stay' : 'kneel'; this.want = this.autoKnelt === 'stay' ? 'stand' : 'kneel';
-      } else if (moving && m.scope) { if (this.push > 0.3 && this.want !== 'stand') { this.want = 'stand'; this.autoKnelt = 'stay'; } } else if (moving) { this.want = 'stand'; this.autoKnelt = null; } else if (this.autoKnelt && this.unscoped > 1.1) { this.want = 'stand'; this.autoKnelt = null; }
+      } else if (moving && m.scope) { if (this.push > 0.12 && this.want !== 'stand') { this.want = 'stand'; this.autoKnelt = 'stay'; } } else if (moving) { this.want = 'stand'; this.autoKnelt = null; } else if (this.autoKnelt && this.unscoped > 1.1) { this.want = 'stand'; this.autoKnelt = null; }
     }
     if (this.want !== 'crouch' && m.sprint && p.stance === 'crouch') this.want = 'stand'; else if (this.want === 'crouch' && m.sprint && moving && this.roomFor('stand')) this.want = 'stand';
     this.lock = Math.max(0, this.lock - dt); if (this.lock <= 0 && p.stance !== this.want) { let to = next(p.stance, this.want); if (to === 'stand' && !this.roomFor('stand')) to = 'crouch'; if ((to === 'crouch' || to === 'kneel') && p.stance === 'prone' && !this.roomFor('crouch')) to = 'prone'; if (to !== p.stance) this.setStance(to); }
@@ -42,7 +42,7 @@ export class Controller {
     // --- wanted velocity, relative to the view
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let vx = 0, vz = 0; const ax = p.pos.x, az = p.pos.z;
     if (moving && p.stance !== 'kneel' && (this.lock <= 0 || p.stance !== 'prone')) {
-      let sp = p.stance === 'prone' ? T.crawl : p.stance === 'crouch' ? (m.scope ? T.walkAim : T.crouch) : m.scope ? T.walkAim : m.shoulder ? T.shoulderWalk : canRun ? T.sprint * (0.86 + 0.14 * smoothstep(0, 0.3, this.stamina)) : T.jog * (this.winded ? 0.86 : 1);
+      let sp = p.stance === 'prone' ? T.crawl : p.stance === 'crouch' ? (m.scope ? (m.light ? 2.2 : T.walkAim) : T.crouch) : m.scope ? (m.light ? 2.2 : T.walkAim) : m.shoulder ? T.shoulderWalk : canRun ? T.sprint * (0.86 + 0.14 * smoothstep(0, 0.3, this.stamina)) : T.jog * (this.winded ? 0.86 : 1);
       if (this.lock > 0) sp *= 1 - Math.min(1, this.lock / 0.6); if (this.stagger > 0) sp *= 0.4; const l0 = Math.max(1, Math.hypot(m.x, m.z)), nx = m.x / l0, nz = m.z / l0; if (nz < -0.3 && (m.scope || m.shoulder)) sp *= 0.8;
       vx = (s * nz - c * nx) * sp; vz = (c * nz + s * nx) * sp; const l = Math.hypot(vx, vz) || 1, F = (d) => this.floor(ax + vx / l * d, az + vz / l * d, p.pos.y), g = (F(0.7) - F(-0.3)), k = clamp(1 - 0.85 * g, 0.42, 1.12); vx *= k; vz *= k;
     }

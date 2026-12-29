@@ -64,7 +64,7 @@ export default async function init(ctx) {
       if (I.hit('KeyC')) ctl.toggleProne(); if (I.hit('KeyX')) ctl.toggleCrouch();
       axis.x = (I.down('KeyD') || I.down('ArrowRight') ? 1 : 0) - (I.down('KeyA') || I.down('ArrowLeft') ? 1 : 0) + touch.x; axis.z = (I.down('KeyW') || I.down('ArrowUp') ? 1 : 0) - (I.down('KeyS') || I.down('ArrowDown') ? 1 : 0) + touch.z;
     } else axis.x = axis.z = 0;
-    axis.scope = !!C?.wantAim; axis.shoulder = !!C?.shoulder; axis.jump = on && I.hit('Space'); axis.sprint = on && !axis.scope && !axis.shoulder && (I.down('ShiftLeft') || I.down('ShiftRight') || touch.sprint);
+    axis.scope = !!C?.wantAim; axis.light = !!C?.arsenal?.weapon && !C.arsenal.weapon.sniper; axis.shoulder = !!C?.shoulder; axis.jump = on && I.hit('Space'); axis.sprint = on && !axis.scope && !axis.shoulder && (I.down('ShiftLeft') || I.down('ShiftRight') || touch.sprint);
     if (!player.dead) ctl.update(dt, axis); else player.vel.set(0, 0, 0); health.update(dt);
     player.aiming = axis.scope; player.aim = damp(player.aim, (axis.scope || C?.shoulder) && !C?.arsenal?.swap && !player.vaulting && player.grounded !== false ? 1 : 0, C?.shoulder ? T.shoulder.raise : axis.scope ? 9 : 6, dt);
     const sprinting = player.speed > 4.3 && ctl.sinceRun < 0.2; phys.update(dt, sprinting ? 1 : player.speed > 2.4 ? 0.35 : player.speed > 0.2 ? 0.15 : 0, on && player.aiming && (I.down('ShiftLeft') || I.down('ShiftRight') || !!player.touchHold), player.stance === 'prone' ? 1.6 : player.stance === 'kneel' ? 1.2 : 1); if (health.low > 0.3) phys.suppress = Math.max(phys.suppress, 0.22 * health.low);

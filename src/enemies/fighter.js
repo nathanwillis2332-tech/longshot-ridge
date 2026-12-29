@@ -19,7 +19,7 @@ export class Fighter {
     this.traits = { react: r.range(0.18, 0.75), courage: r.range(0.2, 1), aim: r.range(0.82, 1.35), pitch: r.range(0.84, 1.16), talk: r(), eyes: r.range(0.85, 1.2) }; this.scale = r.range(0.965, 1.035);
     this.human = ctx.humans?.create ? ctx.humans.create({ role: 'fighter', variant: this.variant }) : dir.stub(); this.rig = this.human.rig; if (!this.human.root.parent) ctx.scene.add(this.human.root); if (this.human.root !== this.rig.root && !this.rig.root.parent) this.human.root.add(this.rig.root);
     this.animator = new Animator(ctx, this.rig, { seed: 100 + id * 13, scale: this.scale, who: this, style: { lean: r.range(-1.5, 3.5), width: r.range(0.9, 1.15) } }); this.animator.footstep = (e) => { e.who = this; ctx.events.emit('footstep', e); };
-    this.arm = o.arm || 'ak'; this.W = WEAPONS[this.arm]; this.ammo = AMMO[this.W.ammo]; this.vol = new HitVolumes(this.rig, this.scale); this.pos = new V3(); this.vel = new V3(); this.eye = new V3(); this.look = new V3(); this.aimAt = new V3(); this.aimDir = new V3(0, 0, 1); this.muzzle = new V3(); this.home = new V3(); this.ragdoll = null; this.path = null;
+    this.arm = o.arm || 'ak'; this.W = WEAPONS[this.arm]; this.ammo = AMMO[this.W.ammo]; this.vol = new HitVolumes(this.rig, this.scale, true); this.pos = new V3(); this.vel = new V3(); this.eye = new V3(); this.look = new V3(); this.aimAt = new V3(); this.aimDir = new V3(0, 0, 1); this.muzzle = new V3(); this.home = new V3(); this.ragdoll = null; this.path = null;
     this.ground = (x, z) => dir.tac.floor(x, z, this.pos.y + 0.12); this.S = { pos: this.pos, yaw: 0, vel: this.vel, stance: 'stand', aim: 0, aimDir: this.aimDir, look: null, fatigue: 0, breath: null, weapon: null, weaponHold: 'low', seat: null, platformVel: null, ground: this.ground, peek: 0, limp: null, grips: null };
     this.hittable = { name: 'fighter', raycast: (a, d, max, mode) => this.raycast(a, d, max, mode) }; this.reset();
   }
@@ -36,7 +36,7 @@ export class Fighter {
 
   // ------------------------------------------------------------------ damage
   raycast(o, d, max, mode) {
-    if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; const h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0); if (!h) return null;
+    if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; const h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0.02 + Math.min(0.03, o.distanceTo(this.pos) * 0.00005)); if (!h) return null;
     return { t: h.t, point: h.point, normal: h.normal, surface: h.part === 'head' ? 'body' : 'cloth', owner: this, part: h.part, bone: h.bone, pass: h.part === 'arm' ? 0.6 : 0.3, onHit: (info) => this.onHit(info, h) };
   }
   onHit(info, h) {
@@ -48,7 +48,7 @@ export class Fighter {
   /** Any harm. {amount, part, bone, dir, point, ammo, speed} for bullets and fragments; blasts come in through blast(). */
   damage(k) {
     if (!this.alive) return; if (k.kind === 'blast' || k.blast) return this.blast({ pos: k.from || k.pos || this.pos, ammo: k.ammo, amount: k.amount }); const ctx = this.ctx, A = this.animator, S = this.S; this.hp -= k.amount; k.part ||= 'torso'; k.bone ||= 'upperChest'; k.dir ||= new V3(0, 0, -1); if (this.hp <= 0) return this.down('shot', k);
-    const push = AMMO[k.ammo]?.push || 2.5, f = clamp(0.45 + push * 0.13, 0.5, 1.35); this.wounds++; this.supp = 1; if (this.rising) return; A.play('hit', { bone: k.bone, part: k.part, dir: k.dir, force: f }); ctx.audio?.play?.('shout', { pos: this.eye.clone(), gain: 0.7, pitch: this.traits.pitch * 1.15 });
+    const push = AMMO[k.ammo]?.push || 2.5, f = clamp(0.45 + push * 0.13, 0.5, 1.35); this.wounds++; this.supp = 1; if (this.rising) { if (this.ragdoll) this.ragdoll.hit(k.bone, _a.copy(k.dir).multiplyScalar(push * 5), k.point); else A.play('hit', { bone: k.bone, part: k.part, dir: k.dir, force: f }); ctx.audio?.play?.('shout', { pos: this.eye.clone(), gain: 0.7, pitch: this.traits.pitch * 1.15 }); return; } A.play('hit', { bone: k.bone, part: k.part, dir: k.dir, force: f }); ctx.audio?.play?.('shout', { pos: this.eye.clone(), gain: 0.7, pitch: this.traits.pitch * 1.15 });
     if (k.part === 'leg') S.limp = { side: /R$/.test(k.bone) ? 1 : 0, w: clamp(0.5 + push * 0.12, 0.5, 1) }; else this.traits.aim *= 1.2; this.busy = Math.max(this.busy, 0.6 + 0.5 * f); this.squad.hurt(this); if (!this.seat && (this.hp < 38 || (k.part === 'leg' && push > 3))) this.kneeT = 1.6 + this.rng() * 1.8; // drops to a knee and clutches it
     if (this.state === 'unaware' || this.state === 'suspicious') this.alarm(0.9, 0.05); else if (!this.seat && !this.spot) this._plan(0.6);
   }

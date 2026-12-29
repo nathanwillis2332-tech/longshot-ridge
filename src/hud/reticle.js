@@ -31,6 +31,15 @@ export function drawReticle(g, W, H, fov, alpha = 1, kind = 'bolt') { // W, H in
   g.lineWidth = Math.max(1, 1.05 * S); g.strokeStyle = `rgba(196,44,32,${0.92 * alpha})`; g.beginPath(); g.arc(cx, cy, Math.max(1.5, 1.75 * S), 0, 7); g.stroke();
   return step;
 }
+/** Where a moving man will be when the round gets there: put the centre dot on this ring. */
+export function drawLead(g, W, H, fov, lead, alpha) {
+  const S = Math.max(H / 715, Math.min(W, H) / 430 * 0.72), f = (H / 2) / Math.tan(fov * Math.PI / 360), x = W / 2 + f * lead.x, y = H / 2 - f * lead.y, r = Math.max(7 * S, Math.min(26 * S, f * lead.r)); if (x < -r || x > W + r || y < -r || y > H + r) return;
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = 3.4 * S; g.strokeStyle = `rgba(10,14,20,${0.42 * alpha})`; g.stroke(); g.lineWidth = 1.7 * S; g.strokeStyle = `rgba(150,226,255,${0.98 * alpha})`; g.stroke();
+}
+/** Manual shooting: how far down the round lands at each hundred metres with the present setting. */
+export function drawDrops(g, W, H, fov, card, elev, alpha) {
+  const S = Math.max(H / 715, Math.min(W, H) / 430 * 0.72), f = (H / 2) / Math.tan(fov * Math.PI / 360), size = 10.5 * S; let last = -1e9; for (let d = 200; d <= 1000; d += 100) { const y = H / 2 + f * Math.tan((card.mils(d) - elev) / 1000); if (y < H / 2 + 8 * S || y - last < size * 1.15) continue; if (y > H * 0.80) break; last = y; g.lineWidth = 1.4 * S; g.strokeStyle = `rgba(20,15,11,${0.95 * alpha})`; g.beginPath(); g.moveTo(W / 2 - 8 * S, y); g.lineTo(W / 2 + 8 * S, y); g.stroke(); text(g, String(d), W / 2 + 12 * S, y + size * 0.36, size, 'l', 0.92 * alpha); }
+}
 function text(g, s, x, y, size, align, a) { // letter spaced by hand so every browser agrees
   g.font = `${size}px ${FONT}`; const sp = size * 0.13; let w = -sp; for (const c of s) w += g.measureText(c).width + sp; if (align === 'r') x -= w; else if (align === 'c') x -= w / 2; g.textBaseline = 'alphabetic';
   g.shadowColor = 'rgba(44,28,14,0.7)'; g.shadowBlur = size * 0.34; g.shadowOffsetY = size * 0.06; g.fillStyle = `rgba(255,250,240,${a})`; for (let k = 0, X = x; k < 1; k++) for (const c of s) { g.fillText(c, X, y); X += g.measureText(c).width + sp; } g.shadowBlur = 0; g.shadowColor = 'transparent'; g.shadowOffsetY = 0; return w;
@@ -39,7 +48,8 @@ function text(g, s, x, y, size, align, a) { // letter spaced by hand so every br
 export function drawReadouts(g, W, H, info, alpha = 1) {
   const S = Math.max(H / 715, Math.min(W, H) / 430 * 0.72), size = Math.max(11.6 * S, 10.5 * (info.dpr || 1)), cx = W / 2, y = H * (info.top ? 0.085 : 0.879), u = Math.min(S, W / 640), a = 0.88 * alpha, b = 0.66 * alpha, narrow = W < 48 * size, y2 = narrow ? y - size * 1.9 : y;
   text(g, info.range ? `${Math.round(info.range)} M` : '– – –', cx + 20 * u, y, size, 'l', a);
-  const w = text(g, `${info.elev < 0 ? '–' : ''}${Math.abs(info.elev).toFixed(1)}`, cx - 20 * u, y, size, 'r', a); text(g, `${Math.round(info.elevRange / 5) * 5} M`, cx - 20 * u - w - 9 * S, y, size, 'r', b);
+  if (info.help) { text(g, info.range ? 'SET FOR' : 'NO RANGE', cx - 20 * u, y, size, 'r', b); } else {
+  const w = text(g, `${info.elev < 0 ? '–' : ''}${Math.abs(info.elev).toFixed(1)}`, cx - 20 * u, y, size, 'r', a); text(g, `${Math.round(info.elevRange / 5) * 5} M`, cx - 20 * u - w - 9 * S, y, size, 'r', b); }
   const ox = narrow ? 20 * u : 132 * S; text(g, `${info.zoom.toFixed(1)}×`, cx - ox - (narrow ? 0 : 14 * S), y2, size, 'r', b);
   // wind: a fine arrow pointing where the air is going, seen from above with the view at the top
   const ax = cx + ox + 12 * S, ay = y2 - size * 0.35, r = 7.4 * S; g.save(); g.translate(ax, ay); g.rotate(info.windAngle); g.lineWidth = Math.max(1, 1.15 * S); g.strokeStyle = `rgba(255,250,240,${a})`; g.shadowColor = 'rgba(38,24,12,0.85)'; g.shadowBlur = size * 0.34; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, r); g.lineTo(0, -r); g.moveTo(-r * 0.42, -r * 0.48); g.lineTo(0, -r); g.lineTo(r * 0.42, -r * 0.48); g.stroke(); g.restore();

@@ -69,7 +69,21 @@ export class Solids {
 }
 const _d = new THREE.Vector3();
 function prep(s) { s.c = Math.cos(s.yaw || 0); s.s = Math.sin(s.yaw || 0); s.br = s.kind === 'box' ? Math.hypot(s.hx, s.hz) : s.kind === 'cyl' ? s.r : s.len + s.hw; return s; }
+/** Real outline of a boulder: box corners stick out past the rounded stone, so sight lines and bullets are tested on its triangles. mesh: {tri (xyz*3 per triangle), inv (world -> model, column-major)} */
+function rayMesh(s, o, d, max) {
+  const m = s.mesh.inv, T = s.mesh.tri, H = s.mesh.half, ox = m[0] * o.x + m[4] * o.y + m[8] * o.z + m[12], oy = m[1] * o.x + m[5] * o.y + m[9] * o.z + m[13], oz = m[2] * o.x + m[6] * o.y + m[10] * o.z + m[14], dx = m[0] * d.x + m[4] * d.y + m[8] * d.z, dy = m[1] * d.x + m[5] * d.y + m[9] * d.z, dz = m[2] * d.x + m[6] * d.y + m[10] * d.z;
+  let a0 = 0, a1 = max; for (const [p, v, h] of [[ox, dx, H[0]], [oy, dy, H[1]], [oz, dz, H[2]]]) { if (Math.abs(v) < 1e-9) { if (Math.abs(p) > h) return null; continue; } const a = (-h - p) / v, b = (h - p) / v; a0 = Math.max(a0, Math.min(a, b)); a1 = Math.min(a1, Math.max(a, b)); if (a0 > a1) return null; }
+  let t0 = Infinity, t1 = 0, nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < T.length; i += 9) {
+    const ax = T[i], ay = T[i + 1], az = T[i + 2], ux = T[i + 3] - ax, uy = T[i + 4] - ay, uz = T[i + 5] - az, vx = T[i + 6] - ax, vy = T[i + 7] - ay, vz = T[i + 8] - az, px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx, det = ux * px + uy * py + uz * pz; if (Math.abs(det) < 1e-12) continue;
+    const q = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - az, u = (tx * px + ty * py + tz * pz) * q; if (u < 0 || u > 1) continue; const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, v = (dx * qx + dy * qy + dz * qz) * q; if (v < 0 || u + v > 1) continue;
+    const t = (vx * qx + vy * qy + vz * qz) * q; if (t <= 1e-4) continue; if (t > t1) t1 = t; if (t < t0) { t0 = t; nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx; }
+  }
+  if (t0 > max) return null; const n = new THREE.Vector3(m[0] * nx + m[1] * ny + m[2] * nz, m[4] * nx + m[5] * ny + m[6] * nz, m[8] * nx + m[9] * ny + m[10] * nz).normalize(); if (n.dot(d) > 0) n.negate();
+  return { t: t0, exit: t1, point: new THREE.Vector3(o.x + d.x * t0, o.y + d.y * t0, o.z + d.z * t0), normal: n, surface: s.surface, owner: s.owner || 'solid', part: s.part || s.kind, pass: s.pass || 0, onHit: s.onHit, solid: s };
+}
 function rayShape(s, o, d, max) {
+  if (s.mesh) return rayMesh(s, o, d, max);
   const ox = o.x - s.x, oz = o.z - s.z; let t0 = 0, t1 = max, nx = 0, ny = 0, nz = 0;
   const slab = (p, v, h, ax) => { if (Math.abs(v) < 1e-9) return Math.abs(p) <= h; let a = (-h - p) / v, b = (h - p) / v, sg = -1; if (a > b) { const q = a; a = b; b = q; sg = 1; } if (a > t0) { t0 = a; nx = ny = nz = 0; if (ax === 0) nx = sg; else if (ax === 1) ny = sg; else nz = sg; } if (b < t1) t1 = b; return t0 <= t1; };
   let wx, wz;

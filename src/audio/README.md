@@ -35,3 +35,7 @@ bolt*, casing, mag* and all magazine/charging names, fragPin, fragBounce, rocket
 
 ## Checks
 `node tools/tests/audio/render.mjs [names]` writes WAVs to shots/fx-audio/wav, `python3 tools/tests/audio/analyze.py [names]` prints levels and draws spectrograms.
+
+## Space
+Own shots are answered by the ridge face (or, from the ridge, by the far hills): a dull copy that comes back after the way there and back at 343 m/s. Outdoors the walls around the listener are measured every 0.6 s (`stats().street`, 0 desert to 1 narrow street) and feed the short room reverb a little; indoors it takes over fully and the desert reverb steps back. `setPaused(on)` freezes everything.
+`tools/tests/audio/mix.mjs` records the real mix in the browser and checks delays, levels, muffling and reverb.

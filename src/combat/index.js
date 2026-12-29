@@ -1,6 +1,7 @@
 // Aiming, trigger, recoil and what the player feels through the gun, whichever gun it is. The bolt rifle is the reference; everything else is data in core/ammo.js.
 import * as THREE from 'three';
 import { T } from './tuning.js';
+import { AimHelp } from './aimhelp.js';
 import { AMMO, WEAPONS, GUN_ORDER } from '../core/ammo.js';
 import { RangeCard } from './ballistics.js';
 import { Sway } from './sway.js';
@@ -25,6 +26,7 @@ export default async function init(ctx) {
   // one range card, zoom list and turret setting per gun
   const kit = {}; for (const id in WEAPONS) { const am = AMMO[WEAPONS[id].ammo]; kit[id] = { fovs: stops(id), zi: 0, fov: 0, elev: 0, card: null, make: () => (kit[id].card ||= new RangeCard({ bc: am.bc || 0.3, v0: am.vmax || am.v, zero: T.zeros[id] ?? 100, max: am.v < 500 ? 500 : 1200 })) }; }
   const C = (ctx.combat = { scoped: 0, zoom: 1, elevationMils: 0, windage: 0, range: null, card: kit.bolt.make(), tuning: T, sway, recoil, wantAim: false, shoulder: false, lookScale: 1, lastHit: null, shots: 0, bot: null, cleared: false, spread: 0, kit });
+  const help = (C.help = new AimHelp(ctx));
   const view = (C.view = { k: 0, a: 0, inScope: false, ads: false, eye: V(), quat: new THREE.Quaternion(), yaw: P.yaw, pitch: P.pitch, roll: 0, fov: 9, aimFov: 24, tpKick: 0, shYaw: 0, shPitch: 0, shoulder: 0, reloading: false, dark: 0, gun: { back: 0, up: 0, side: 0, roll: 0, rl: 0 }, eyepiece: (out) => { const s = P.nodes.socket_scopeEye; if (s && P.animator) s.getWorldPosition(out); else out.copy(P.eye); return out; } });
   const bullets = (C.bullets = new Projectiles(ctx, rng)), props = (C.props = new Props(ctx, rng)), boom = (C.explosives = new Explosives(ctx, C, rng)); C.explode = (o) => boom.explode(o);
   let K = kit.bolt, scopeOn = false, pressT = 0, opened = false, hipT = 0, hipShot = false, rx = P.yaw, ry = P.pitch, vx = 0, vy = 0, h = { x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0 }, elevHold = 0, elevAcc = 0, rangeT = 0, tpT = 0, limit = 0, flash = 0, heat = 0, bloom = 0, since = 9, burst = 0, airT = 0, dryT = 0;
@@ -59,11 +61,11 @@ export default async function init(ctx) {
   function spreadNow(aimed) { const w = arsenal.weapon, S = T.spread, st = S.stance[P.stance] ?? 1; if (w.sniper && aimed) return T.dispersionMrad * (w.def.spread / 0.15); const base = w.sniper ? (T.shoulder.spreadMrad[P.stance] ?? 1.5) : w.def.spread; return (base * (aimed ? 1 : w.sniper ? 1 : S.hip * 0.6) * (w.sniper ? 1 : st) + (w.sniper ? T.shoulder.moveMrad : S.move * (aimed ? 0.5 : 1)) * clamp(P.speed / 3) + bloom * w.def.spread * 0.6) * (1 + 0.8 * P.physio.suppress) * lerp(1, 0.65, P.controller.brace); }
   function shoot(target) {
     const w = arsenal.weapon, am = w.ammo, aimed = view.inScope || view.a > 0.7; sight(_d, _u); const eye = aimed ? view.eye : P.eye; if (target) { _d.copy(target).sub(eye).normalize(); _r.crossVectors(_d, _u.set(0, 1, 0)).normalize(); _u.crossVectors(_r, _d); } _r.crossVectors(_d, _u).normalize();
-    const card = K.make(), up = card.zeroAngle + (w.sniper ? K.elev / 1000 : 0), disp = spreadNow(aimed) / 1000; C.shots++; since = 0; burst++;
+    const card = K.make(), ahead = Math.max(0.3, P.nodes.muzzleAhead ?? 0.98), over = help.on && aimed && !w.isTube && (help.range || 99) > 15 && !!ctx.solids?.raycast(_p.copy(eye).addScaledVector(_d, 0.3).addScaledVector(_u, -T.sightHeight), _d, 12, true).length /* the sight sees over an edge the barrel would hit: let the round leave along the sight line */, drop = over ? 0 : T.sightHeight, hold = help.on && aimed && !w.isTube ? help.solve(eye, _d, _u, _r, clamp(help.range || (w.sniper ? 600 : 150), 15, 1100), am, ahead, drop) : null, up = hold ? hold.up : card.zeroAngle + (w.sniper ? K.elev / 1000 : 0), disp = spreadNow(aimed) / 1000; C.shots++; since = 0; burst++;
     if (w.isTube) { const mp = at('socket_rocket').addScaledVector(_d, 0.12), dir = _d.clone().addScaledVector(_u, 0.0068 + disp * rng.gauss()).addScaledVector(_r, disp * rng.gauss()).normalize(); hands.rocketAway(); boom.launch({ pos: mp, dir, back: at('socket_backblast'), shooter: 'player' }); ctx.fx?.muzzle?.({ pos: mp, dir, kind: 'rpg' }); fired(mp, dir, null); return null; }
-    const len = Math.max(0.3, P.nodes.muzzleAhead ?? 0.98), muz = _m.copy(eye).addScaledVector(_d, len).addScaledVector(_u, -T.sightHeight).clone(); { // a wall between the eye and the muzzle takes the round itself
-      const o = _p.copy(eye).addScaledVector(_u, -T.sightHeight), wall = ctx.solids?.raycast(o, _d, len, true); if (wall?.length) muz.copy(o).addScaledVector(_d, 0.05); }
-    const dir = _d.clone().multiplyScalar(Math.cos(up)).addScaledVector(_u, Math.sin(up) + disp * rng.gauss()).addScaledVector(_r, (w.sniper ? C.windage / 1000 : 0) + disp * rng.gauss()).normalize(), rapid = w.def.rpm > 300, tracer = rapid && w.count % 4 === 0;
+    const len = Math.max(0.3, P.nodes.muzzleAhead ?? 0.98), muz = _m.copy(eye).addScaledVector(_d, len).addScaledVector(_u, -drop).clone(); { // a wall between the eye and the muzzle takes the round itself
+      const o = _p.copy(eye).addScaledVector(_u, -drop), wall = ctx.solids?.raycast(o, _d, len, true); if (wall?.length) muz.copy(o).addScaledVector(_d, 0.05); }
+    const dir = _d.clone().multiplyScalar(Math.cos(up)).addScaledVector(_u, Math.sin(up) + disp * rng.gauss()).addScaledVector(_r, (hold ? hold.right : w.sniper ? C.windage / 1000 : 0) + disp * rng.gauss()).normalize(), rapid = w.def.rpm > 300, tracer = rapid && w.count % 4 === 0;
     const b = bullets.spawn({ pos: muz, dir, ammo: w.def.ammo, speed: am.v * (1 + 0.0018 * rng.gauss()), shooter: 'player', trail: !rapid || tracer, tracer, trailFrom: view.inScope ? 26 : tracer ? 6 : 1.5 }); // seen through the scope the wake starts well ahead of the lens
     const vm = !view.inScope && P.animator && P.nodes.socket_muzzle ? at('socket_muzzle') : muz.clone(), gx = vm.x + dir.x * 0.5, gz = vm.z + dir.z * 0.5, gy = ctx.solids ? ctx.solids.floorAt(gx, gz, vm.y) : heightAt(gx, gz); ctx.fx?.muzzle?.({ pos: vm, dir: dir.clone(), kind: w.id === 'bolt' ? 'sniper' : w.id, groundPoint: vm.y - gy < 1.6 ? V().set(gx, gy, gz) : undefined }); fired(vm, dir, b); return b;
   }
@@ -89,7 +91,7 @@ export default async function init(ctx) {
   C.debugWeapon = (id) => { let w = arsenal.has(id); if (!w) { arsenal.choose(id); arsenal.update(9); w = arsenal.has(id); } arsenal.swap = null; arsenal.cur = arsenal.slots.indexOf(w); arsenal.raise = 1; equip(); return w; };
   const hud = (C.hud = new Hud(ctx, C));
   // The pipeline picks the near plane from the zoom, which would cut away a rear sight 20 cm from the eye, or the wall of the room the player stands in.
-  if (ctx.pipeline?.syncCamera) { const orig = ctx.pipeline.syncCamera.bind(ctx.pipeline); ctx.pipeline.syncCamera = (cam) => { orig(cam); const want = ctx.freeCam ? 0 : view.a > 0.02 ? 0.045 : 0; if (want && cam.near > want) { cam.near = want; cam.updateProjectionMatrix(); atmosUniforms.atNearFar.value.x = want; } }; }
+  if (ctx.pipeline?.syncCamera) { const orig = ctx.pipeline.syncCamera.bind(ctx.pipeline); ctx.pipeline.syncCamera = (cam) => { orig(cam); const want = ctx.freeCam ? 0 : view.a > 0.02 ? 0.045 : view.inScope && C.range && C.range < 12 ? Math.max(0.05, C.range * 0.45) : 0; if (want && cam.near > want) { cam.near = want; cam.updateProjectionMatrix(); atmosUniforms.atNearFar.value.x = want; } }; }
 
   /** From the gun menu or a number key. */
   C.chooseGun = (id) => { if (P.dead || gren.busy || !arsenal.choose(id)) return false; hipT = 0; scopeOn = opened = false; return true; };
@@ -118,8 +120,8 @@ export default async function init(ctx) {
     airT = P.grounded === false ? airT + dt : 0; // getting behind the scope needs a settled body; once there, only lowering it, a reload, a gun change or a real fall takes the eye away
     const steady = ready && !P.dead && !view.reloading, go = scopeOn && w.sniper && steady && (view.k > 0.6 ? airT < 0.45 : airT === 0 && !(ctl.lock > 0.30) && P.speed < 2.2), ga = scopeOn && !w.sniper && ready && !P.dead && (!view.reloading || !w.isTube) && P.speed < 3.4; view.k = clamp(view.k + (go ? dt / T.enter : -dt / T.exit)); view.inScope = view.k >= 0.78; view.a = clamp(view.a + (ga ? dt / T.adsIn : -dt / T.adsOut)); view.ads = view.a > 0.6; C.scoped = Math.max(view.k, view.a);
     view.dark = view.k <= 0 || view.k >= 1 ? 0 : view.inScope ? 1 - smoothstep(0.80, 1, view.k) : smoothstep(0.42, 0.77, view.k);
-    // --- zoom, eased in stops; close to a wall the optic cannot stay at full power
-    const nearK = Math.pow(Math.max(0.6, C.range || 2000) * 0.45 / 0.09, 1 / 1.35), lim = Math.min(K.fovs[0], 2 * Math.atan(Math.tan(25 * D) / Math.max(1, nearK)) / D); limit = damp(limit, lim, 5, dt); const zt = w.sniper ? Math.max(K.fovs[K.zi], limit) : K.fovs[0]; K.fov = Math.exp(damp(Math.log(K.fov), Math.log(zt), T.zoomRate, dt)); if (Math.abs(K.fov / zt - 1) < 1e-3) K.fov = zt; const fov = K.fov; view.fov = fov * (1 + 0.035 * recoil.back + 0.05 * (1 - smoothstep(0.78, 1, view.k))); C.zoom = 27 / fov; view.aimFov = (w.def.aimFov || 24) * (1 + 0.02 * gk.b) + 22 * view.gun.rl;
+    // --- zoom, eased in stops
+    const zt = K.fovs[w.sniper ? K.zi : 0]; K.fov = Math.exp(damp(Math.log(K.fov), Math.log(zt), T.zoomRate, dt)); if (Math.abs(K.fov / zt - 1) < 1e-3) K.fov = zt; const fov = K.fov; view.fov = fov * (1 + 0.035 * recoil.back + 0.05 * (1 - smoothstep(0.78, 1, view.k))); C.zoom = 27 / fov; view.aimFov = (w.def.aimFov || 24) * (1 + 0.02 * gk.b) + 22 * view.gun.rl;
     const tan0 = Math.tan(27.5 * D); C.lookScale = view.a > 0 ? lerp(1, Math.tan(view.aimFov * D / 2) / tan0 * 1.05, view.a) : lerp(1, Math.tan(fov * D / 2) / tan0 * T.scopeLook, view.inScope ? 1 : view.k * 0.8);
     // --- the rifle follows the hands with a little mass
     const aiming = view.k > 0 || view.a > 0 || P.aim > 0.3; if (aiming) {
@@ -143,7 +145,8 @@ export default async function init(ctx) {
     const S = ctx.pipeline?.scope, free = ctx.freeCam, inS = view.inScope && !free, ad = free ? 0 : smoothstep(0.3, 1, view.a); props.update(dt); arsenal.sling(P.human?.rig, P.rifle);
     if (S) { S.active = inS ? 1 : 0.42 * ad; S.haze = inS ? 1 + 1.4 * heat : 0; S.blurEdge = inS ? 0.45 + 0.55 * Math.min(1, view.dark + recoil.eyebox) : 1.5 * ad; }
     // laser: what is under the crosshair
-    rangeT -= dt; if (inS && rangeT <= 0) { rangeT = 0.12; sight(_d); const h1 = ctx.hit.cast(_p.copy(view.eye).addScaledVector(_d, 0.9), _d, 2500, 'range'); C.range = h1 ? h1.t + 0.9 : null; C.rangeHit = h1; } if (!inS) C.range = null;
+    const aimS = inS || (help.on && view.a > 0.5 && !free); rangeT -= dt; if (aimS && rangeT <= 0) { rangeT = 0.12; sight(_d); const h1 = ctx.hit.cast(_p.copy(view.eye).addScaledVector(_d, 0.9), _d, 2500, 'range'); C.range = h1 ? h1.t + 0.9 : null; C.rangeHit = h1; } if (!aimS) C.range = null;
+    help.lead = null; if (help.on && aimS && arsenal.weapon && !arsenal.weapon.isTube) { sight(_d, _u); _r.crossVectors(_d, _u).normalize(); const R = help.update(dt, view.eye, _d, _u, _r, view.fov, C.range, C.card); if (R) { C.range = R; if (arsenal.weapon.sniper) C.elevationMils = K.elev = Math.round(C.card.mils(R) * 10) / 10; } }
     if (ctx.world && inS) { const r = clamp(C.range ?? 700, 60, 1400), rad = clamp(r * Math.tan(view.fov * D / 2) * ctx.camera.aspect * 1.15, 10, 160); sight(_d); _p.copy(view.eye).addScaledVector(_d, r); const k = focus.radius ? 1 - Math.exp(-10 * dt) : 1; focus.x += (_p.x - focus.x) * k; focus.y += (_p.y - focus.y) * k; focus.z += (_p.z - focus.z) * k; focus.radius += (rad - focus.radius) * k; ctx.world.shadowFocus = focus; } else focus.radius = 0;
     hud.update(dt);
   }

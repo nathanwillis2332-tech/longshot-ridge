@@ -31,4 +31,4 @@ export const GUN_ORDER = ['bolt', 'dmr', 'amr', 'ar', 'ak', 'smg', 'rpg'];
 export const GRENADES = { max: 4, start: 2 };
 export const START_LOADOUT = { slots: ['bolt', 'ar', null, null], grenades: 2 };   // slot 1 sniper, 2 rifle/SMG, 3 launcher, 4 spare. Swapping leaves the old gun on the ground.
 /** Damage falls with remaining energy. part: head|torso|arm|leg */
-export function damageAt(ammoId, speed, part = 'torso') { const a = AMMO[ammoId]; const e = Math.min(1, (speed / a.v) ** 2); const k = part === 'head' ? 4 : part === 'torso' ? 1 : 0.45; return a.dmg * (0.35 + 0.65 * e) * k; }
+export function damageAt(ammoId, speed, part = 'torso') { const a = AMMO[ammoId]; const e = Math.min(1, (speed / a.v) ** 2); const k = part === 'head' ? 4 : part === 'torso' ? 1 : a.dmg >= 150 ? 1 : 0.5; /* a heavy rifle round drops a man wherever it strikes */ return a.dmg * (0.35 + 0.65 * e) * k; }

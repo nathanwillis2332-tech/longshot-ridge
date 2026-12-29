@@ -64,7 +64,9 @@ export async function createScatter(ctx, world, tex) {
     const r = makeRng((hash2(ix, iz, 6003) * 4294967296) >>> 0), x0 = ix * 4, z0 = iz * 4, g = gravelAt(x0 + 2, z0 + 2), n = Math.round(170 * dens * (0.25 + 0.9 * g)); for (let i = 0; i < n; i++) { const x = x0 + r() * 4, z = z0 + r() * 4; if (noise2(x * 0.5, z * 0.5, 312) + r() * 0.8 < 0.1) continue; stone(push, r, x, z, 0.005 + 0.016 * r() * r()); } } });
 
   // ---- colliders and cover
-  const handles = []; if (ctx.solids) for (const b of L.boxes) handles.push(ctx.solids.addBox({ x: b.x, y: (b.y0 + b.y1) / 2, z: b.z, hx: b.hx, hy: (b.y1 - b.y0) / 2, hz: b.hz, yaw: b.yaw, surface: 'rock', owner: 'rock', part: 'boulder', body: b.x > -400 && b.x < 400 && Math.abs(roadDist(b.x, b.z)) < 90 }));
+  const tris = rg.map((l) => { const g = l[1], p = g.attributes.position.array, ix = g.index.array, T = new Float32Array(ix.length * 3), half = [0, 0, 0]; for (let i = 0; i < ix.length; i++) for (let a = 0; a < 3; a++) { const v = p[ix[i] * 3 + a]; T[i * 3 + a] = v; half[a] = Math.max(half[a], Math.abs(v) + 0.01); } return { T, half }; }), m4 = new THREE.Matrix4(), mp = new THREE.Vector3(), mv = new THREE.Vector3();
+  const meshOf = (k) => { e.set(k.tilt[0], k.yaw, k.tilt[1], 'YXZ'); q.setFromEuler(e); m4.compose(mp.set(k.x, k.y, k.z), q, mv.fromArray(k.s)).invert(); return { tri: tris[k.m].T, half: tris[k.m].half, inv: Float64Array.from(m4.elements) }; };
+  const handles = []; if (ctx.solids) for (const b of L.boxes) handles.push(ctx.solids.addBox({ mesh: b.rk ? meshOf(b.rk) : null, x: b.x, y: (b.y0 + b.y1) / 2, z: b.z, hx: b.hx, hy: (b.y1 - b.y0) / 2, hz: b.hz, yaw: b.yaw, surface: 'rock', owner: 'rock', part: 'boulder', body: b.x > -400 && b.x < 400 && Math.abs(roadDist(b.x, b.z)) < 90 }));
   const cg = new Map(); for (const b of L.cover) { const k = Math.floor(b.x / 16) + ',' + Math.floor(b.z / 16); if (!cg.has(k)) cg.set(k, []); cg.get(k).push(b); }
   /** Rock cover near pos: [{pos, normal (from the rock toward the standing spot), height:'low'|'high', h, dist}] sorted by distance. With threatPos only the sheltered side is returned. */
   world.coverNear = (pos, r = 30, threat = null) => {

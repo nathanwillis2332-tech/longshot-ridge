@@ -1,7 +1,7 @@
 // Everything flat on the glass: the counter, reticle, eyepiece shadow, start/pause sheet and touch controls.
 import * as THREE from 'three';
 import { loadFont, FONT } from './font.js';
-import { drawReticle, drawReadouts, hashStep } from './reticle.js';
+import { drawReticle, drawReadouts, drawLead, drawDrops, hashStep } from './reticle.js';
 import { Overlay } from './overlay.js';
 import { GunMenu } from './gunmenu.js';
 import { Touch } from './touch.js';
@@ -19,6 +19,7 @@ const CSS = `
 #ui .dot{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:rgba(255,252,246,.95);box-shadow:0 0 0 1px rgba(20,14,9,.5),0 0 4px rgba(20,14,9,.4);opacity:0}
 #ui .dot.red{width:4px;height:4px;margin:-2px;background:rgb(255,64,44);box-shadow:0 0 5px 1px rgba(255,60,40,.55)}
 #ui .hurt,#ui .smear{position:absolute;inset:0;display:none}
+@media (max-width:620px) and (orientation:portrait){#ui .gun{bottom:calc(max(10px,3.05vh) + 2.3em + env(safe-area-inset-bottom)*.6)}}
 #ui .fade{position:absolute;inset:0;background:#070605;opacity:0;display:none}
 #ui .end{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:max(13px,2.3vh);letter-spacing:.34em;text-indent:.34em;color:rgba(255,251,243,.92);opacity:0}
 #ui .gun{position:absolute;right:calc(clamp(20px,3.4vw,64px) + env(safe-area-inset-right));bottom:calc(max(10px,3.05vh) + env(safe-area-inset-bottom)*.6);text-align:right;font-size:max(11px,1.72vh);line-height:1;letter-spacing:.15em;white-space:pre;color:rgba(255,251,243,.9);text-shadow:0 0 .35em rgba(42,28,14,.62),0 .06em .14em rgba(30,18,8,.6);transition:opacity .3s}
@@ -83,14 +84,19 @@ export class Hud {
       this.eb.style.background = `${fl > 0.02 ? `radial-gradient(ellipse 70% 62% at 50% 112%,rgba(255,214,150,${(fl * 0.5).toFixed(3)}),rgba(255,190,110,0)),` : ''}radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px,rgba(7,5,4,0) ${r0.toFixed(1)}px,rgba(7,5,4,${(a * 0.55).toFixed(3)}) ${((r0 + r1) / 2).toFixed(1)}px,rgba(5,4,3,${a.toFixed(3)}) ${r1.toFixed(1)}px)`; if (!this.ebOn) { this.eb.style.display = 'block'; this.ebOn = true; }
     } else if (this.ebOn) { this.eb.style.display = 'none'; this.ebOn = false; }
     // --- reticle
-    const on = v.inScope && !hide; if (on !== this.on) { this.on = on; this.cv.style.display = on ? 'block' : 'none'; this.sig = ''; } if (!on) { this.touch.update(dt); return; }
+    const on = v.inScope && !hide; if (on !== this.on) { this.on = on; this.cv.style.display = on ? 'block' : 'none'; this.sig = ''; } if (!on) { if (this.ts) { this.ts = ''; this.tel.style.opacity = 0; } this.touch.update(dt); return; }
     const r = c.range; if (ctx.wind) { ctx.wind.at(_p.copy(v.eye).lerp(c.rangeHit?.point || v.eye, 0.5), _w, 6); this.wind = this.wind || _w.clone(); this.wind.lerp(_w, 1 - Math.exp(-2.5 * dt)); }
     const w = this.wind || _w.set(0, 0, 0), sy = Math.sin(v.yaw), cy = Math.cos(v.yaw), ahead = w.x * sy + w.z * cy, right = -w.x * cy + w.z * sy, ang = Math.round(Math.atan2(right, ahead) * 40) / 40, sp = Math.hypot(w.x, w.z), al = clamp(1 - v.dark * 1.2), fovR = Math.round(v.fov * 2000) / 2000;
-    const sig = `${c.weaponId},${W},${H},${dpr},${fovR},${r ? Math.round(r) : 0},${c.elevationMils},${ang},${sp.toFixed(1)},${al.toFixed(2)}`; if (sig !== this.sig) {
+    const sig = `${c.weaponId},${W},${H},${dpr},${fovR},${r ? Math.round(r) : 0},${c.elevationMils},${ang},${sp.toFixed(1)},${al.toFixed(2)}${c.help.on ? 'h' : ''}${c.help.lead ? ',' + (c.help.lead.x * 1e4 | 0) + ',' + (c.help.lead.y * 1e4 | 0) : ''}`; if (sig !== this.sig) {
       this.sig = sig; const pw = Math.round(W * dpr), ph = Math.round(H * dpr); if (this.cv.width !== pw || this.cv.height !== ph) { this.cv.width = pw; this.cv.height = ph; } const g = this.g; g.clearRect(0, 0, pw, ph);
-      if (al > 0.01) { this.step = drawReticle(g, pw, ph, v.fov, al, c.weaponId); drawReadouts(g, pw, ph, { range: r, elev: c.elevationMils, elevRange: c.card.rangeFor(c.elevationMils), zoom: c.zoom, kind: c.weaponId, step: this.step, windAngle: ang, windSpeed: sp, top: this.touch.on, dpr }, al); }
+      if (al > 0.01) { this.step = drawReticle(g, pw, ph, v.fov, al, c.weaponId); if (c.help.lead) drawLead(g, pw, ph, v.fov, c.help.lead, al); if (!c.help.on) drawDrops(g, pw, ph, v.fov, c.card, c.elevationMils, al); drawReadouts(g, pw, ph, { range: r, elev: c.elevationMils, elevRange: c.card.rangeFor(c.elevationMils), zoom: c.zoom, kind: c.weaponId, step: this.step, windAngle: ang, windSpeed: sp, help: c.help.on, top: this.touch.on, dpr }, al); }
     }
-    this.touch.update(dt);
+    this._tell(dt); this.touch.update(dt);
+  }
+  /** Three short lines the first few times somebody looks through the scope. */
+  _tell(dt) {
+    const { c } = this, h = c.help; if (this.tn == null) { try { this.tn = +(localStorage.getItem('lr.told') || 0); } catch { this.tn = 0; } this.tel = document.createElement('div'); this.tel.style.cssText = 'position:absolute;left:8%;right:8%;top:calc(17% + env(safe-area-inset-top));text-align:center;font-size:max(13px,2.1vh);line-height:1.45;letter-spacing:.06em;color:#fffdf6;text-shadow:0 0 5px rgba(12,10,8,.9),0 1px 2px rgba(12,10,8,.8);text-transform:none;transition:opacity .3s;opacity:0'; this.root.append(this.tel); }
+    const s = !h.on || c.view.k < 0.98 ? '' : h.lead ? (this.tl ??= 0) < 14 ? 'He is moving. Put the red dot on the blue ring, then fire.' : '' : this.tn < 6 ? 'Put the red dot on the target and fire. Distance, drop and wind are already set.' : ''; if (h.lead && s) this.tl += dt; if (s && !h.lead) { this.tt = (this.tt || 0) + dt; if (this.tt > 5) { this.tt = 0; this.tn++; try { localStorage.setItem('lr.told', String(this.tn)); } catch {} } } if (s !== this.ts) { this.ts = s; if (s) this.tel.textContent = s; this.tel.style.opacity = s ? 1 : 0; }
   }
 }
 export { hashStep };
