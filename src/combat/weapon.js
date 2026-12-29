@@ -11,7 +11,7 @@ export class Weapon {
   get busy() { return this.state !== 'ready'; }
   get interval() { return this.def.rpm ? 60 / this.def.rpm : this.def.cycle || 0.5; }
   toggleMode() { if (this.modes.length < 2) return false; this.mode = this.modes[(this.modes.indexOf(this.mode) + 1) % this.modes.length]; return true; }
-  refill() { const f = this.magSize - this.mag - (this.isTube ? 1 : 0); this.reserve = this.def.reserve; if (f > 0 && !this.isTube && this.state === 'ready' && this.chamber === 'live') this.mag = Math.min(this.magSize, this.mag + 0); return true; }
+  refill() { this.reserve = this.def.reserve; if (this.state === 'ready') { if (this.isTube) this.chamber = 'live'; else if (this.chamber === 'live') this.mag = this.magSize - 1; } return true; }
   get full() { return this.reserve >= this.def.reserve; }
   /** Trigger pulled. Returns 'fire', 'dry' or null (hands are busy or the action is still cycling). */
   trigger() {

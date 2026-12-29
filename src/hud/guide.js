@@ -8,6 +8,7 @@ const CSS = `
 #ui .say p{margin:0;max-width:min(34em,74vw)}
 #ui .say button{font:inherit;font-size:max(11px,.78em);letter-spacing:.12em;color:rgba(255,251,243,.86);background:none;border:0;min-width:64px;min-height:44px;padding:0 1em;pointer-events:auto;cursor:pointer;display:none;touch-action:manipulation}
 #ui .say.guide button{display:block}
+@media (orientation:landscape){#ui.touchui .say.side{left:calc(182px + env(safe-area-inset-left))}}
 #ui.sheeted .say{opacity:0!important}#ui.sheeted .say button{pointer-events:none}
 `;
 export class Guide {

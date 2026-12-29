@@ -11,6 +11,7 @@ const CSS = `
 #ui .sum .act{display:flex;gap:10px;margin-top:14px;align-items:center}
 #ui .sum button{font:inherit;font-size:clamp(11.5px,1.75vh,15px);text-transform:none;color:inherit;background:none;border:1px solid rgba(244,246,248,.45);border-radius:99px;min-height:44px;padding:0 1.5em;cursor:pointer;touch-action:manipulation}
 #ui .sum .act span{font-size:12px;opacity:.75;text-transform:none}
+#ui.summed .tc{opacity:0!important;pointer-events:none!important}#ui.summed .tc *{pointer-events:none!important}
 #ui.summed .say,#ui.summed .prompt,#ui.summed .slots{opacity:0!important;pointer-events:none!important}
 #ui.sheeted .sum{opacity:0!important;pointer-events:none}
 `;

@@ -180,7 +180,7 @@ export class Truck {
     const q = this.root.position, dx = p.x - q.x, dz = p.z - q.z; if (dx * dx + dz * dz > 16 || Math.abs(this.v.up.y) < 0.4) { if (dx * dx + dz * dz > 16) return false; } _v.copy(p).applyMatrix4(_mi.copy(this.root.matrixWorld).invert()); const S = this.spec; if (_v.y > S.roof - 0.1 || _v.y + h < 0.25) return false; let hit = false;
     const box = (hx, z0, z1, y0, y1) => { if (_v.y > y1 || _v.y + h < y0) return; const cx = clamp(_v.x, -hx, hx), cz = clamp(_v.z, z0, z1); let ex = _v.x - cx, ez = _v.z - cz; const d = Math.hypot(ex, ez); if (d >= r) return; hit = true; if (d > 1e-4) { _v.x = cx + ex / d * r; _v.z = cz + ez / d * r; } else { const a = hx - Math.abs(_v.x), b0 = _v.z - z0, b1 = z1 - _v.z; if (a < b0 && a < b1) _v.x = Math.sign(_v.x || 1) * (hx + r); else if (b0 < b1) _v.z = z0 - r; else _v.z = z1 + r; } };
     box(S.half + 0.02, S.rear - 0.08, S.front + 0.12, 0.2, S.belt); box(S.half - 0.04, S.cab[1], S.cab[0], S.belt, S.roof); for (const d of this.doors) if (!d.off && d.t > 0.25) { const pv = d.bone.userData.pivot, a = d.t * DOOR[d.name], L = 0.9; for (const k of [0.35, 0.7, 1]) { const x = pv.x + d.side * Math.sin(a) * L * k, z = pv.z - Math.cos(a) * L * k, ex = _v.x - x, ez = _v.z - z, dd = Math.hypot(ex, ez), m = r + 0.06; if (dd < m && dd > 1e-4) { _v.x = x + ex / dd * m; _v.z = z + ez / dd * m; hit = true; } } }
-    if (hit) { const y = p.y; p.copy(_v.applyMatrix4(this.root.matrixWorld)); p.y = y; } return hit;
+    if (hit) { _v.applyMatrix4(this.root.matrixWorld); p.x = _v.x; p.z = _v.z; } return hit;   // p may be a plain {x, y, z}
   }
   /** nav / line-of-sight proxies while the truck stands still (never bullet targets, no bodies) */
   _solid(clear) {

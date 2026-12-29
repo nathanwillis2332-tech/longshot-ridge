@@ -177,6 +177,11 @@ export default async function init(ctx) {
       if (dir && S) { v2.set(dx, dy, dz).normalize(); let h = null; for (const q of S.raycast(pos, v2, 2.6, true)) if (q.t > 0.05 && (!h || q.t < h.t) && Math.abs(q.normal.y) < 0.4 && !q.owner?.spec) h = q; if (h) ground.mark(BLOOD, h.point.x, h.point.y, h.point.z, R(0.22, 0.42) * (0.7 + 0.3 * k), 0.95, Math.atan2(h.normal.x, h.normal.z)); }
     },
     /** a pool that spreads slowly under a man who stays down */
+    /** A few drops from a wound and the spot they leave. */
+    bloodDrip({ pos, amount = 1 }) {
+      if (!ctx.settings.blood) return; for (let i = 0; i < 1 + Math.round(2 * amount * Q); i++) streaks.add(GRAIN, pos.x + R(-0.03, 0.03), pos.y, pos.z + R(-0.03, 0.03), R(-0.25, 0.25), R(-0.2, 0.5), R(-0.25, 0.25), R(0.004, 0.009), R(0.5, 0.9), 0.95, 0.19, 0.014, 0.010, 0, 1, 0.35, 0, 0.016);
+      const x = pos.x + R(-0.12, 0.12), z = pos.z + R(-0.12, 0.12); ground.mark(BLOOD, x, ctx.solids ? ctx.solids.floorAt(x, z, pos.y + 0.1, 0.3) : heightAt(x, z), z, R(0.09, 0.2) * (0.7 + 0.5 * amount), 1);
+    },
     bloodPool({ pos, radius = 0.6, time = 7 }) { if (!ctx.settings.blood) return; const y = ctx.solids ? ctx.solids.floorAt(pos.x, pos.z, pos.y + 0.3, 0.3) : heightAt(pos.x, pos.z), o = ground.mark(BLOOD, pos.x, y, pos.z, 0.12, 1), id = ground.d[o + 6]; pools.push({ o, id, r: Math.min(0.79, radius), t: 0, T: time }); },
     scorch({ pos, radius = 4 }) { ground.mark(SCORCH, pos.x, heightAt(pos.x, pos.z), pos.z, radius * 1.5, 1); },
     fire(o = {}) { const f = { o, k: 1, t: R(0, 9), acc: 0, em: 0, age: 0, stopT: -1, pos: new THREE.Vector3(), cards: Array.from({ length: o.spread ? 11 : 7 }, (_, i) => ({ a: R(0, 6.28), y: null, r: o.spread ? Math.sqrt((i + 0.3) / 11) : i ? R(0.15, 0.55) : 0, s: i ? R(0.45, 0.95) : 1.05, ph: R(0, 64), sp: R(24, 33), fl: rng() < 0.5 ? -1 : 1, seed: rng() })), set(k) { f.k = typeof k === 'number' ? k : (k?.size ?? k?.intensity ?? f.k); }, stop() { if (f.stopT < 0) f.stopT = 0; } }; fires.add(f); place(f); ctx.events.emit('fx:fire', { handle: f }); return f; },

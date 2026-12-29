@@ -95,5 +95,6 @@ export const HOLDS = {
   high:   { p: [-0.105, -0.150, 0.215], r: [24, -62, 6] },     // against a wall: muzzle up, gun close to the chest
   crawl:  { p: [-0.10, 0.27, 0.13], r: [38, -52, 10] },
   hand:   { p: [-0.29, -0.33, 0.13], r: [10, 26, 4] },         // one-handed, right side
+  hip:    { p: [-0.235, -0.250, 0.150], r: [4, 6, -12] },      // one-handed, fired from the hip
 };
 for (const h of Object.values(HOLDS)) h.r = h.r.map((x) => x * D);

@@ -37,7 +37,7 @@ export class Arsenal {
   }
   /** Pick a gun up from the ground: its ammunition goes to yours. Returns {ok, full, ammo, dropped}. */
   give(id, rounds) { const w = this.own(id); if (w.full) return { ok: false, full: true, dropped: null }; w.reserve = Math.min(w.def.reserve, w.reserve + (rounds ?? w.def.mag * 2)); return { ok: true, ammo: true, dropped: null }; }
-  refill() { let any = false; for (const id in WEAPONS) { const w = this.own(id); if (!w.full) { w.refill(); any = true; } } if (this.grenades < GRENADES.max) { this.grenades = GRENADES.max; any = true; } return any; }
+  refill() { let any = false; for (const id in WEAPONS) { const w = this.own(id); if (!w.full || w.rounds < w.magSize) { any ||= !w.full; w.refill(); } } if (this.grenades < GRENADES.max) { this.grenades = GRENADES.max; any = true; } return any; }
   get needsAmmo() { return this.grenades < GRENADES.max || Object.keys(WEAPONS).some((id) => !this.own(id).full); }
   /** Hang everything that is not in the hands on the back. */
   sling(rig, inHands) {

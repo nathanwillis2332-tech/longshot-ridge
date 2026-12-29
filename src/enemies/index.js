@@ -101,7 +101,7 @@ export default async function init(ctx) {
 
   /** Live grenades count as hazards; burning things until they burn out. */
   function hazards(dt) {
-    const H = dir.hazards; for (const f of ctx.combat?.explosives?.frags || []) { let h = f._hz; if (!h) { h = f._hz = { pos: f.pos, r: 7.5, frag: true, t: 9, own: !!f.shooter?.isFighter, f }; } if (f.age > 0.35 && !H.includes(h)) H.push(h); h.t = f.t; } for (let i = H.length - 1; i >= 0; i--) { const h = H[i]; if (!h.frag) h.t -= dt; if (h.truck) { h.pos.copy(h.truck.root.position); if (h.truck.state === 'wreck' && h.t > 8) h.t = 8; if (h.truck.state === 'wreck') h.r = 5; } if (h.t <= 0) H.splice(i, 1); }
+    const H = dir.hazards; for (const f of ctx.combat?.explosives?.frags || []) { let h = f._hz; if (!h) { h = f._hz = { pos: f.pos, r: 7.5, frag: true, t: 9, own: !!f.shooter?.isFighter, f }; } if (f.age > 0.35 && !H.includes(h)) H.push(h); h.t = f.t; } for (let i = H.length - 1; i >= 0; i--) { const h = H[i]; if (!h.frag) h.t -= dt; if (h.truck) { h.pos.copy(h.truck.root.position); if (h.truck.state === 'wreck' && h.t > 8) h.t = 8; if (h.truck.state === 'wreck') h.r = 5; } if (h.t <= 0 || (h.frag && !ctx.combat?.explosives?.frags.includes(h.f))) H.splice(i, 1);   /* gone off: the danger is over */ }
   }
   /** Three or fewer left: they stop hiding. They come for him if he is near, else they gather in the open between the houses; every so often they get a rough idea where he is. */
   function endgame(dt) {

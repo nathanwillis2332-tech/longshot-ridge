@@ -149,6 +149,7 @@ export class Animator {
       const a = this.actions[i]; a.t += dt; if (a.out) { a.out += dt; a.w = 1 - ss(0, 0.22, a.out); if (a.w <= 0) a.done = true; }
       if (a.t >= a.dur && !a.def.hold) a.done = true; if (a.done) { a.def.end?.(this, a, a.o); this.actions.splice(i, 1); a.o.onDone?.(a); continue; } a.def.pose?.(this, a, p, a.w, dt);
     }
+    if (s.clutch && !s.seat) { this.clutchW = damp(this.clutchW || 0, 1, 5, dt); this.setArmIK(0, this.clutchW * 0.98, -0.265, -0.035, 0.075, -0.95, 0.1, 0.1, -0.2, 0.05, -1); } else this.clutchW = 0;   // the good hand holds the hit arm
     this.jaw = damp(this.jaw, this.jawT, 22, dt);
     // --- solve
     this._feet(s, dt, speed, seated, first); this._pelvis(s, dt, seated); this._spine(s, dt); this._legs(s); this._weapon(s, dt, first); this._head(s, dt); this._arms(s, dt, first); this._apply(s, dt);
@@ -244,9 +245,10 @@ export class Animator {
       p[I.hy] += gw * (g.base + g.amp * Math.cos(2 * (P - 6.2831853 * g.top)));
       p[I.hx] += gw * g.sway * Math.cos(P - 6.2831853 * 0.31); p[I.pyaw] -= gw * g.pyaw * D * dirK * c0; p[I.pside] += gw * g.list * D * Math.cos(P - 6.2831853 * 0.15); p[I.ppitch] += gw * (g.lean * 0.55 * dirK + 1.2 * Math.cos(2 * P)) * D;
       p[I.cyaw] += gw * g.cyaw * D * dirK * Math.cos(P - 0.25); p[I.cside] -= gw * g.list * 0.42 * D * Math.cos(P - 6.2831853 * 0.13); p[I.cpitch] += gw * (g.lean * dirK + 1.0 * Math.cos(2 * P - 1.2)) * D; p[I.hpitch] += gw * g.lean * 0.16 * D;
-      if (lim) { const st = Math.cos(P + (lside ? Math.PI : 0) - 6.2831853 * 0.28), k = lim * gw * Math.max(0, st), sg = lside ? -1 : 1; p[I.hy] -= k * 0.055; p[I.cside] -= sg * k * 9 * D; p[I.hx] -= sg * k * 0.03; p[I.cpitch] += lim * gw * 8 * D; }
+      if (lim) { const st = Math.cos(P + (lside ? Math.PI : 0) - 6.2831853 * 0.28), k = lim * gw * Math.max(0, st), sg = lside ? -1 : 1; p[I.hy] -= k * 0.085; p[I.cside] -= sg * k * 14 * D; p[I.pside] += sg * k * 7 * D; p[I.hx] -= sg * k * 0.045; p[I.cpitch] += lim * gw * 13 * D; p[I.hpitch] += lim * gw * 6 * D; }
       if (f > 0.3) { p[I.cpitch] += gw * f * 4 * D; p[I.cside] += gw * f * 2 * D * Math.sin(P); }
     }
+    if (s.pain) { const k = (this.painF = damp(this.painF || 0, s.pain, 4, dt)) * (1 - 0.7 * aw), q = this.time * 2.1; if (stand || crouch) { p[I.cpitch] += k * 24 * D; p[I.ppitch] += k * 7 * D; p[I.hpitch] += k * 9 * D; p[I.hy] -= k * 0.055; p[I.cside] += k * 4 * D * Math.sin(q) + (s.limp ? (s.limp.side ? 1 : -1) * k * 5 * D : 0); p[I.hroll] += k * 3 * D * Math.sin(q * 0.7); } } else this.painF = 0;   // bent over, swaying
     // --- lean into acceleration and turns
     const afl = (this.ax * sy + this.az * cy), all = (this.ax * cy - this.az * sy); const k = up ? 1 : 0;
     const turn = clamp(Math.atan(speed * this.yawRate / 9.81), -0.32, 0.32) * k; this.turnLean = turn; const lf = clamp(afl * 0.022, -0.16, 0.22) * k, ls = clamp(all * 0.018, -0.13, 0.13) * k;
@@ -426,9 +428,9 @@ export class Animator {
   _weapon(s, dt, first) {
     if ((s.weapon || null) !== this.weapon) this._useWeapon(s.weapon || null); const w = this.weapon, p = this.p, G = this.G; if (!w) { this.shW.step(dt, 0, 0.1); return; } const ws = this.ws, sp = this.sp, hold = s.weaponHold || 'ready';
     const aw = this.aimW.x, prone = this.node === 'prone' ? (this.tr ? ss(0.52, 0.94, this.trT / this.tr.dur) : 1) : (this.tr && this.tr.from === 'prone' ? 1 - ss(0, 0.25, this.trT / this.tr.dur) : 0), carried = hold === 'sling' || hold === 'none' || this.weaponOff;
-    const wl = clamp01(s.wall || 0), shT = carried ? 0 : (1 - wl) * Math.max(aw, hold === 'shoulder' ? 1 : 0, prone * (1 - this.cw)); const sh = first ? this.shW.snap(shT) : this.shW.step(dt, shT, shT > this.shW.x ? 0.05 : 0.09); this.sh = s5(sh);
+    const lame = s.hurt && s.hurt[0] && !s.seat ? 1 : 0, wl = clamp01(s.wall || 0), shT = carried || (lame && this.node !== 'prone') ? 0 : (1 - wl) * Math.max(aw, hold === 'shoulder' ? 1 : 0, prone * (1 - this.cw)); const sh = first ? this.shW.snap(shT) : this.shW.step(dt, shT, shT > this.shW.x ? 0.05 : 0.09); this.sh = s5(sh);
     // --- carry position in the chest frame
-    let h = carried ? HOLDS.sling : hold === 'hand' ? HOLDS.hand : this.node === 'sit' || this.node === 'sitOut' || this.node === 'bench' ? HOLDS.sit : ws.rpg ? HOLDS.rpg : hold === 'low' ? HOLDS.low : ws.smg ? HOLDS.smg : ws.heavy ? HOLDS.heavy : HOLDS.ready; v1.fromArray(h.p); eul(q0, h.r[0], h.r[1], h.r[2]);
+    let h = carried ? HOLDS.sling : lame && aw > 0.25 ? HOLDS.hip : hold === 'hand' || lame ? HOLDS.hand : this.node === 'sit' || this.node === 'sitOut' || this.node === 'bench' ? HOLDS.sit : ws.rpg ? HOLDS.rpg : hold === 'low' ? HOLDS.low : ws.smg ? HOLDS.smg : ws.heavy ? HOLDS.heavy : HOLDS.ready; v1.fromArray(h.p); eul(q0, h.r[0], h.r[1], h.r[2]);
     if (!carried) {
       const lowS = hold === 'hand' || ws.rpg ? 0 : this.lowF = damp(this.lowF ?? 0, this.node === 'crouch' || this.node === 'kneel' ? 1 : 0, 6, dt); if (lowS > 0.001) { v1.lerp(v2.fromArray(HOLDS.kneel.p), lowS); q0.slerp(eul(q1, ...HOLDS.kneel.r), lowS); }
       const jog = ss(1.6, 2.6, this.speed), run = ss(4.0, 5.2, this.speed); if (jog > 0 && hold !== 'hand' && !ws.rpg) { v1.lerp(v2.fromArray(HOLDS.port.p), jog); q0.slerp(eul(q1, ...HOLDS.port.r), jog); v1.lerp(v2.fromArray(HOLDS.run.p), run); q0.slerp(eul(q1, ...HOLDS.run.r), run); }
@@ -499,10 +501,10 @@ export class Animator {
     this.dtNow = dt; const p = this.p, G = this.G, ws = this.ws, hold = s.weaponHold || 'ready', carried = !ws || hold === 'sling' || hold === 'none' || this.weaponOff, sp = this.sp; const P = 6.2831853 * this.phase, g = this.gp, gw = this.gw;
     for (let i = 0; i < 2; i++) {
       const S = SIDE[i], W = this.wrist[i], Q = this.handQ?.[i] || (this.handQ = [new Q4(), new Q4()])[i], pole = v7; let pose = 'relaxed'; const arm = this.arms[i];
-      const gwT = carried ? 0 : (i === 0 && hold === 'hand' ? 0 : 1); const grip = first ? this.gripW[i].snap(gwT) : this.gripW[i].step(dt, gwT, 0.12);
+      const dead = s.hurt && s.hurt[i] && !s.seat ? 1 : 0, gwT = carried || dead ? 0 : (i === 0 && hold === 'hand' ? 0 : 1); const grip = first ? this.gripW[i].snap(gwT) : this.gripW[i].step(dt, gwT, 0.12);
       // --- free arm: hang or swing against the leg of the same side
       if (grip < 0.999) {
-        const sw = -Math.cos(P + (i ? Math.PI : 0)), amp = g.arm * gw * D, run = ss(1.8, 3, this.speed) * gw; const fl = 5 * D + sw * amp + run * -6 * D - p[I.cpitch] * 0.75 * (this.node === 'stand' ? 1 : 0.4), el = (13 + 3 * this.br * this.breath.depth) * D * (1 - gw) + gw * (g.elbow * D + Math.max(0, sw) * 16 * D * (1 - run * 0.4) - run * Math.max(0, -sw) * 14 * D);
+        const sw = -Math.cos(P + (i ? Math.PI : 0)), amp = g.arm * gw * D * (dead ? 0.25 : 1), run = ss(1.8, 3, this.speed) * gw; const fl = 5 * D + sw * amp + run * -6 * D - p[I.cpitch] * 0.75 * (this.node === 'stand' ? 1 : 0.4), el = (13 + 3 * this.br * this.breath.depth) * D * (1 - gw) + gw * (g.elbow * D + Math.max(0, sw) * 16 * D * (1 - run * 0.4) - run * Math.max(0, -sw) * 14 * D);
         this.armFK(i, fl, (8 + run * 6 + Math.abs(p[I.cside]) * 0) * D + p[I.cside] * S.sg * -0.6, (22 + run * 26) * D, el, 12 * D, 4 * D, W, Q, pole);
         if (this.node === 'drive' && s.grips) { /* wheel targets come through s.grips */ }
       }
