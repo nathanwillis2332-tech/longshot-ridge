@@ -19,11 +19,11 @@ const CSS = `
 #ui .dot{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:rgba(255,252,246,.95);box-shadow:0 0 0 1px rgba(20,14,9,.5),0 0 4px rgba(20,14,9,.4);opacity:0}
 #ui .dot.red{width:4px;height:4px;margin:-2px;background:rgb(255,64,44);box-shadow:0 0 5px 1px rgba(255,60,40,.55)}
 #ui .hurt,#ui .smear{position:absolute;inset:0;display:none}
-@media (max-width:620px) and (orientation:portrait){#ui .gun{bottom:calc(max(10px,3.05vh) + 2.3em + env(safe-area-inset-bottom)*.6)}}
 #ui .fade{position:absolute;inset:0;background:#070605;opacity:0;display:none}
 #ui .end{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:max(13px,2.3vh);letter-spacing:.34em;text-indent:.34em;color:rgba(255,251,243,.92);opacity:0}
 #ui .gun{position:absolute;right:calc(clamp(20px,3.4vw,64px) + env(safe-area-inset-right));bottom:calc(max(10px,3.05vh) + env(safe-area-inset-bottom)*.6);text-align:right;font-size:max(11px,1.72vh);line-height:1;letter-spacing:.15em;white-space:pre;color:rgba(255,251,243,.9);text-shadow:0 0 .35em rgba(42,28,14,.62),0 .06em .14em rgba(30,18,8,.6);transition:opacity .3s}
 #ui .gun span{opacity:.82;margin-right:1.5em}#ui .gun em{font-style:normal;opacity:.8;margin-left:.1em}#ui .gun i{font-style:normal;margin-left:1.5em;opacity:.85}#ui .gun .g{display:inline-block;width:.42em;height:.62em;border-radius:45%;background:currentColor;margin-left:.34em;vertical-align:.02em;opacity:.9}
+@media (max-width:620px) and (orientation:portrait){#ui .gun{bottom:calc(max(10px,3.05vh) + 2.3em + env(safe-area-inset-bottom)*.6)}}
 #ui .count{position:absolute;left:0;right:0;bottom:calc(max(10px,3.05vh) + env(safe-area-inset-bottom)*.6);text-align:center;font-size:max(11.5px,1.98vh);line-height:1;letter-spacing:.185em;text-indent:.185em;color:rgba(255,251,243,.9);text-shadow:0 0 .35em rgba(42,28,14,.62),0 .06em .14em rgba(30,18,8,.6),0 0 1.4em rgba(42,28,14,.32);transition:opacity .16s linear}
 `;
 const _w = new THREE.Vector3(), _p = new THREE.Vector3();
