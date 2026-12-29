@@ -24,9 +24,9 @@ const SPD = { walk: 1.3, jog: 3.0, run: 4.7, sneak: 1.75, side: 1.6 };
 
 export class Fighter {
   constructor(dir, id, o) {
-    const ctx = (this.ctx = dir.ctx); this.dir = dir; this.id = id; this.isFighter = true; this.o = o; this.squad = o.squad; const r = (this.rng = makeRng(dir.seed * 31 + id * 977 + 5)); this.variant = id % 20;
+    const ctx = (this.ctx = dir.ctx); this.dir = dir; this.id = id; this.isFighter = true; this.o = o; this.squad = o.squad; const r = (this.rng = makeRng(dir.seed * 31 + id * 977 + 5)); this.variant = o.look ?? id % 20;
     this.traits = { react: r.range(0.18, 0.75), courage: r.range(0.2, 1), aim: r.range(0.82, 1.35), pitch: r.range(0.84, 1.16), talk: r(), eyes: r.range(0.85, 1.2) }; this.born = { ...this.traits }; this.scale = r.range(0.965, 1.035);
-    this.human = ctx.humans?.create ? ctx.humans.create({ role: 'fighter', variant: this.variant }) : dir.stub(); this.rig = this.human.rig; if (!this.human.root.parent) ctx.scene.add(this.human.root); if (this.human.root !== this.rig.root && !this.rig.root.parent) this.human.root.add(this.rig.root);
+    this.human = ctx.humans?.create ? ctx.humans.create({ role: 'fighter', variant: this.variant, civil: this.isCivilian }) : dir.stub(); this.rig = this.human.rig; if (!this.human.root.parent) ctx.scene.add(this.human.root); if (this.human.root !== this.rig.root && !this.rig.root.parent) this.human.root.add(this.rig.root);
     this.animator = new Animator(ctx, this.rig, { seed: 100 + id * 13, scale: this.scale, who: this, style: { lean: r.range(-1.5, 3.5), width: r.range(0.9, 1.15) } }); this.animator.footstep = (e) => { e.who = this; ctx.events.emit('footstep', e); };
     { const st = { hips: this.rig.bones.hips, root: this.rig.root, yawRate: 0 }; this.cloth = makeSway(() => { st.yawRate = this.ragdoll ? 0 : this.animator.yawRate || 0; return st; }, id * 1.7); if ('driver' in this.human) this.human.driver = this.cloth; }
     this.arm = o.arm || 'ak'; this.W = WEAPONS[this.arm]; this.ammo = AMMO[this.W.ammo]; this.vol = new HitVolumes(this.rig, this.scale, true); this.pos = new V3(); this.vel = new V3(); this.eye = new V3(); this.look = new V3(); this.aimAt = new V3(); this.aimDir = new V3(0, 0, 1); this.muzzle = new V3(); this.home = new V3(); this.ragdoll = null; this.path = null;
@@ -54,7 +54,7 @@ export class Fighter {
     const ctx = this.ctx, dir = info.dir || _a.set(0, 0, -1), f = clamp((info.energy || 1500) / 2600, 0.35, 1.3); if (info.shooter && info.shooter !== 'player') return;
     { const am = AMMO[info.ammo] || AMMO['.338'], big = clamp((am.dmg || 60) / 110, 0.4, 1.8); this._bleed(h.bone, h.point, 0.055 + 0.06 * big); ctx.fx?.blood?.({ pos: h.point, dir, amount: (h.part === 'head' ? 1.3 : h.part === 'torso' ? 1 : 0.7) * big, vel: this.vel }); }
     if (!this.alive) { if (this.ragdoll) this.ragdoll.hit(h.bone, _a.copy(dir).multiplyScalar((AMMO[info.ammo]?.push || 6) * 5), h.point); return; } void f;
-    const ammo = AMMO[info.ammo] ? info.ammo : '.338', sp = info.speed || AMMO[ammo].v, dmg = damageAt(ammo, sp, h.part) * (info.damageScale ?? 1); ctx.events.emit('enemy:hit', { enemy: this, part: h.part, point: h.point, shooter: info.shooter, ammo, damage: dmg }); ctx.fx?.dust?.({ pos: h.point.clone(), vel: dir.clone().multiplyScalar(1.6), size: 0.16 + 0.12 * (AMMO[ammo].fx || 0.5), amount: 0.35 });
+    const ammo = AMMO[info.ammo] ? info.ammo : '.338', sp = info.speed || AMMO[ammo].v, dmg = damageAt(ammo, sp, h.part) * (info.damageScale ?? 1); ctx.events.emit(this.isCivilian ? 'civilian:hit' : 'enemy:hit', { enemy: this, who: this, part: h.part, point: h.point, shooter: info.shooter, ammo, damage: dmg }); ctx.fx?.dust?.({ pos: h.point.clone(), vel: dir.clone().multiplyScalar(1.6), size: 0.16 + 0.12 * (AMMO[ammo].fx || 0.5), amount: 0.35 });
     this.damage({ amount: dmg, part: h.part, bone: h.bone, dir: dir.clone(), point: h.point.clone(), ammo, speed: sp });
   }
   /** A stain on the clothes that keeps spreading from where the round went in. */

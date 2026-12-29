@@ -25,6 +25,7 @@ export const PROPS = {
   engine: { b: [0.7, 1.0, 0.6], s: 'metal' }, prop: { small: 1 }, seatRow: { b: [0.24, 0.8, 0.5], s: 'metal' }, panelScrap: { small: 1 }, cargoCrate: { b: [0.55, 0.62, 0.45], s: 'wood' }, pouch: { small: 1 },
   // town life: hung on walls (origin on the wall, front +z), on counters, on roofs, in the workshop
   sign: { small: 1 }, poster: { small: 1 }, blackboard: { small: 1 }, wallRug: { small: 1 }, coats: { small: 1 }, toolWall: { small: 1 }, bulb: { small: 1 }, meter: { small: 1 }, acUnit: { small: 1 }, cable: { small: 1 }, mat: { small: 1 }, bedroll: { small: 1 }, bolts: { small: 1 }, plant: { small: 1 }, drip: { small: 1 },
+  stall: { b: [1.19, 0.80, 0.38], s: 'wood' }, spices: { small: 1 }, bread: { small: 1 }, pans: { small: 1 }, scarves: { small: 1 }, bunting: { small: 1 },
   fruit: { b: [0.30, 0.26, 0.21], s: 'wood', small: 1 }, stove: { c: [0.24, 0.72], s: 'metal' }, roofTank: { c: [0.56, 1.34], s: 'metal' }, dish: { c: [0.10, 0.9], s: 'metal', small: 1 }, engineStand: { b: [0.42, 1.05, 0.36], s: 'metal' }, axle: { b: [0.78, 0.62, 0.32], s: 'metal' }, jack: { small: 1 },
 };
 

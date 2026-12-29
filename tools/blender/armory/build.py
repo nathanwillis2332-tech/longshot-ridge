@@ -2,7 +2,7 @@
 import time; from core import *
 import autos
 REG = dict(ar=(autos.ar, autos.AR), ak=(autos.ak, autos.AK), smg=(autos.smg, autos.SMG))
-for mod in ('snipers', 'launcher', 'props'):
+for mod in ('snipers', 'launcher', 'heavy', 'props'):
     try: REG.update(__import__(mod).REG)
     except ModuleNotFoundError as e: print(e)
 VIEW = {}

@@ -56,4 +56,5 @@ export const CACHES = [
 export const WEAPON_SPAWNS = [
   { weapon: 'dmr', site: 'camp' }, { weapon: 'amr', site: 'watchpost' }, { weapon: 'rpg', site: 'checkpoint' }, { weapon: 'smg', site: 'roadhouse' },
   { weapon: 'rpg', site: 'hamlet' }, { weapon: 'ak', site: 'hamlet' }, { weapon: 'smg', site: 'wreck' }, { weapon: 'dmr', site: 'oasis' }, { weapon: 'rpg', site: 'town' }, { weapon: 'smg', site: 'town' }, { weapon: 'ak', site: 'farm' },
+  { weapon: 'lmg', site: 'camp' }, { weapon: 'mmg', site: 'checkpoint' }, { weapon: 'shotgun', site: 'town' }, { weapon: 'gl', site: 'town' }, { weapon: 'shotgun', site: 'roadhouse' }, { weapon: 'gl', site: 'watchpost' },
 ];

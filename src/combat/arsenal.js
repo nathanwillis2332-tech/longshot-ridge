@@ -4,7 +4,7 @@ import { T } from './tuning.js';
 import { WEAPONS, GRENADES, START_LOADOUT } from '../core/ammo.js';
 import { Weapon } from './weapon.js';
 import { clamp } from '../core/noise.js';
-const SLOT = { sniper: 0, rifle: 1, smg: 1, launcher: 2 }, FALL = { dmr: 'sniper', amr: 'sniper', ar: 'carbine', ak: 'carbineB', smg: 'carbine', rpg: null };
+const SLOT = { sniper: 0, rifle: 1, smg: 1, mg: 1, launcher: 2, gl: 2, shotgun: 3 }, FALL = { lmg: 'lmg', mmg: 'lmg', shotgun: 'carbine', gl: 'carbine', dmr: 'sniper', amr: 'sniper', ar: 'carbine', ak: 'carbineB', smg: 'carbine', rpg: null };
 // where a slung gun sits on the upper chest bone: [x, y, z of its middle, tilt across the back]
 const BACK = [[-0.13, 0.02, -0.375, 0.16], [0.15, 0.02, -0.375, -0.18], [0.02, 0.05, -0.415, 0.05], [0.20, -0.02, -0.345, -0.42]];
 const hasMesh = (o) => { let n = 0; o?.traverse?.((c) => { if (c.isMesh) n++; }); return n > 0; };

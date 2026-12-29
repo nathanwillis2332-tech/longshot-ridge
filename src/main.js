@@ -36,6 +36,7 @@ const MODULES = [
   ['humans', () => import('./human/index.js')],    // character meshes + animator (ctx.humans)
   ['trucks', () => import('./trucks/index.js')],   // ctx.trucks
   ['enemies', () => import('./enemies/index.js')], // ctx.enemies
+  ['civilians', () => import('./civilians/index.js')], // people of the town (ctx.civilians), not hostile
   ['items', () => import('./weapons/index.js')],    // ammo caches, weapons lying in the world (ctx.items)
   ['player', () => import('./player/index.js')],   // player body, movement, rifle, third person camera (ctx.player)
   ['combat', () => import('./combat/index.js')],   // scope, ballistics, weapon state, HUD (ctx.combat)

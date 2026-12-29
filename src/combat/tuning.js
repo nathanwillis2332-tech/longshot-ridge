@@ -45,7 +45,7 @@ export const T = {
   // --- health
   health: { max: 100, torso: 34, limb: 19, head: 72, mounted: 1.45, dressing: 45, dressReach: 1.7, low: 30, trickle: 1.6, trickleAfter: 8, down: 4.2 },
   // --- arsenal (per weapon numbers live in core/ammo.js)
-  zeros: { bolt: 100, dmr: 100, amr: 100, ar: 100, ak: 100, smg: 50 }, startReserve: 0.6, startReserveBolt: 1,
+  zeros: { bolt: 100, dmr: 100, amr: 100, ar: 100, ak: 100, smg: 50, lmg: 100, mmg: 100, shotgun: 25, gl: 50 }, startReserve: 0.6, startReserveBolt: 1,
   // box magazine reload, as fractions of WEAPONS[id].reload; the last part (working the charging handle) is skipped with a live chamber
   boxReload: { reach: 0.10, out: 0.17, stow: 0.32, pouch: 0.41, up: 0.55, seat: 0.63, tap: 0.70, grab: 0.78, pull: 0.86, rel: 0.90, end: 1, warmEnd: 0.76 },
   rpgReload: { reach: 0.14, pouch: 0.24, up: 0.52, slide: 0.66, seat: 0.76, tap: 0.84, end: 1 },
@@ -54,6 +54,7 @@ export const T = {
   spread: { hip: 3.2, move: 5.5, heat: 0.34, heatMax: 5, cool: 3.2, stance: { prone: 0.6, kneel: 0.8, crouch: 0.9, stand: 1.15 } },   // mrad = weapon.spread * ...
   climb: { up: 1.45, thumb: 0.72, side: 0.55, keep: 0.34, recoverFire: 1.6, recover: 7.5, settle: 3.6, calm: { prone: 1.7, kneel: 1.25, crouch: 1.15, stand: 0.9 }, stance: { prone: 0.55, kneel: 0.8, crouch: 0.9, stand: 1.1 } }, // degrees per unit of weapon.recoil
   rocket: { arm: 8, life: 5, wobble: 0.0075, grav: 0.55, backCone: 3.2, backDmg: 55 },
+  grenade: { life: 12, drag: 0.0006, spin: 40 },
   frag: { v0: 5, v1: 16, full: 0.85, cook: 1.15, up: 0.22, release: 0.50, radius: 0.034 },
   drag: { wood: 38, metal: 420, rock: 34, glass: 5, rubber: 30, cloth: 4 },   // stopping power per metre in the same unit as AMMO.pen
 };

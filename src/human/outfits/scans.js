@@ -21,6 +21,9 @@ const relist = (g, ix) => { const o = new THREE.BufferGeometry(); for (const n i
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // dye = [r,g,b (linear), strength]; skin = rgb multiplier
 const DYES = [[.30, .235, .150], [.215, .195, .120], [.150, .150, .085], [.245, .175, .105], [.34, .30, .225], [.130, .115, .080], [.20, .165, .125], [.265, .245, .185], [.175, .130, .080], [.120, .135, .095]];
+// people of the town: washed white, sky blue, saffron, brick, sage, sand, wine
+const PALE = [[.60, .57, .50], [.46, .39, .28], [.30, .27, .23], [.24, .28, .33], [.52, .47, .38]];
+const BRIGHT = [[.62, .59, .52], [.22, .33, .44], [.55, .38, .13], [.42, .16, .10], [.27, .36, .25], [.56, .46, .32], [.33, .12, .15], [.66, .64, .60], [.16, .29, .33]];
 const SKINS = [[1.0, .98, .93], [.82, .76, .69], [.66, .58, .50], [.92, .87, .80], [.74, .67, .58], [.54, .46, .39]];
 const FRAG_PARS = /* glsl */`
 uniform vec4 uTop, uLeg, uScarf; uniform vec3 uSkinT; uniform vec2 uDusty; uniform float uChar, uGore; uniform vec4 uWound[4]; varying vec3 vRestP; float gRgn, gSkin, gRough;
@@ -73,11 +76,11 @@ function spring(ctx, u, t) {
     root.getWorldQuaternion(q).invert(); a.copy(x).applyQuaternion(q); u.uSway.value.set(a.x, a.y, a.z, 0); const sp = w.length(); ph += dt * (2.2 + sp * .9); u.uFlut.value.set(Math.min(.022, .0018 * sp + .0012), 0, 0, ph % 6283.185); };
 }
 export function scanFactory(ctx, bases) {
-  return function create(variant = 0) {
+  return function create(variant = 0, civil = false) {
     const base = bases[variant % bases.length], turn = Math.floor(variant / bases.length), R = makeRng(977 + variant * 131), pick = (a) => a[Math.floor(R() * a.length)], scale = .965 + R() * .075;
-    const dye = (k) => { const c = pick(DYES); return new THREE.Vector4(c[0] * (.85 + .3 * R()), c[1] * (.85 + .3 * R()), c[2] * (.85 + .3 * R()), k); };
-    const own = turn === 0; // the first of each base keeps the clothes it came with
-    const u = { uTop: { value: dye(own ? 0 : .80) }, uLeg: { value: dye(own ? 0 : .85) }, uScarf: { value: dye(own ? 0 : .9) }, uSkinT: { value: V3(...(own ? SKINS[0] : pick(SKINS))) }, uDusty: { value: new THREE.Vector2(.35 + .35 * R(), 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, ...swayUniforms() }, sway = spring(ctx, u, variant * 1.7);
+    const dye = (k, set = civil ? BRIGHT : DYES) => { const c = pick(set); return new THREE.Vector4(c[0] * (.85 + .3 * R()), c[1] * (.85 + .3 * R()), c[2] * (.85 + .3 * R()), k); };
+    const own = turn === 0 && !civil; // the first of each base keeps the clothes it came with
+    const u = { uTop: { value: dye(own ? 0 : .80) }, uLeg: { value: dye(own ? 0 : .85, civil ? PALE : DYES) }, uScarf: { value: dye(own ? 0 : .9) }, uSkinT: { value: V3(...(own ? SKINS[0] : pick(SKINS))) }, uDusty: { value: new THREE.Vector2(.35 + .35 * R(), 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, ...swayUniforms() }, sway = spring(ctx, u, variant * 1.7);
     const rig = new Rig(), near = material(base.tex, u), far = material(null, u), tris = base.draw.map((g) => g.index.count / 3), sphere = new THREE.Sphere(V3(0, .9, 0), 1.7); rig.root.name = 'person-' + variant; let cur = -1, want = 1;
     const mk = (g, m, n) => { const s = new THREE.SkinnedMesh(g, m); s.name = `person${variant}-${n}`; s.castShadow = false; s.receiveShadow = true; rig.root.add(s); s.bind(rig.skeleton, new THREE.Matrix4()); s.boundingSphere = sphere; s.computeBoundingSphere = () => {}; return s; };
     const A = mk(base.draw[1], near, 'near'), B = mk(base.draw[2], far, 'far'); rig.meshes.push(A, B); const last = ctx.settings.shadowCascades - 1; castOnly(mk(base.cast[0], SHADOW_ONLY, 'castNear'), 0); castOnly(mk(base.cast[1], SHADOW_ONLY, 'castFar'), 1, last);

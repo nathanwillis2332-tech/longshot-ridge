@@ -28,7 +28,7 @@ On the start screen you choose the difficulty (on Easy and Normal aim help is on
 | Wheel | Scope zoom. Unscoped: change weapon |
 | T in the scope | Set the scope to the range you see |
 | Q / E in the scope | Elevation down / up |
-| Tab, 1 to 7 | Choose a gun |
+| Tab, 1 to 0 and minus | Choose a gun |
 | R / B | Reload / auto or single shots |
 | G | Grenade, hold for distance |
 | E | Pick up, refill ammo, use a field dressing |

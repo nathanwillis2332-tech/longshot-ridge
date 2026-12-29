@@ -74,7 +74,7 @@ export class Truck {
   }
   /** what this round can still do: remaining penetration (mm of steel), effect size, scale for friendly fire */
   _round(info) {
-    const frag = info?.fragment || info?.ammo === 'frag', A = AMMO[info?.ammo] || AMMO['.338'], v = info?.speed ?? 650, r = Math.min(1, (v / (frag ? 900 : A.v)) ** 2), own = !!info?.shooter && info.shooter !== 'player'; return { frag, r, pen: (frag ? 3.4 : A.pen || 6) * r, fx: frag ? 0.2 : A.fx || 1, own, k: own ? 0.2 : 1 };
+    const frag = info?.fragment || info?.ammo === 'frag', A = AMMO[info?.ammo] || AMMO['.338'], v = info?.speed ?? 650, r = Math.min(1, (v / (frag ? 900 : A.v)) ** 2), own = !!info?.shooter && info.shooter !== 'player'; return { frag, r, pen: (frag ? 3.4 : A.pen || 6) * r, fx: frag ? 0.2 : A.fx || 1, own, k: own ? 0.2 : 3.3 };   // k: a handful of .338 anywhere, one or two in the right place
   }
   _hit(h, hit, info) {
     const R = this._round(info), { pen, fx, k, own } = R; if (!own) this.killer = info?.shooter || null; if (!R.frag) this.ctx.events.emit('truck:hit', { truck: this, part: hit.part, point: hit.point, surface: hit.surface, shooter: info?.shooter, ammo: info?.ammo });
@@ -82,12 +82,14 @@ export class Truck {
     if (this.state === 'wreck') return; if (h.surf === 'glass' && h.tag === 'glass') return this._glass(h, hit, info);
     if (h.tag.startsWith('tyre')) { const i = ['tyreFL', 'tyreFR', 'tyreRL', 'tyreRR'].indexOf(h.tag); if (h.surf === 'rubber' && pen > 0.6 && (!R.frag || this.rng() < 0.6)) this.popTyre(i, hit.point); return; }
     if (h.tag === 'engine') { // .338: one or two rounds, 12.7: one, rifles: a few, 9 mm: hopeless
-      this.engineHp -= Math.pow(pen / 16, 0.9) * (0.62 + 0.4 * this.rng()) * k; this.hp -= 9 * fx * k; if (!own && this.engineHp <= 0.45) this._engineOut(hit.point); }
-    else if (h.tag === 'tank') { this.hp -= 16 * fx * k; if (pen > 2.5) this.leak += Math.pow(fx, 1.5) * Math.pow(R.r, 0.3) * k; if (!own && this.leak > 0.5) this.ignite('tank', this.leak > 1.7 ? 3 : 0); }
-    else if (h.tag === 'ammo') { this.hp -= 5 * fx * k; if (!own && this.ammo > 0 && pen > 2.5 && this.rng() < 0.08 + 0.26 * fx) { this.ignite('ammo'); this.cookAt = Math.min(this.cookAt, this.burnT + 0.5 + this.rng()); } }
+      this.engineHp -= Math.pow(pen / 16, 0.9) * (0.62 + 0.4 * this.rng()) * Math.min(k, 1); this.hp -= 9 * fx * k; if (!own && this.engineHp <= 0.45) this._engineOut(hit.point); }
+    else if (h.tag === 'tank') { this.hp -= 16 * fx * k; if (pen > 2.5) this.leak += Math.pow(fx, 1.5) * Math.pow(R.r, 0.3) * Math.min(k, 1); if (!own && this.leak > 0.32) this.ignite('tank', this.leak > 1.7 ? 3 : 0); }
+    else if (h.tag === 'ammo') { this.hp -= 5 * fx * k; if (!own && this.ammo > 0 && pen > 2.5 && this.rng() < 0.12 + 0.5 * fx) { this.ignite('ammo'); this.cookAt = Math.min(this.cookAt, this.burnT + 0.5 + this.rng()); } }
     else if (h.surf === 'metal' && !h.ex) this.hp -= (h.tag === 'interior' ? 3 : h.tag === 'chassis' ? 5 : 8) * Math.pow(fx, 1.6) * k;
-    if (this.hp <= 0 && !own) this.ignite('damage');
+    if (this.hp <= 0 && !own) this.ignite('damage'); else this._hurtSmoke();
   }
+  /** Badly hit: it smokes, so that everybody sees that a few more will do. */
+  _hurtSmoke() { if (this.hp < 55 && !this._fx.warn && this.state !== 'burning' && this.state !== 'wreck') this._fx.warn = this.ctx.fx?.smoke?.({ parent: this._engineAnchor(), intensity: 0.32, color: [0.20, 0.19, 0.18] }) || { stop() {} }; }
   _decal(h, R) {
     if (h.tag === 'chassis' && h.surf === 'metal' && this.rng() < 0.3) return; if (R.frag && this.rng() < 0.35) return; const pane = h.surf === 'glass' && h.tag === 'glass', dent = h.surf === 'metal' && R.pen < 2.7, cell = h.surf === 'metal' ? (dent ? 3 : Math.floor(this.rng() * 3)) : h.surf === 'glass' ? 4 + Math.floor(this.rng() * 2) : h.surf === 'wood' ? 6 : 7; const cal = Math.pow(R.fx, 0.85), sz = (h.surf === 'metal' ? (dent ? 0.075 + 0.05 * cal : 0.046 + 0.058 * cal) : h.surf === 'glass' ? 0.20 + 0.17 * cal : 0.045 + 0.058 * cal) * (0.9 + 0.25 * this.rng()); const tr = this._tree()[pane ? 1 : 0], T = tr.parts.find((p) => p.bone === h.bone), big = sz > 0.2;
     const pr = T && ((v, n) => { _o.copy(v).addScaledVector(n, 0.06).multiplyScalar(tr.q); _d.copy(n).multiplyScalar(-tr.q); let bt = 0.12, f = false; T.bvh.cast(_o, _d, 0.12, (t) => { if (t < bt) { bt = t; f = true; } }); return f ? 0.06 - bt : big ? null : 0; }); this.holes.add(h.lp, h.ln, h.bone, cell, sz, this.rng() * 6.28, pr);
@@ -103,10 +105,10 @@ export class Truck {
     if (!this._fx.steam) { const p = this._engineAnchor(); this._fx.steam = this.ctx.fx?.smoke?.({ parent: p, intensity: 0.30, color: [0.62, 0.60, 0.57] }) || { stop() {} }; } if (this.engineOn) { this.engineOn = false; this.ctx.audio?.play?.('engineStall', { pos: this.root.position.clone(), gain: 1 }); } this.disable('engine'); if (this.engineHp <= -0.35) this.ignite('engine'); void at; }
   _engineAnchor() { if (!this.eng) { this.eng = new THREE.Object3D(); const e = this.kit.meta.engine; this.eng.position.set(0, e[1][1] - 0.05, (e[0][2] + e[1][2]) / 2); this.model.bones.body.add(this.eng); } return this.eng; }
   _tankAnchor() { if (!this.tnk) { this.tnk = new THREE.Object3D(); const e = this.kit.meta.tank; this.tnk.position.set((e[0][0] + e[1][0]) / 2, e[1][1], (e[0][2] + e[1][2]) / 2); this.model.bones.body.add(this.tnk); } return this.tnk; }
-  /** fire, then 4-9 s later the tank goes */
+  /** fire, then 2-5 s later the tank goes */
   ignite(cause = 'fire', soon = 0) {
     if (this.state === 'wreck' || this.state === 'burning') { if (soon) this.fuse = Math.min(this.fuse, this.burnT + soon * 0.5); return; } if (this.state !== 'disabled') { this.deadCause = cause; this.ai.coast = 0; this.ai.drift = (this.rng() - 0.5) * 0.4; this.setState('disabled', cause); }
-    this.engineOn = false; this.burnT = 0; this.fuse = soon || 4 + this.rng() * 5; this.cookAt = this.fuse * (0.30 + 0.15 * this.rng()); this.fuse = this.ammo > 0 ? Math.max(this.fuse, this.cookAt + 2.6) : this.fuse; const f = this.ctx.fx, an = cause === 'engine' || cause === 'damage' ? this._engineAnchor() : this._tankAnchor(); this._fx.fire = f?.fire?.({ parent: an, size: 0.55 }); this._fx.smoke = f?.smoke?.({ parent: an, intensity: 0.55 }); this._fx.loop = this.ctx.audio?.loop?.('fireLoop', { obj: this.root, gain: 0.7 }); this.setState('burning'); this.ctx.events.emit('truck:fire', { truck: this, cause });
+    this.engineOn = false; this.burnT = 0; this.fuse = soon || 2.4 + this.rng() * 2.4; this.cookAt = this.fuse * (0.30 + 0.15 * this.rng()); this.fuse = this.ammo > 0 ? Math.max(this.fuse, this.cookAt + 1.6) : this.fuse; const f = this.ctx.fx, an = cause === 'engine' || cause === 'damage' ? this._engineAnchor() : this._tankAnchor(); this._fx.fire = f?.fire?.({ parent: an, size: 0.55 }); this._fx.smoke = f?.smoke?.({ parent: an, intensity: 0.55 }); this._fx.loop = this.ctx.audio?.loop?.('fireLoop', { obj: this.root, gain: 0.7 }); this.setState('burning'); this.ctx.events.emit('truck:fire', { truck: this, cause });
   }
   _ammoAnchor() { if (!this.amo) { const b = this.model.bones.ammo; if (!b) return this._tankAnchor(); this.amo = new THREE.Object3D(); this.amo.position.copy(b.userData.home).y += 0.3; this.model.bones.body.add(this.amo); } return this.amo; }
   /** one explosion through COMBAT when it is there (it owns blast damage, fx and sound), else our own effects */
@@ -130,7 +132,7 @@ export class Truck {
     const dv = A.blast * k * (kind === 'he' ? 0.24 : kind === 'fuel' ? 0.17 : kind === 'ammo' ? 0.10 : 0.05) * (this.state === 'wreck' ? 1.3 : 1); P.impulse(this.body, { x: away.x * m * dv, y: m * dv * 0.5, z: away.z * m * dv }, at); _a.copy(away).applyQuaternion(_q.copy(this.v.quat).invert()); this.sway.vz -= _a.x * 1.6 * k; this.sway.vx += _a.z * 1.0 * k; this.atRest = false;
     for (const l of this.loose) P.impulse(l.body, { x: away.x * 60 * k, y: 45 * k, z: away.z * 60 * k }); if (this.state === 'wreck') return;
     for (const n in this.panes) if (r() < k * 3.2) this._shatter(n); for (let i = 0; i < 4; i++) if (k > 0.22 && r() < k * (kind === 'frag' ? 0.9 : 0.75)) this.popTyre(i, null); for (const d of this.doors) if (!d.off && k > 0.35 && r() < k * 0.6) d.want = 0.35 + 0.6 * r();
-    this.hp -= ({ he: 125, fuel: 78, ammo: 62, frag: 36 }[kind] || 60) * k; if (kind !== 'frag' && k > 0.4 && r() < k * 0.75) this.engineHp -= 0.6; if (this.hp <= 0 || (kind !== 'frag' && k > 0.45 && r() < k * 0.7)) this.ignite('blast', this.hp <= -15 ? 2.5 : 0); else if (this.engineHp <= 0.45) this._engineOut();
+    this.hp -= ({ he: 160, fuel: 95, ammo: 75, frag: ammo === '40mm' ? 135 : 78 }[kind] || 60) * k; if (kind !== 'frag' && k > 0.4 && r() < k * 0.75) this.engineHp -= 0.6; if (this.hp <= 0 || (kind !== 'frag' && k > 0.45 && r() < k * 0.7)) this.ignite('blast', this.hp <= -15 ? 2.5 : 0); else if (this.engineHp <= 0.45) this._engineOut(); this._hurtSmoke();
   }
   /** o.from = centre of the blast that destroyed it (thrown away from it), none = its own fuel */
   explode(o = {}) {

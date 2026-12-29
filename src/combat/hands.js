@@ -17,6 +17,7 @@ export class Hands {
   rocketAway() { const r = this.ctx.player.nodes.Rocket; if (r) r.visible = false; }
   magOut(rounds) { const n = this.ctx.player.nodes.Magazine; if (!n) return; this._freeMag(); this.mag = this._cloneMag(); this.frame.add(this.mag); n.visible = false; this.magRounds = rounds; }
   magStowed() { // empty ones are let go, partly full ones go into the pouch
+    if (this.w.def.cls === 'gl') { const fr = this.frame; fr.updateMatrixWorld(true); this._freeMag(); for (let i = 0; i < 6 - this.magRounds; i++) { fr.matrixWorld.decompose(_p, _q, _s); this.props.casing(_p.clone().add(V(this.ctx.rng.range(-0.04, 0.04), -0.05, this.ctx.rng.range(-0.04, 0.04))), _q.clone(), V(this.ctx.rng.range(-0.4, 0.4), -0.2, this.ctx.rng.range(-0.4, 0.4)), V(this.ctx.rng.range(-5, 5), 2, this.ctx.rng.range(-5, 5)), 1.8, true, 'casing40'); } return; }
     if (!this.mag) return; if (this.magRounds > 0) { this._freeMag(); return; } const m = this.mag; this.frame.updateMatrixWorld(true); m.matrixWorld.decompose(_p, _q, _s); this.mag = null; m.parent.remove(m);
     this.props.magazine(m, _p.clone(), _q.clone(), V(this.ctx.rng.range(-0.3, 0.3), -0.3, this.ctx.rng.range(-0.3, 0.3)), V(2, 1, 3));
   }
@@ -30,6 +31,7 @@ export class Hands {
     // --- moving parts of the gun
     if (w.isBolt) { const b = N.BoltHandle; if (b) { const u = b.userData, r = u.rest; b.rotation.z = r.r.z + (u.liftAngle ?? -1.22) * w.lift; b.position.z = r.p.z + (u.slide ?? -0.10) * w.slide; } }
     else if (!w.isTube) { const one = !N.BoltCarrier || !N.ChargingHandle || w.id === 'ak'; const tr = (o, d) => Math.abs(o?.userData.travel ?? o?.userData.slide ?? d); if (N.BoltCarrier) slideZ(N.BoltCarrier, tr(N.BoltCarrier, 0.075) * Math.max(w.slide, w.charge)); if (N.ChargingHandle) slideZ(N.ChargingHandle, tr(N.ChargingHandle, 0.075) * (one ? Math.max(w.slide, w.charge) : w.charge)); if (N.BoltHandle && !N.BoltCarrier) slideZ(N.BoltHandle, 0.08 * Math.max(w.slide, w.charge)); }
+    if (w.def.cls === 'gl' && N.Magazine?.userData.rest) { const want = w.count * Math.PI / 3; this.drum = Math.abs(want - (this.drum ?? want)) > 1.2 ? want : this.drum + (want - (this.drum ?? want)) * 0.3; if (this.drum == null || Number.isNaN(this.drum)) this.drum = want; N.Magazine.rotation.z = this.drum % (Math.PI * 2); }
     if (N.Trigger) N.Trigger.rotation.x = N.Trigger.userData.rest.r.x + 0.16 * Math.min(1, this.trig * 1.6); if (N.TurretElevation) N.TurretElevation.rotation.y = N.TurretElevation.userData.rest.r.y - (this.ctx.combat?.elevationMils || 0) * 0.628;
     if (N.FireSelector) N.FireSelector.rotation.x = N.FireSelector.userData.rest.r.x + (w.mode === 'semi' ? 0.7 : 0);
     // --- right hand: bolt knob, or a rocket from the pack

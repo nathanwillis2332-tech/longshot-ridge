@@ -4,8 +4,8 @@ import kit, pack
 from kit import *
 import kit as K
 WD=np.array([.46,.41,.36]); DK=np.array([.27,.23,.20]); SB=np.array([.56,.47,.36]); CLAY=np.array([.66,.42,.31])
-HT=dict(barrel=.88,jarL=.8,jarM=.5,shelf=1.7,tyres=.66,cart=1.2,crateL=.7,crate=.46,bed=.5,sacks=.62,table=.76,firewood=.7,bricks=.62,laundry=2,awning=2.2,door=2,frame=2.1,cabinet=1.25,desk=.75,sandbags=.95,pump=1.45,tank=2,palm=7,palmDead=4,treeDead=2.5,carShell=1.3,ladder=3,sign=.5,poster=.8,blackboard=1.1,wallRug=-1.8,coats=-.9,toolWall=.8,bulb=-.45,meter=1.4,acUnit=.5,cable=.05,roofTank=1.4,stove=1.7,dish=1,drip=1.7,engineStand=.95,axle=.7,plant=.7,curtain=-1.4,lantern=.2,rug=.35,shutter=.8)
-PAR=dict(door=('w','h','open','hinge','v','plank','hang','wide'),shutter=('w','h','open','side','broken'),frame=('w','h','gate'),laundry=('len',),awning=('w','d','h','v'),beamFallen=('len','lean'),ladder=('len',),curtain=('w','h'),barrierPole=('len',),bricksFallen=('n',),stakes=('well',),pole=('h',),tyre=('lean',),cable=('len','dy','sag'))
+HT=dict(stall=2.3,scarves=-.6,bunting=.05,spices=.15,bread=.15,pans=.35,barrel=.88,jarL=.8,jarM=.5,shelf=1.7,tyres=.66,cart=1.2,crateL=.7,crate=.46,bed=.5,sacks=.62,table=.76,firewood=.7,bricks=.62,laundry=2,awning=2.2,door=2,frame=2.1,cabinet=1.25,desk=.75,sandbags=.95,pump=1.45,tank=2,palm=7,palmDead=4,treeDead=2.5,carShell=1.3,ladder=3,sign=.5,poster=.8,blackboard=1.1,wallRug=-1.8,coats=-.9,toolWall=.8,bulb=-.45,meter=1.4,acUnit=.5,cable=.05,roofTank=1.4,stove=1.7,dish=1,drip=1.7,engineStand=.95,axle=.7,plant=.7,curtain=-1.4,lantern=.2,rug=.35,shutter=.8)
+PAR=dict(door=('w','h','open','hinge','v','plank','hang','wide'),shutter=('w','h','open','side','broken'),frame=('w','h','gate'),laundry=('len',),awning=('w','d','h','v'),beamFallen=('len','lean'),ladder=('len',),curtain=('w','h'),barrierPole=('len',),bricksFallen=('n',),stakes=('well',),pole=('h',),tyre=('lean',),cable=('len','dy','sag'),bunting=('len','dy','sag'))
 def key(p):
     if p['t'] in PAR: q={k:p[k] for k in PAR[p['t']] if k in p}; return p['t']+'_'+hashlib.md5(json.dumps(q,sort_keys=True).encode()).hexdigest()[:5] if q else p['t']
     return p['t']+(str(p['v']) if p.get('v') is not None else '')
@@ -445,6 +445,46 @@ def _mkv():
     for n,f,k in(('sign',sign_,6),('poster',poster_,3),('wallRug',wallRug_,4),('fruit',fruit_,4),('plant',plant_,2)):
         for v in range(k): globals()[f'{n}{v}']=(lambda f=f,v=v: f(v))
 _mkv()
+# ---- the market: stalls under striped cloth, and what is sold on them
+CLR=[((.66,.17,.12),(.80,.70,.52)),((.13,.36,.42),(.80,.72,.55)),((.78,.50,.14),(.62,.20,.12)),((.20,.40,.24),(.80,.70,.50)),((.44,.17,.34),(.80,.62,.36)),((.16,.27,.50),(.78,.70,.54))]
+def stall_(v): # counter in the middle (z=0), seller behind it (-z), customers in front (+z)
+    A,B=[np.array(c) for c in CLR[v]]; w,h=2.6,2.3; z0,z1=-1.25,.85; L=[]
+    for sx in(-1,1): L+=[pole((sx*(w/2-.04),-.3,z1-.12),(sx*(w/2),h-.18,z1-.06),.036,.03,n=8,k=4,bend=.02,c=WD*.95),pole((sx*(w/2-.04),-.3,z0+.1),(sx*(w/2),h+.16,z0+.06),.036,.03,n=8,k=4,bend=.02,c=WD*.95),pole((sx*w/2,h+.14,z0-.05),(sx*w/2,h-.20,z1+.05),.024,.02,n=6,k=3,bend=.015,c=WD*.85)]
+    L+=[pole((-w/2-.1,y,z),(w/2+.1,y,z),.028,.024,n=7,k=4,bend=.02,c=WD*.9) for y,z in((h-.18,z1-.06),(h+.16,z0+.06))]
+    u,q=np.meshgrid(np.linspace(0,1,seg(53,14)),np.linspace(0,1,seg(16,6)),indexing='ij'); X=(u-.5)*(w+.22); Z=z0-.02+(z1-z0+.10)*q; Y=h+.20-.36*q-.06*np.sin(u*np.pi*3)**2*np.sin(q*np.pi)-.018*np.sin(q*9+u*4); st=(np.floor(u*13)%2)[...,None]; L.append(grid(np.stack([X,Y,Z],-1),'cloth',A*(1-st)+B*st,sway=.14*np.sin(u*np.pi)*np.sin(q*np.pi)))
+    u,q=np.meshgrid(np.linspace(0,1,seg(79,14)),np.linspace(0,1,seg(5,3)),indexing='ij'); dr=.17+.07*np.abs(np.sin(u*13*np.pi)); st=(np.floor(u*13)%2)[...,None]; L.append(grid(np.stack([(u-.5)*(w+.22),h-.16-q*dr,z1+.085+.025*np.sin(u*41)*q],-1),'cloth',(A*(1-st)+B*st)*.95,sway=.4*q))
+    L+=[box(2.36,.03,.74,.005,'wood',WD*rnd(.95,1.1),at=(0,.76,0),grain=0,wob=.003)]+[box(.055,.75,.055,.004,'wood',WD*.8,at=(sx*1.1,.375,sz*.30),grain=1) for sx in(-1,1) for sz in(-1,1)]+[box(2.2,.022,.60,.004,'wood',WD*.8,at=(0,.22,0),grain=0,wob=.004)]
+    u,q=np.meshgrid(np.linspace(0,1,seg(44,12)),np.linspace(0,1,seg(8,3)),indexing='ij'); L.append(grid(np.stack([(u-.5)*2.38,.78-q*.52,.385+.018*np.sin(u*34)*q+.01*np.sin(u*11)],-1),'cloth',np.broadcast_to(B*.82,u.shape+(3,)).copy()*np.where((q>.78)[...,None],A/B*1.1,1.),sway=.10*q))
+    top=grid(np.stack(np.meshgrid(np.linspace(-1.19,1.19,seg(12,4)),[.781],np.linspace(-.375,.385,4),indexing='ij'),-1)[:,0],'cloth',B*.85,two=False,off=0,flip=True); L.append(top)
+    m=join(L); m.DU=(m.N[:,1]>.6)*(m.P[:,1]>2)*.18; return m
+def stall0(): return stall_(0)
+def stall1(): return stall_(1)
+def stall2(): return stall_(2)
+def stall3(): return stall_(3)
+def stall4(): return stall_(4)
+def stall5(): return stall_(5)
+def spices(): # bowls heaped with coloured powder and seeds
+    L=[]; cols=[(.80,.36,.06),(.62,.10,.05),(.80,.62,.14),(.34,.20,.10),(.38,.42,.16),(.74,.66,.50),(.50,.16,.10),(.84,.50,.10)]
+    for i in range(8): x=(i%4-1.5)*.29; z=((i//4)-.5)*.27; r=.125*rnd(.95,1.05); L+=[lathe([(0,0),(r*.6,0),(r,.075),(r*1.03,.08),(r*.96,.08),(r*.7,.03),(0,.02)],16,'metal',(.50,.42,.30)).at(x,0,z),lathe([(r*.93,.066),(r*.6,.115),(r*.22,.165),(0,.18)][::-1] if False else [(0,.066),(r*.93,.066),(r*.6,.115),(r*.2,.168),(0,.18)],16,'concrete',np.array(cols[i]),noise=.004).at(x,0,z)]
+    return join(L)
+def bread(): # flat rounds in leaning stacks on a cloth
+    L=[grid(np.stack(np.meshgrid(np.linspace(-.5,.5,6),[.004],np.linspace(-.24,.24,4),indexing='ij'),-1)[:,0],'cloth',(.72,.68,.60),two=False,off=0,flip=True)]
+    for x,z,n in((-.33,-.03,7),(0,.02,5),(.32,-.02,8)):
+        for k in range(n): r=.135*rnd(.93,1.05); L.append(lathe([(0,0),(r*.92,0),(r,.010),(r*.93,.020),(r*.6,.014),(0,.018)],18,'concrete',np.array([.74,.50,.26])*rnd(.85,1.1),noise=.003).rx(rnd(-.05,.05)).at(x+rnd(-.012,.012),.006+k*.021,z+rnd(-.012,.012)))
+    return join(L)
+def pans(): # brass trays, pots and a tall jug
+    C1=np.array([.70,.50,.24]); C2=np.array([.62,.34,.20]); S=np.array([.55,.54,.52]); L=[]
+    for x,z,r,c,t in((-.42,-.12,.20,C1,1.15),(-.05,-.14,.17,S,1.2),(.34,-.13,.19,C2,1.15)): L.append(lathe([(0,0),(r*.86,0),(r,.02),(r*1.02,.026),(r*.98,.026),(r*.84,.010),(0,.010)],22,'metal',c).rx(t).at(x,r*.95,z))
+    for x,z,r,h,c in((-.36,.12,.10,.13,S),(-.10,.13,.085,.12,C2),(.14,.12,.11,.10,C1)): L+=[lathe([(0,0),(r*.9,0),(r,.02),(r,h),(r*1.05,h+.006),(r*.95,h+.006),(r*.93,.02),(0,.015)],18,'metal',c).at(x,0,z),tube([(x-r,h*.7,z),(x-r*1.4,h*.9,z),(x-r*1.4,h*.6,z)],.007,5,'metal',c),tube([(x+r,h*.7,z),(x+r*1.4,h*.9,z),(x+r*1.4,h*.6,z)],.007,5,'metal',c)]
+    L.append(lathe([(0,0),(.06,0),(.075,.03),(.09,.10),(.055,.19),(.032,.24),(.03,.30),(.045,.33),(.03,.335),(0,.33)],16,'metal',C1).at(.42,0,.12)); return join(L)
+def scarves(): # cloths hanging side by side from the front rail of a stall; origin at the rail
+    L=[]; cols=[(.70,.16,.14),(.82,.56,.16),(.14,.38,.44),(.78,.70,.56),(.46,.16,.36),(.20,.42,.26),(.80,.38,.14)]; x=-1.0
+    for i in range(7): w=rnd(.20,.27); L.append(cloth_strip(x,x+w,.0,rnd(.42,.72),np.array(cols[i]),rnd(0,6))); x+=w+rnd(.02,.06)
+    return join(L)
+def bunting(len=8.,dy=0.,sag=.4): # small flags on a line across the street
+    n=max(6,int(len/.34)); x=np.linspace(0,len,seg(18,7)); f=lambda x: dy*x/len-4*sag*(x/len)*(1-x/len); L=[tube(np.stack([x,f(x),0*x],1),.006 if K.Q>.8 else .01,3,'cloth',(.40,.34,.26),cap=False)]; cols=[(.70,.16,.12),(.82,.58,.16),(.14,.38,.44),(.82,.76,.62),(.20,.42,.26)]
+    for i in range(n): a=(i+.18)/n*len; b=(i+.82)/n*len; m=(a+b)/2; L.append(M(P=[[a,f(a),0],[b,f(b),0],[m,f(m)-.30,.02],[a,f(a),-.002],[b,f(b),-.002],[m,f(m)-.30,.018]],N=[[0,0,1]]*3+[[0,0,-1]]*3,F=[[0,2,1],[3,4,5]],L=lay('cloth'),C=np.array(cols[i%5]),SW=[0,0,.5,0,0,.5]))
+    return join(L)
 FN={**globals()}; FN['pole']=pole_
 def bake_all(plan,only=None):
     ex={}

@@ -30,8 +30,8 @@ export default async function init(ctx) {
     weapon: (k) => weapons?.create(k) || new THREE.Group(),
     /** 0 folded .. 1 deployed bipod legs of any weapon that has them */
     setBipod: (w, k) => w?.userData?.setBipod?.(k),
-    create({ role = 'fighter', variant: v = 0 } = {}) {
-      if (person && role !== 'player') { const h = person(v); all.add(h); const d = h.dispose; h.dispose = () => { all.delete(h); d(); }; return h; }
+    create({ role = 'fighter', variant: v = 0, civil = false } = {}) {
+      if (person && role !== 'player') { const h = person(v, civil); all.add(h); const d = h.dispose; h.dispose = () => { all.delete(h); d(); }; return h; }
       if (make) { const h = make(role, v); all.add(h); const d = h.dispose; h.dispose = () => { all.delete(h); d(); }; return h; }
       const rig = new Rig(); makeStubMesh(rig, role === 'player' ? 0x5c5a3c : 0x8a7a5c); return { rig, root: rig.root, role, variant: v, height: 1.78, setLod() {}, setQuality() {}, meshes: rig.meshes, gear: {}, headMesh: null, stub: true, dispose() { rig.root.removeFromParent(); }, update() {} };
     },

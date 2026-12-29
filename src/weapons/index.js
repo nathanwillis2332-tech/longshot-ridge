@@ -17,7 +17,7 @@ import { makeRng } from '../core/noise.js';
 import { assetUrl } from '../core/assets.js';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _n = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
-const ALIAS = { sniper: 'bolt', carbine: 'ak', carbineA: 'ak', carbineB: 'ar', lmg: 'ak' };
+const ALIAS = { sniper: 'bolt', carbine: 'ak', carbineA: 'ak', carbineB: 'ar' };
 const COOLDOWN = 20, MAX_DROPS = 44, CRATE = { hx: 0.315, hy: 0.150, hz: 0.200 }, RACK_Y = 0.327, RACK_Z = [-0.22, 0.24];
 const LOD = { gun: [3.2, 15, 170], crate: [4.5, 18, 260], prop: [4, 16, 150] };
 const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -105,7 +105,7 @@ export class WorldItems {
   }
   _body(it, vel, ang) {
     const P = this.ctx.physics; it.settled = false; it.live = 0; it.group.traverse((c) => { c.matrixAutoUpdate = true; }); if (!P?.addBody) { it.group.position.y = this._floor(it.pos.x, it.pos.z, it.pos.y) + 0.04; return this._settle(it); }
-    const h = this._hull(it.name, it.model), shape = (h && P.convex(h)) || P.box(0.03, 0.08, 0.40, 0.01), R = this.rng, m = { smg: 3, amr: 13.5, rpg: 7, dmr: 5, sniper: 7 }[it.name] || 3.8; const v = vel || { x: 0, y: 0, z: 0 };
+    const h = this._hull(it.name, it.model), shape = (h && P.convex(h)) || P.box(0.03, 0.08, 0.40, 0.01), R = this.rng, m = { smg: 3, lmg5: 7.5, mmg: 11.5, gl: 5.5, amr: 13.5, rpg: 7, dmr: 5, sniper: 7 }[it.name] || 3.8; const v = vel || { x: 0, y: 0, z: 0 };
     it.body = P.addBody({ shape, pos: it.group.position, quat: it.group.quaternion, layer: P.LAYER.DEBRIS, mass: m, friction: 0.75, restitution: 0.08, linDamp: 0.05, angDamp: 0.55, ccd: true, mesh: it.group, vel: v, angVel: ang || { x: R.range(-2.5, 2.5), y: R.range(-2.5, 2.5), z: R.range(-2, 2) } }); it.vy = v.y;
   }
   _settle(it) { if (it.body) { this.ctx.physics.remove(it.body); it.body = null; } it.settled = true; it.pos.copy(it.group.position); this._still(it.group); }

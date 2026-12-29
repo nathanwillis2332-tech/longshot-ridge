@@ -15,9 +15,10 @@ export class Guide {
   constructor(ctx, combat, hud) {
     this.ctx = ctx; this.c = combat; this.hud = hud; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); this.el = document.createElement('div'); this.el.className = 'say'; this.p = document.createElement('p'); this.b = document.createElement('button'); this.b.type = 'button'; this.b.textContent = 'Skip guide'; this.b.addEventListener('pointerdown', (e) => e.stopPropagation()); this.b.addEventListener('click', (e) => { e.stopPropagation(); this.finish(); }); this.el.append(this.p, this.b); hud.root.append(this.el);
     const q = ctx.params; this.want = q.has('guide') ? q.get('guide') !== '0' : q.get('auto') !== '0' && q.get('bot') !== '1' && !prefs.get('guided', false); this.i = -1; this.noteT = 0; this.idle = 0; this.hintT = 0; this.fired = 0;
-    const E = ctx.events; E.on('weapon:fired', (e) => { if (e.shooter === 'player') this.fired++; }); E.on('enemy:down', () => { this.idle = 0; this.hintT = 0; }); E.on('enemy:hit', () => { this.idle = Math.min(this.idle, 20); }); E.on('group:clear', (g) => this.note(`${g.name} clear`, 4)); E.on('player:hit', () => { this.idle = Math.min(this.idle, 20); });
+    const E = ctx.events; E.on('weapon:fired', (e) => { if (e.shooter === 'player') this.fired++; }); E.on('enemy:down', () => { this.idle = 0; this.hintT = 0; }); E.on('enemy:hit', () => { this.idle = Math.min(this.idle, 20); }); E.on('civilian:down', (e) => this.civil(e)); E.on('group:clear', (g) => this.note(`${g.name} clear`, 4)); E.on('player:hit', () => { this.idle = Math.min(this.idle, 20); });
   }
   reset() { this.noteT = 0; this.idle = 0; this.hintT = 0; this.fired = 0; this.lastPos = null; }
+  civil(e) { if (e.byPlayer) this.note(this.ctx.waves ? 'Civilian killed: no resupply after this wave' : 'Civilian killed: this run counts for no best', 5); }
   note(text, sec = 4) { this.text = text; this.noteT = sec; }
   start() { this.want = true; this.i = -1; }
   finish() { this.want = false; this.i = -1; prefs.set('guided', true); this._show(''); }
