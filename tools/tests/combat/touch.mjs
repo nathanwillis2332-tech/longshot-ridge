@@ -1,0 +1,2 @@
+import { env } from './env.mjs';
+export default async ({ page, shot, ev, log }) => { await env(ev); await ev(() => game.combat.hud.ready); await ev(() => game.advance(1)); await shot('combat/touch_tp'); await ev(() => { game.player.debugSet({ x: 0, z: 0.5, stance: 'prone' }); game.combat.debugAim({ x: -26, y: 1, z: -424 }); game.combat.setScope(true, true); game.advance(1); }); await shot('combat/touch_scope'); };

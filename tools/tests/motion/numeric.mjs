@@ -1,0 +1,36 @@
+// node tools/tests/motion/numeric.mjs : foot slide, penetration, joint speed spikes, hand-to-socket error on real terrain
+import { THREE, make, V, wp, fakeRifle, H } from './common.mjs';
+const dt = 1 / 60, G = H.heightAt, RAD = 57.2958; let fails = 0; const only = process.argv[2];
+const contacts = (rig, i) => { const s = i ? 'R' : 'L', f = rig.bones['foot' + s], t = rig.bones['toes' + s]; return { heel: V(0, -.085, -.052).applyMatrix4(f.matrixWorld), ball: V(0, -.022, 0).applyMatrix4(t.matrixWorld), toe: V(0, -.02, .078).applyMatrix4(t.matrixWorld) }; };
+function run(name, drive, T, o = {}) {
+  if (only && !name.includes(only)) return; const { rig, a } = make(o.opt); const s = { pos: V(0, 0, 22), yaw: 0, vel: V(), stance: 'stand', aim: 0, aimDir: V(0, 0, 1), weapon: fakeRifle('sniper'), weaponHold: 'ready', ground: G, ...o.s };
+  s.pos.y = G(s.pos.x, s.pos.z); for (let i = 0; i < 60; i++) { drive(0, s, a); s.vel.set(0, 0, 0); a.update(dt, s); }
+  const prevQ = {}, prevW = {}; let maxW = 0, maxWb = '', maxA = 0, maxAb = '', slide = 0, pen = 0, penW = '', hand = 0, handT = 0, el = 0, cheek = 0, jump = 0, wr = 0, prevHip = null, tw = ''; const slides = [], st = [null, null]; const n = Math.round(T / dt);
+  for (let k = 0; k < n; k++) {
+    const t = k * dt; drive(t, s, a); s.pos.x += s.vel.x * dt; s.pos.z += s.vel.z * dt; s.pos.y = G(s.pos.x, s.pos.z); a.update(dt, s); rig.root.updateMatrixWorld(true);
+    for (const b of rig.list) { if (/eye|jaw|thumb|index|middle|ring|pinky|End|Twist/.test(b.name)) continue; const q = b.quaternion, p = prevQ[b.name]; if (p) { const w = 2 * Math.acos(Math.min(1, Math.abs(q.dot(p)))) / dt * RAD; if (w > maxW) { maxW = w; maxWb = b.name + '@' + t.toFixed(2); } const ac = Math.abs(w - (prevW[b.name] || 0)); if (k > 2 && ac > maxA) { maxA = ac; maxAb = b.name + '@' + t.toFixed(2); } prevW[b.name] = w; p.copy(q); } else prevQ[b.name] = q.clone(); }
+    for (let i = 0; i < 2; i++) { const f = a.feet[i], c = contacts(rig, i); const e = f.pitch > 0.02 ? c.heel : c.ball, key = f.pitch > 0.02 ? 'h' : 'b';
+      if (f.mode === 'plant' && f.lie < .5) { if (!st[i] || st[i].key !== key || st[i].x == null) st[i] = { key, x: e.x, z: e.z, m: 0 }; st[i].m = Math.max(st[i].m, Math.hypot(e.x - st[i].x, e.z - st[i].z)); if (st[i].m > slide) { slide = st[i].m; } } else { if (st[i]) slides.push(st[i].m); st[i] = null; }
+      if (f.lie < .5 || f.mode !== 'plant') for (const nme of ['heel', 'ball', 'toe']) { const p = c[nme], d = G(p.x, p.z) - p.y; if (d > pen) { pen = d; penW = `${nme}${i}@${t.toFixed(2)} ${f.mode}`; } } }
+    for (const j of ['shinL', 'shinR', 'foreArmL', 'foreArmR', 'handL', 'handR', 'hips', 'head']) { const p = wp(rig, j), d = G(p.x, p.z) - p.y; if (d > pen) { pen = d; penW = `${j}@${t.toFixed(2)}`; } }
+    if (s.aim > .99 && a.aimW.x > .98) { for (let i = 0; i < 2; i++) { const e = wp(rig, i ? 'handR' : 'handL'), w = a.wristTarget[i].clone(); a.toWorld(w); const d = e.distanceTo(w); if (d > hand) { hand = d; handT = t; } } cheek = Math.max(cheek, a.err.cheek - .055); wr = Math.max(wr, ...a.wristAngle); }
+    const hp = wp(rig, 'hips'); if (prevHip) jump = Math.max(jump, Math.abs(hp.y - prevHip) / dt); prevHip = hp.y;
+  }
+  const bad = [slide > .015 && 'SLIDE', pen > .02 && 'PEN', maxA > (o.acc || (/5.5|sprint|4.2|>|interrupt|crawl/.test(name) ? 1300 : 950)) && 'SPIKE', hand > .01 && 'HAND'].filter(Boolean); if (bad.length) fails++;
+  console.log(`${name.padEnd(22)} slide ${(slide * 100).toFixed(2)}cm pen ${(pen * 100).toFixed(1)}cm ${penW.padEnd(20)} maxW ${maxW.toFixed(0).padStart(5)} ${maxWb.padEnd(16)} dW ${maxA.toFixed(0).padStart(4)} ${maxAb.padEnd(16)} hipV ${jump.toFixed(1)} ${s.aim ? `hand ${(hand * 100).toFixed(2)}cm cheek ${(cheek * 100).toFixed(1)}cm wrist ${(wr * RAD).toFixed(0)}` : ''} ${bad.join(' ')}`);
+}
+const fwd = (v, y = 0) => (t, s) => { const k = Math.min(1, t / .5); s.vel.set(Math.sin(y) * v * k, 0, Math.cos(y) * v * k); };
+run('stand', () => {}, 12); run('stand fatigue', (t, s) => { s.fatigue = 1; }, 6);
+for (const v of [.6, 1.3, 2, 3, 4.2, 5.5]) run('fwd ' + v, fwd(v), 5);
+run('back 1.2', fwd(1.2, Math.PI), 5); run('strafe L 1.4', fwd(1.4, Math.PI / 2), 5); run('strafe R 2.5', fwd(2.5, -Math.PI / 2), 5); run('diag 2.8', fwd(2.8, .8), 5);
+run('turn in place', (t, s) => { s.yaw = Math.min(t, 3) * 1.4; }, 5); run('circle 3', (t, s) => { s.yaw = t * .9; s.vel.set(Math.sin(s.yaw) * 3, 0, Math.cos(s.yaw) * 3); }, 6);
+run('start stop', (t, s) => { const v = t < 1 ? 3 * t : t < 2 ? 3 : t < 2.4 ? 3 * (2.4 - t) / .4 : 0; s.vel.set(0, 0, v); }, 4); run('walk-sprint-walk', (t, s) => { const v = 1.3 + 4.2 * Math.max(0, Math.min(1, t - 1)) - 4.2 * Math.max(0, Math.min(1, t - 3)); s.vel.set(0, 0, v); }, 6);
+run('crouch walk 1.3', (t, s) => { s.stance = 'crouch'; fwd(1.3)(t, s); }, 5); run('aim walk 1', (t, s) => { s.aim = 1; fwd(1)(t, s); }, 4); run('limp', (t, s) => { s.limp = { side: 0, w: 1 }; fwd(1.6)(t, s); }, 4);
+for (const st of ['stand', 'crouch', 'kneel', 'prone']) run('aim ' + st, (t, s) => { s.stance = st; s.aim = 1; s.weaponHold = 'shoulder'; s.aimDir.set(.1 * Math.sin(t), -.12 + .05 * Math.sin(t * .7), 1).normalize(); }, 6);
+for (const [a, b] of [['stand', 'crouch'], ['crouch', 'stand'], ['stand', 'kneel'], ['kneel', 'stand'], ['kneel', 'prone'], ['prone', 'kneel'], ['stand', 'prone'], ['prone', 'stand'], ['prone', 'crouch']]) run(`${a}>${b}`, (t, s) => { s.stance = t < .3 ? a : b; }, 3);
+run('interrupt', (t, s) => { s.stance = t < .3 ? 'stand' : t < 1.1 ? 'prone' : t < 1.9 ? 'stand' : 'kneel'; }, 4); run('crawl', (t, s) => { s.stance = 'prone'; s.vel.set(0, 0, t > .5 && t < 4 ? .5 : 0); }, 5);
+run('slope down', (t, s) => { s.yaw = Math.PI; fwd(1.5, Math.PI)(t, s); }, 6, { s: { pos: V(6, 0, -12) } }); run('slope stand', (t, s) => { s.yaw = 1.2; }, 3, { s: { pos: V(6, 0, -25) } }); run('slope prone', (t, s) => { s.yaw = Math.PI; s.stance = 'prone'; s.aim = 1; s.aimDir.set(0, -.12, -1).normalize(); }, 3, { s: { pos: V(3, 0, -1) } });
+{ // stairs: 0.18 m treads seen as a ramp by solids, then a flat landing
+  const G0 = H.heightAt; const st = (x, z) => (z < 24 ? 10 : z < 28 ? 10 + (z - 24) * 0.62 : 12.48); const old = run; void old; void G0; only || stairs(st); }
+function stairs(g) { const { rig, a } = make(); const s = { pos: V(0, 10, 22), yaw: 0, vel: V(), stance: 'stand', aim: 0, aimDir: V(0, 0, 1), weapon: fakeRifle('carbine'), weaponHold: 'ready', ground: g }; for (let i = 0; i < 40; i++) a.update(dt, s); let pen = 0, slide = 0; const st = [null, null]; for (let k = 0; k < 480; k++) { s.vel.set(0, 0, 1.2); s.pos.z += 1.2 * dt; s.pos.y = g(0, s.pos.z); a.update(dt, s); rig.root.updateMatrixWorld(true); for (let i = 0; i < 2; i++) { const c = contacts(rig, i), f = a.feet[i]; for (const n of ['heel', 'ball', 'toe']) pen = Math.max(pen, g(c[n].x, c[n].z) - c[n].y); const e = f.pitch > .02 ? c.heel : c.ball, key = f.pitch > .02; if (f.mode === 'plant') { if (!st[i] || st[i].key !== key) st[i] = { key, x: e.x, z: e.z }; slide = Math.max(slide, Math.hypot(e.x - st[i].x, e.z - st[i].z)); } else st[i] = null; } } console.log('stairs 1.2'.padEnd(22), `slide ${(slide * 100).toFixed(2)}cm pen ${(pen * 100).toFixed(1)}cm`); if (slide > .015 || pen > .03) fails++; }
+console.log(fails ? `${fails} cases out of tolerance` : 'ALL OK');

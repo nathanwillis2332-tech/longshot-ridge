@@ -1,0 +1,3 @@
+import { sheet } from './sheet.mjs';
+export default async (a) => { const p = 'game.trucks.list[1].root.position.x'; await sheet(a, 'fx/lowcheck', [{ setup: `game.advance(4); fxlab.scope(1.7, ${p}, 1.2)`, t: 0.1, label: 'low' }, { setup: 'for (const c of game.fxScene.children) c.visible = false; window.oldPR = game.mods.fx.preRender; game.mods.fx.preRender = () => {};', t: 0, label: 'no fx' }], { cols: 2, w: 960, h: 540 });
+  a.log(JSON.stringify(await a.ev(() => { const g = game; g.mods.fx.preRender = window.oldPR; g.events.emit('mission:reset', {}); g.advance(1); return { e: g.errors.slice(0, 3), s: g.fx.stats() }; }))); };

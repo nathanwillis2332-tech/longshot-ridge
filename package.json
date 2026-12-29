@@ -1,0 +1,20 @@
+{
+  "name": "longshot-ridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser desert sniper game (Three.js + Jolt Physics)",
+  "scripts": {
+    "start": "node start.mjs",
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build && node tools/pack.mjs"
+  },
+  "dependencies": {
+    "jolt-physics": "^1.1.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}

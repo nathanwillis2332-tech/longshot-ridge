@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Longshot Ridge</title>
+<meta name="claude:search" content="Longshot Ridge is a 3D desert sniper game that runs in the browser. The player walks a large sunlit desert map with a hamlet, checkpoint, watchtower and rock cover, and stops a convoy using sniper rifles, assault rifles, grenades and a rocket launcher. First and third person shooter, military simulation, WebGL game.">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#0c0a08;overflow:hidden;color:#fff;font-family:"Helvetica Neue",Arial,sans-serif;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:linear-gradient(#5d7ea6,#b9b6a8 52%,#c9b48f 53%,#8d7655);letter-spacing:.32em;text-transform:uppercase}
+#load b{font-weight:500;font-size:clamp(20px,4vw,34px);padding-left:.32em}
+#load span{display:block;width:min(260px,60vw);height:2px;background:#ffffff40}#load i{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .2s}
+#load p{margin:0;font-size:12px;letter-spacing:.06em;text-transform:none;max-width:80vw;text-align:center;min-height:1.4em}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="ui"></div>
+<div id="load"><b>Longshot Ridge</b><span><i></i></span><p>Loading</p></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

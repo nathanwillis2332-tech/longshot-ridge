@@ -1,0 +1,7 @@
+// whole game, all modules: spawn, prone, fight, player death, two resets; checks counts, bodies and errors
+export default async ({ shot, ev, log }) => {
+  const st = () => ev(() => JSON.stringify({ rem: game.enemies.remaining, c: game.enemies.census(), hp: game.player.health, bodies: game.physics.system.GetNumBodies(), live: game.enemies.gun.live.length, scene: game.scene.children.length, err: game.errors.slice(0, 3) }));
+  log('start', await st()); await ev(() => { game.advance(2); }); await shot('motion/r_player'); await ev(() => { game.player.debugSet?.({ stance: 'prone', x: 0, z: 2 }); game.advance(4); }); log('prone', await st());
+  for (let r = 0; r < 2; r++) { await ev(() => { const g = game, E = g.enemies; g.events.emit('weapon:fired', { pos: g.player.eye.clone(), dir: new g.THREE.Vector3(0, -.1, -1), shooter: 'player' }); g.advance(6); for (const i of [2, 5, 9, 21, 25]) E.kill(i, i % 2 ? 'head' : 'torso'); g.advance(3); }); log('fight', await st()); await ev(() => { game.events.emit('truck:explode', { truck: game.trucks.list[2], pos: game.trucks.list[2].root.position.clone() }); game.advance(3); }); log('explode', await st()); await ev(() => { game.events.emit('mission:reset', {}); game.advance(2); }); log('reset', await st()); }
+  await ev(() => { const g = game; g.player.debugSet?.({ stance: 'stand', x: -112, z: -440 }); g.advance(1); }); for (let i = 0; i < 6; i++) { await ev(() => game.advance(3)); log('close', await st()); }
+};

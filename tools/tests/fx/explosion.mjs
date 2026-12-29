@@ -1,0 +1,2 @@
+import { sheet } from './sheet.mjs';
+export default async (a) => { const ts = [0.05, 0.2, 0.5, 1, 2, 4, 10, 30], fr = []; let p = 0; for (const t of ts) { fr.push({ setup: p ? '' : 'fxlab.scope(3.6, 0, 7); fxlab.run("explosion")', t: t - p, label: t + ' s' }); p = t; } await sheet(a, 'fx/explosion', fr, { cols: 2, w: 720, h: 405 }); console.log(JSON.stringify(await a.ev(() => game.fx.stats()))); };

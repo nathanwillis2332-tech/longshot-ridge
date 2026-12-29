@@ -1,0 +1,7 @@
+// Plain ground and a few props for looking at the camera and scope while the world module is not there.
+export const env = (ev) => ev(async () => {
+  if (game.pipeline || window.__env) return; window.__env = 1; const { THREE, scene } = game, H = await import('/src/world/height.js');
+  const patch = (cx, cz, w, d, n) => { const g = new THREE.PlaneGeometry(w, d, n, n); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz); const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, H.heightAt(x, z)); const k = 0.5 + 0.12 * Math.sin(x * 2.1) * Math.sin(z * 1.7) + (Math.abs(H.roadDist(x, z)) < 3.1 ? -0.12 : 0); c[i * 3] = k; c[i * 3 + 1] = k * 0.82; c[i * 3 + 2] = k * 0.6; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); scene.add(m); };
+  patch(0, 10, 260, 100, 260); patch(0, -430, 700, 160, 350); patch(0, -200, 1400, 330, 200); patch(0, -1400, 5000, 1800, 200);
+  const box = (x, w, h, d, c, y = 0) => { const z = H.roadZ(x), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c })); m.position.set(x, H.heightAt(x, z) + y + h / 2, z); scene.add(m); }; for (const x of [-60, -30, 0, 34, 70]) { box(x, 4.8, 0.9, 1.8, 0xa86a30, 0.5); box(x, 1.8, 0.7, 1.7, 0x8a5828, 1.4); box(x + 4, 0.45, 1.75, 0.3, 0x4a4632); }
+});

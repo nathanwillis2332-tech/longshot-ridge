@@ -1,0 +1,3 @@
+import { execSync } from 'node:child_process';
+const rss = () => execSync("ps -eo rss,ppid,pid,args --sort=-rss | grep -E 'type=(renderer|gpu-process)' | grep -v grep | head -4 | awk '{for(i=4;i<=NF;i++) if($i ~ /--type=/) t=$i; print int($1/1024), t}'").toString().replace(/\n/g, ' | ');
+export default async ({ ev, log }) => { log('boot', rss()); await ev(() => { game.draw(); game.draw(); }); await new Promise((r) => setTimeout(r, 1500)); log('drawn', rss(), await ev(() => { const o = game.renderer.info.memory; return JSON.stringify({ heap: (performance.memory.usedJSHeapSize / 1e6) | 0, ...o, cells: game.world.scatter.field.layers.map((l) => l.cells.size) }); })); };

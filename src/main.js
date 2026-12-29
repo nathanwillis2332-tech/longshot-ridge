@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+import { Events } from './core/events.js';
+import { makeSettings } from './core/settings.js';
+import { Wind } from './core/wind.js';
+import { Input } from './core/input.js';
+import { Hittables } from './core/hittables.js';
+import { Assets } from './core/assets.js';
+import { Solids } from './core/solids.js';
+import { Nav } from './core/nav.js';
+import { DynRes } from './core/dynres.js';
+import { loadPacks } from './core/pack.js';
+import { makeRng } from './core/noise.js';
+import { createPhysics } from './physics/physics.js';
+
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('view');
+const ctx = (window.game = {
+  THREE, canvas, params: q, settings: makeSettings(q.get('q')), events: new Events(), rng: makeRng(+(q.get('seed') || 0) || (Date.now() & 0xffffff)),
+  scene: new THREE.Scene(), fxScene: new THREE.Scene(), distortScene: new THREE.Scene(),
+  camera: new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.08, 16000),
+  time: 0, frame: 0, paused: false, freeCam: false, lodScale: 1, errors: [], mods: {},
+});
+addEventListener('error', (e) => ctx.errors.push(String(e.message))); addEventListener('unhandledrejection', (e) => ctx.errors.push(String(e.reason?.stack || e.reason)));
+
+// Order matters: init and update run top to bottom. ?mods=world,trucks loads a subset; ?skip=enemies leaves some out.
+const MODULES = [
+  ['world', () => import('./world/index.js')],     // terrain, sky, sun, scatter, render pipeline (ctx.pipeline, ctx.sun)
+  ['sites', () => import('./sites/index.js')],     // buildings, walls, wreck, tents, props to hide behind or enter (ctx.sites)
+  ['fx', () => import('./fx/index.js')],           // particles, fire, smoke, haze, decals (ctx.fx)
+  ['audio', () => import('./audio/index.js')],     // ctx.audio
+  ['humans', () => import('./human/index.js')],    // character meshes + animator (ctx.humans)
+  ['trucks', () => import('./trucks/index.js')],   // ctx.trucks
+  ['enemies', () => import('./enemies/index.js')], // ctx.enemies
+  ['items', () => import('./weapons/index.js')],    // ammo caches, weapons lying in the world (ctx.items)
+  ['player', () => import('./player/index.js')],   // player body, movement, rifle, third person camera (ctx.player)
+  ['combat', () => import('./combat/index.js')],   // scope, ballistics, weapon state, HUD (ctx.combat)
+];
+
+async function boot() {
+  ctx.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  ctx.assets = new Assets(ctx.renderer); const bar = document.querySelector('#load i'), prog = (k) => { if (bar) bar.style.transform = `scaleX(${k})`; };
+  ctx.assets.pack = await loadPacks((k) => prog(k * 0.6)); let nMod = 0; ctx.input = new Input(canvas); ctx.wind = new Wind(ctx.rng); ctx.hit = new Hittables();
+  ctx.physics = await createPhysics(ctx); ctx.solids = new Solids(ctx); ctx.nav = new Nav(ctx);
+  const only = q.get('mods')?.split(','), skip = q.get('skip')?.split(',') || [];
+  for (const [name, load] of MODULES) {
+    if ((only && !only.includes(name)) || skip.includes(name)) continue;
+    const t0 = performance.now(); const m = await load(); ctx.mods[name] = await m.default(ctx); ctx[name] ??= ctx.mods[name]; ctx.events.emit('boot:progress', { name }); prog(0.6 + 0.4 * ++nMod / MODULES.length); await new Promise((r) => setTimeout(r)); if (q.has('log')) console.log('init', name, (performance.now() - t0) | 0, 'ms');
+  }
+  if (!ctx.pipeline) { ctx.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0xb59a70, 2), new THREE.DirectionalLight(0xffffff, 3)); ctx.scene.background = new THREE.Color(0x9db7d8); }
+  const resize = () => { const w = innerWidth, h = innerHeight; ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.renderer.setPixelRatio(1); if (ctx.pipeline) ctx.pipeline.resize(w, h); else ctx.renderer.setSize(w, h, false); ctx.events.emit('resize', { w, h }); };
+  addEventListener('resize', resize); resize();
+
+  /** Advance the simulation. The same path is used by the live loop and by headless tests. */
+  ctx.update = (dt) => {
+    ctx.dt = dt; ctx.time += dt; ctx.wind.update(dt);
+    for (const [n] of MODULES) ctx.mods[n]?.update?.(dt);       // decide / integrate
+    ctx.physics.update(dt);
+    for (const [n] of MODULES) ctx.mods[n]?.lateUpdate?.(dt);   // pose bones, cameras, attach things
+    ctx.input.endFrame();
+  };
+  ctx.draw = (dt = 1 / 60) => { ctx.lodScale = Math.tan(25 * Math.PI / 180) / Math.tan(ctx.camera.fov * Math.PI / 360) * (ctx.shed >= 3 ? 0.7 : ctx.shed >= 2 ? 0.85 : 1); for (const [n] of MODULES) ctx.mods[n]?.preRender?.(dt); ctx.frame++; if (ctx.pipeline) ctx.pipeline.render(dt); else { ctx.renderer.render(ctx.scene, ctx.camera); } };
+  /** Headless helper: run n seconds at 60 Hz without drawing. */
+  ctx.advance = (sec, step = 1 / 60) => { const n = Math.round(sec / step); for (let i = 0; i < n; i++) ctx.update(step); };
+  ctx.update(1 / 60); ctx.assets.pack?.release(); document.getElementById('load')?.remove();
+  ctx.ready = true; ctx.events.emit('boot:done', {});
+  if (q.get('auto') !== '0') { let last = performance.now(); const dyn = (ctx.dyn = new DynRes(ctx)); const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0.0005, (now - last) / 1000)); if (!ctx.paused) dyn.frame(now - last); last = now; if (!ctx.paused) ctx.update(dt); ctx.draw(dt); }; requestAnimationFrame(loop); }
+  else ctx.draw();
+}
+boot().catch((e) => { console.error(e); ctx.errors.push(String(e.stack || e)); ctx.failed = true; const l = document.getElementById('load'); if (l) l.querySelector('p').textContent = /webgl/i.test(String(e)) ? 'This browser or graphics driver does not support WebGL 2.' : /\(40[13]\)/.test(String(e)) ? 'This page is not allowed to load the game files. Ask for the public link.' : 'The game could not start: ' + (e.message || e); });

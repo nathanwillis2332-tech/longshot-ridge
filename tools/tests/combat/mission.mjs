@@ -1,0 +1,4 @@
+// Pictures from a bot run in the full game: node tools/shot.mjs tools/tests/combat/mission.mjs --url "?bot=1&god=1"
+export default async ({ shot, ev, log }) => { await ev(() => game.combat.hud.ready); if (process.env.HUNT) await ev(() => game.combat.bot.go('hunt')); let n = 0; const lim = +(process.env.N || 8);
+  await ev(() => { window.sig = 0; game.events.on('enemy:down', () => window.sig++); });
+  for (let i = 0; i < 400 && n < lim; i++) { const r = await ev(() => { let k = 0; const s0 = window.sig; while (k++ < 60 * 4) { game.update(1 / 60); if (window.sig !== s0) { game.advance(0.12); break; } } return JSON.stringify({ ...game.combat.bot.summary(), last: 0, at: [game.player.pos.x | 0, game.player.pos.z | 0], hit: window.sig !== s0, e: game.errors.slice(0, 2) }); }), o = JSON.parse(r); if (o.hit || i % 6 === 5) { log(r); await shot('combat/m_' + (process.env.TAG || '') + n++); } if (o.done) break; } };

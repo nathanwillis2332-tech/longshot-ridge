@@ -1,0 +1,7 @@
+// helper: contact sheet of cropped frames, one draw per frame. frames: [{t: seconds to advance, setup?: 'js source', label, crop:[cx,cy,w,h] in 0..1}]
+import fs from 'node:fs'; import path from 'node:path';
+export async function sheet({ page, root }, name, frames, { cols = 3, w = 640, h = 360 } = {}) {
+  await page.evaluate(([n, cols, w, h]) => { const c = (window.__sheet = document.createElement('canvas')); c.width = cols * w; c.height = Math.ceil(n / cols) * h; }, [frames.length, cols, w, h]);
+  for (let i = 0; i < frames.length; i++) await page.evaluate(([f, i, cols, w, h]) => { if (f.setup) (0, eval)(f.setup); if (f.t) game.advance(f.t); game.draw(1 / 60); const v = document.getElementById('view'), g = window.__sheet.getContext('2d'), [cx, cy, cw, ch] = f.crop || [0.5, 0.5, 1, 1]; g.imageSmoothingQuality = 'high'; g.drawImage(v, (cx - cw / 2) * v.width, (cy - ch / 2) * v.height, cw * v.width, ch * v.height, (i % cols) * w, Math.floor(i / cols) * h, w, h); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText(f.label ?? '', (i % cols) * w + 6, Math.floor(i / cols) * h + 16); }, [frames[i], i, cols, w, h]);
+  const d = await page.evaluate(() => window.__sheet.toDataURL('image/jpeg', 0.92)); const p = path.join(root, 'shots', name + '.jpg'); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, Buffer.from(d.split(',')[1], 'base64')); console.log('sheet', p);
+}

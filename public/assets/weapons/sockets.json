@@ -1,0 +1,210 @@
+{
+ "units": "metres; +Z muzzle, +Y up, origin at pistol grip (mountedGun: top of post). Positions are in weapon root space at rest.",
+ "sockets": {
+  "sniper": {
+   "socket_muzzle": [
+    0,
+    0.065,
+    0.882
+   ],
+   "socket_eject": [
+    -0.024,
+    0.073,
+    0.062
+   ],
+   "socket_gripR": [
+    0,
+    0,
+    0
+   ],
+   "socket_gripL": [
+    0,
+    0.01,
+    0.34
+   ],
+   "socket_butt": [
+    0,
+    0.024,
+    -0.362
+   ],
+   "socket_cheek": [
+    0,
+    0.0588,
+    -0.205
+   ],
+   "socket_scopeEye": [
+    0,
+    0.125,
+    -0.1
+   ],
+   "socket_boltGrab": [
+    -0.055,
+    0.055,
+    -0.055
+   ],
+   "socket_magGrab": [
+    0,
+    -0.055,
+    0.09
+   ],
+   "socket_bipod": [
+    0,
+    -0.005,
+    0.52
+   ],
+   "socket_footL": [
+    0.11122299999999999,
+    -0.2316218,
+    0.52
+   ],
+   "socket_footR": [
+    -0.11122299999999999,
+    -0.2316218,
+    0.52
+   ],
+   "socket_trigger": [
+    0,
+    0,
+    0.039
+   ]
+  },
+  "carbine": {
+   "socket_muzzle": [
+    0,
+    0.058,
+    0.552
+   ],
+   "socket_eject": [
+    -0.02,
+    0.06,
+    0.065
+   ],
+   "socket_gripR": [
+    0,
+    0,
+    0
+   ],
+   "socket_gripL": [
+    0,
+    0.032,
+    0.26
+   ],
+   "socket_butt": [
+    0,
+    0.002,
+    -0.302
+   ],
+   "socket_cheek": [
+    0,
+    0.05,
+    -0.18
+   ],
+   "socket_magGrab": [
+    0,
+    -0.09,
+    0.13
+   ]
+  },
+  "carbineB": {
+   "socket_muzzle": [
+    0,
+    0.056,
+    0.551
+   ],
+   "socket_eject": [
+    -0.02,
+    0.06,
+    0.07
+   ],
+   "socket_gripR": [
+    0,
+    0,
+    0
+   ],
+   "socket_gripL": [
+    0,
+    0.028,
+    0.255
+   ],
+   "socket_butt": [
+    0,
+    0.012,
+    -0.302
+   ],
+   "socket_cheek": [
+    0,
+    0.06,
+    -0.18
+   ],
+   "socket_magGrab": [
+    0,
+    -0.09,
+    0.105
+   ]
+  },
+  "lmg": {
+   "socket_muzzle": [
+    0,
+    0.068,
+    0.722
+   ],
+   "socket_eject": [
+    -0.025,
+    0.055,
+    0.06
+   ],
+   "socket_gripR": [
+    0,
+    0,
+    0
+   ],
+   "socket_gripL": [
+    0,
+    0.028,
+    0.25
+   ],
+   "socket_butt": [
+    0,
+    0.02,
+    -0.312
+   ],
+   "socket_cheek": [
+    0,
+    0.075,
+    -0.19
+   ],
+   "socket_magGrab": [
+    0.03,
+    -0.05,
+    0.11
+   ]
+  },
+  "mountedGun": {
+   "muzzle": [
+    0,
+    0.215,
+    1.1
+   ],
+   "gripL": [
+    0.062,
+    0.211,
+    -0.434
+   ],
+   "gripR": [
+    -0.062,
+    0.211,
+    -0.434
+   ],
+   "socket_eject": [
+    -0.045,
+    0.2,
+    0.04
+   ],
+   "eye": [
+    0,
+    0.37,
+    -0.42
+   ]
+  }
+ }
+}

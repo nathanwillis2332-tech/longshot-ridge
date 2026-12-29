@@ -1,0 +1,12 @@
+import * as THREE from 'three';
+// Fallback heavy gun (used until ctx.humans.weapon('mountedGun') exists). +Z muzzle, +Y up, origin at the grips.
+export function fallbackGun() {
+  const g = new THREE.Group(), st = new THREE.MeshStandardMaterial({ color: 0x24262a, metalness: 0.85, roughness: 0.42 }), dk = new THREE.MeshStandardMaterial({ color: 0x17181a, metalness: 0.5, roughness: 0.6 }), gr = new THREE.MeshStandardMaterial({ color: 0x3c4028, metalness: 0.2, roughness: 0.65 });
+  const box = (w, h, d, x, y, z, m = st, b = 0.006) => { const s = new THREE.Shape(); const a = w / 2 - b, c = h / 2 - b; s.moveTo(-a, -c); s.lineTo(a, -c); s.lineTo(a, c); s.lineTo(-a, c); s.closePath(); const e = new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }); e.translate(0, 0, -d / 2 + b); const o = new THREE.Mesh(e, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  const cyl = (r0, r1, l, y, z, m = st, n = 16) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, n).rotateX(Math.PI / 2), m); o.position.set(0, y, z + l / 2); o.castShadow = true; g.add(o); return o; };
+  box(0.075, 0.115, 0.62, 0, 0.04, 0.36); box(0.085, 0.03, 0.30, 0, 0.108, 0.30, dk); box(0.05, 0.05, 0.16, 0, 0.03, 0.02, dk); cyl(0.021, 0.021, 0.34, 0.05, 0.66, dk); for (let i = 0; i < 9; i++) cyl(0.027, 0.027, 0.012, 0.05, 0.68 + i * 0.034, st); cyl(0.0145, 0.0125, 0.62, 0.05, 1.0); cyl(0.022, 0.026, 0.09, 0.05, 1.60, dk);
+  for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.085, 4, 10), dk); o.position.set(s * 0.055, 0.0, -0.06); o.rotation.x = 0.2; g.add(o); box(0.012, 0.012, 0.09, s * 0.055, 0.055, -0.03, st, 0.003); } box(0.13, 0.012, 0.02, 0, 0.06, -0.065, st, 0.003);
+  box(0.10, 0.16, 0.22, 0.10, -0.035, 0.36, gr, 0.008); box(0.012, 0.03, 0.012, 0, 0.135, 0.52, dk, 0.002); box(0.012, 0.045, 0.012, 0, 0.09, 1.52, dk, 0.002);
+  const bm = new THREE.MeshStandardMaterial({ color: 0xa8803c, metalness: 0.9, roughness: 0.35 }); for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.09, 8).rotateX(Math.PI / 2), bm); const a = i / 8; o.position.set(0.045 + 0.055 * a, 0.075 - 0.02 * a * a + 0.012 * Math.sin(a * 3), 0.36); g.add(o); }
+  const m = new THREE.Object3D(); m.name = 'socket_muzzle'; m.position.set(0, 0.05, 1.70); g.add(m); return g;
+}

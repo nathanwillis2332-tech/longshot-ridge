@@ -1,0 +1,23 @@
+import { heightAt } from '../world/height.js';
+import { MAP } from '../world/layout.js';
+/* Ground navigation on a 1 m grid (outdoor ground level and building ground floors), A* with string pulling.
+   nav.path(from,to,{max=40000}) -> [{x,z},...] or null. nav.free(x,z). nav.nearestFree(x,z,r). Rebuilt lazily when solids change. */
+const S = 1;
+export class Nav {
+  constructor(ctx) { this.ctx = ctx; this.w = Math.ceil((MAP.x1 - MAP.x0) / S); this.h = Math.ceil((MAP.z1 - MAP.z0) / S); this.cell = new Uint8Array(this.w * this.h); this.ver = -1; this.g = new Float32Array(this.w * this.h); this.par = new Int32Array(this.w * this.h); this.mark = new Uint32Array(this.w * this.h); this.run = 0; }
+  _sync() { if (this.ver === this.ctx.solids.version) return; if (this.ver >= 0 && this.ctx.time - this.t0 < 2) return; this.ver = this.ctx.solids.version; this.t0 = this.ctx.time; this.cell.fill(0);
+    for (const s of this.ctx.solids.items) { if (!s.enabled || s.kind === 'ramp') continue; const y0 = s.kind === 'box' ? s.y - s.hy : s.y, y1 = s.kind === 'box' ? s.y + s.hy : s.y + s.h, gy = heightAt(s.x, s.z); if (y0 > gy + 1.6 || y1 < gy + 0.5) continue; const m = 0.34, R = s.br + m;
+      for (let j = Math.floor((s.z - R - MAP.z0) / S); j <= (s.z + R - MAP.z0) / S; j++) for (let i = Math.floor((s.x - R - MAP.x0) / S); i <= (s.x + R - MAP.x0) / S; i++) { if (i < 0 || j < 0 || i >= this.w || j >= this.h) continue; const dx = MAP.x0 + (i + 0.5) * S - s.x, dz = MAP.z0 + (j + 0.5) * S - s.z; const lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c; if (s.kind === 'box' ? Math.abs(lx) < s.hx + m && Math.abs(lz) < s.hz + m : lx * lx + lz * lz < (s.r + m) ** 2) this.cell[j * this.w + i] = 1; } } }
+  idx(x, z) { const i = Math.floor((x - MAP.x0) / S), j = Math.floor((z - MAP.z0) / S); return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : j * this.w + i; }
+  free(x, z) { this._sync(); const k = this.idx(x, z); return k >= 0 && !this.cell[k]; }
+  nearestFree(x, z, r = 6) { if (this.free(x, z)) return { x, z }; for (let d = 1; d <= r; d++) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a * 0.3927) * d, pz = z + Math.sin(a * 0.3927) * d; if (this.free(px, pz)) return { x: px, z: pz }; } return null; }
+  lineFree(ax, az, bx, bz) { const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 0.4); for (let i = 0; i <= n; i++) { const t = i / Math.max(1, n), k = this.idx(ax + (bx - ax) * t, az + (bz - az) * t); if (k < 0 || this.cell[k]) return false; } return true; }
+  path(a, b, { max = 40000 } = {}) {
+    this._sync(); const A = this.nearestFree(a.x, a.z), B = this.nearestFree(b.x, b.z); if (!A || !B) return null; if (this.lineFree(A.x, A.z, B.x, B.z)) return [{ x: B.x, z: B.z }];
+    const s = this.idx(A.x, A.z), e = this.idx(B.x, B.z), w = this.w, run = ++this.run, ex = e % w, ey = (e / w) | 0; const heap = [], g = this.g, par = this.par, mk = this.mark; const H = (k) => { const dx = Math.abs(k % w - ex), dy = Math.abs(((k / w) | 0) - ey); return dx + dy - 0.586 * Math.min(dx, dy); };
+    const push = (f, k) => { let i = heap.push([f, k]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }; const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return r; };
+    g[s] = 0; par[s] = -1; mk[s] = run; push(H(s), s); let n = 0, found = false;
+    while (heap.length && n++ < max) { const [f, k] = pop(); if (k === e) { found = true; break; } if (f > g[k] + H(k) + 0.01) continue; const x = k % w, y = (k / w) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= this.h) continue; const q = ny * w + nx; if (this.cell[q] || (dx && dy && (this.cell[y * w + nx] || this.cell[ny * w + x]))) continue; const c = g[k] + (dx && dy ? 1.414 : 1); if (mk[q] !== run || c < g[q] - 1e-4) { mk[q] = run; g[q] = c; par[q] = k; push(c + H(q), q); } } }
+    if (!found) return null; const pts = []; for (let k = e; k >= 0; k = par[k]) pts.push({ x: MAP.x0 + (k % w + 0.5) * S, z: MAP.z0 + (((k / w) | 0) + 0.5) * S }); pts.reverse(); const out = []; let i = 0; while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !this.lineFree(pts[i].x, pts[i].z, pts[j].x, pts[j].z)) j = i + 1 + ((j - i - 1) >> 1); out.push(pts[j]); i = j; } out[out.length - 1] = { x: B.x, z: B.z }; return out;
+  }
+}

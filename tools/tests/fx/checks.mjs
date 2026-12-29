@@ -1,0 +1,17 @@
+import { sheet } from './sheet.mjs';
+export default async (a) => {
+  const { ev, log } = a, V = 'new game.THREE.Vector3'; const Q = await ev(() => game.settings.quality);
+  await ev(() => { game.advance(1); const sp = game.fx.space; window.IN = null; for (let i = 0; i < 90000 && !IN; i++) { const x = -190 + (i % 120), z = -540 + Math.floor(i / 120); if ([[0, 0], [2, 0], [0, 2], [2, 2], [1, 3], [3, 1], [3, 3]].every(([p, q]) => sp.roofAt(x + p, z + q))) window.IN = [x + 1.5, z + 1.5]; } });
+  const fr = []; const seq = (setup, ts, lab, crop) => { let q = 0; ts.forEach((t, i) => { fr.push({ setup: i ? '' : 'game.fx.reset();' + setup, t: t - q, label: Q + ' ' + lab + ' ' + t, crop }); q = t; }); };
+  seq(`game.wind.base = 4.4; fxlab.near(1.8, 1.0, 25, 0, 0.3, 23, 45); game.fx.footPuff({ pos: ${V}(0, game.fx.groundY(0, 23), 23), speed: 4.2, surface: 'sand' });`, [0.1, 0.35], 'footPuff jog');
+  seq(`fxlab.near(2.4, 1.6, 26, 0, 0.3, 23, 50); game.fx.proneDust({ pos: ${V}(0, game.fx.groundY(0, 23), 23), dir: { x: 0, z: -1 } });`, [0.35], 'proneDust');
+  seq(`if (IN) { const g = game.fx.groundY(...IN), c = game.camera; c.position.set(IN[0] + 1.2, g + 1.6, IN[1] + 1.4); c.lookAt(IN[0] - 1, g + 0.9, IN[1] - 0.6); c.fov = 65; c.updateProjectionMatrix(); c.updateMatrixWorld(); }`, [0.2], 'room without shaft');
+  seq(`if (IN) { const g = game.fx.groundY(...IN); game.fx.lightShaft({ pos: { x: IN[0] - 1.6, y: g + 2.0, z: IN[1] - 0.2 }, width: 0.8, height: 0.8, length: 2.6 }); game.fx.motes({ pos: { x: IN[0] - 0.4, y: g + 1.3, z: IN[1] }, size: 2.6 }); }`, [1.5], 'shaft + motes');
+  seq(`fxlab.near(1.5, 1.4, 25.5, 0, 1.6, 20, 40); game.fx.fire({ pos: ${V}(0, game.fx.groundY(0, 20), 20), size: 1.1 });`, [2], 'fire haze on'); fr.push({ setup: 'game.settings.haze = false', t: 0, label: 'same frame, haze off' }); 
+  if (Q !== 'medium') seq('game.settings.haze = true; fxlab.scope(3.6, 0, 7); fxlab.run("explosion");', [0.45], 'fuel');
+  seq('fxlab.scope(1.6, 0, 3); fxlab.run("he");', [0.05, 0.3, 1.5], 'HE scope');
+  seq('fxlab.scope(1.6, 0, 1); fxlab.run("frag");', [0.12], 'frag scope');
+  await sheet(a, 'fx/checks_' + Q, fr, { cols: 3, w: 640, h: 360 });
+  log(JSON.stringify(await ev(() => { const cv = document.createElement('canvas'), W = (cv.width = 480), H = (cv.height = 270), g = cv.getContext('2d', { willReadFrequently: true }); const grab = () => { game.draw(0); g.drawImage(document.getElementById('view'), 0, 0, W, H); return g.getImageData(0, 0, W, H).data; }; const out = {}; const S = game.fx.ground.sandMesh; for (const [b, fov] of [[2.6, 9], [3.6, 9], [5.0, 9], [3.6, 3.5], [5.0, 3.5]]) { game.wind.base = b; fxlab.scope(fov, 0, 1); game.advance(3); S.visible = true; const p = grab(); S.visible = false; const q = grab(); S.visible = true; let m = 0, hi = 0; for (let i = 0; i < p.length; i += 4) { const d = Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]); m += d / 3; if (d / 3 > 8) hi++; } out[b + ' m/s fov' + fov] = 'mean ' + (m / (p.length / 4)).toFixed(2) + '/255, >8: ' + (100 * hi / (p.length / 4)).toFixed(1) + '%'; } return { out, e: game.errors.slice(0, 3) }; })));
+  await sheet(a, 'fx/sand_' + Q, [{ setup: 'game.fx.reset(); game.wind.base = 3.6; fxlab.scope(9, 0, 1)', t: 3, label: '3.6 m/s fov 9' }, { setup: '', t: 0.7, label: '+0.7 s' }, { setup: 'game.wind.base = 5; fxlab.scope(4, 0, 1)', t: 3, label: '5 m/s fov 4' }, { setup: '', t: 0.7, label: '+0.7 s' }], { cols: 2, w: 960, h: 540 });
+};
