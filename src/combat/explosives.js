@@ -50,8 +50,8 @@ export class Explosives {
     for (let i = this.queue.length - 1; i >= 0; i--) if ((this.queue[i].t -= dt) <= 0) this.queue.splice(i, 1)[0].f();
   }
   // ------------------------------------------------------------------ explosion
-  _hurt(f, dmg, from, ammo, k) {
-    const dir = V().subVectors(f.pos, from).setY(0); if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize(); const o = { amount: dmg, dmg, ammo, k, from: from.clone(), pos: from.clone(), center: from.clone(), dir, part: 'torso', cause: 'explosion' };
+  _hurt(f, dmg, from, ammo, k, size = 1, truck = null) {
+    const dir = V().subVectors(f.pos, from).setY(0); if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize(); const o = { amount: dmg, dmg, ammo, k, size, truck, from: from.clone(), pos: from.clone(), center: from.clone(), dir, part: 'torso', cause: 'explosion' };
     if (typeof f.blast === 'function') f.blast(o); else if (typeof f.damage === 'function') f.damage(o); else if (f.alive && dmg > 70) { const a = AMMO[ammo]; f.down?.('explosion', { dir, blast: { center: from.clone(), radius: a.blastR, strength: a.blast }, force: 0.4, part: 'torso', bone: 'chest', ammo }); } else if (f.alive) f.suppressed?.(1);
   }
   /** Share of a standing body the blast can see from its centre, 0..1. */
@@ -61,14 +61,14 @@ export class Explosives {
     const ctx = this.ctx, a = AMMO[ammo] || AMMO.fuel, P = ctx.player, c = V().copy(pos); if (normal) c.addScaledVector(normal, 0.25); c.y = Math.max(c.y, heightAt(c.x, c.z) + 0.2); const E = { ammo, killed: 0, at: c.clone(), shooter }; this.log.push(E); if (this.log.length > 30) this.log.shift();
     ctx.fx?.explosion?.({ pos: V().copy(pos), vel: vel?.clone?.() || null, kind: a.kind, size, normal, surface: hit?.surface, hard: !!(hit?.owner?.isTruck || hit?.owner?.truck?.isTruck) }); ctx.audio?.play?.(SND[a.kind] || 'explosion', { pos: c.clone(), gain: 1 });
     // people
-    const was = ctx.enemies?.remaining; for (const f of ctx.enemies?.list || []) { if (!f.alive || !f.pos) continue; const d = Math.max(0, _a.copy(f.pos).setY(f.pos.y + 0.9).distanceTo(c) - 0.3); if (d > a.blastR) continue; const e = d < 0.8 ? 1 : this._exposure(c, f.pos, f.S?.stance === 'prone' ? 0.45 : 1.65); const k = blastK(d, a) * e; if (k > 0.015) this._hurt(f, a.dmg * k * (hit?.owner === f ? 2 : 1), c, ammo, k); else if (d < a.blastR) f.suppressed?.(2); } E.killed = was != null ? was - ctx.enemies.remaining : 0;
+    const was = ctx.enemies?.remaining; for (const f of ctx.enemies?.list || []) { if (!f.alive || !f.pos) continue; const d = Math.max(0, _a.copy(f.pos).setY(f.pos.y + 0.9).distanceTo(c) - 0.3); if (d > a.blastR) continue; const e = d < 0.8 ? 1 : this._exposure(c, f.pos, f.S?.stance === 'prone' ? 0.45 : 1.65); const k = blastK(d, a) * e; if (k > 0.015) this._hurt(f, a.dmg * k * (hit?.owner === f ? 2 : 1), c, ammo, k, size, truck); else if (d < a.blastR) f.suppressed?.(2); } E.killed = was != null ? was - ctx.enemies.remaining : 0;
     if (P && !P.dead) {
-      const d = Math.max(0, _a.copy(P.eye).setY(P.pos.y + P.eyeH * 0.6).distanceTo(c) - 0.3); if (d < a.blastR) { const prone = P.stance === 'prone' ? 0.55 : P.stance === 'stand' ? 1 : 0.85, k = blastK(d, a) * this._exposure(c, P.pos, P.eyeH * 1.05) * prone; if (k > 0.02) P.damage?.({ amount: Math.min(160, a.dmg * k * 0.62), from: c.clone(), part: 'torso', blast: true }); }
+      const d = Math.max(0, _a.copy(P.eye).setY(P.pos.y + P.eyeH * 0.6).distanceTo(c) - 0.3); if (d < a.blastR) { const mortal = ammo === 'fuel' && d < (truck ? 4.2 : 2.8), prone = P.stance === 'prone' ? 0.55 : P.stance === 'stand' ? 1 : 0.85, k = blastK(d, a) * this._exposure(c, P.pos, P.eyeH * 1.05) * prone; if (k > 0.02 || (mortal && truck)) P.damage?.({ amount: mortal ? 200 : Math.min(160, a.dmg * k * 0.62), from: c.clone(), part: 'torso', blast: true }); }
       const s = clamp(1.25 * (a.blastR / 13) * size - d / (a.blastR * 9)), hear = d / 343; if (s > 0.02) this.queue.push({ t: hear, f: () => { P.camera.shake = Math.max(P.camera.shake, s); P.camera.punch.vy += 0.6 * s; P.physio.suppress = clamp(P.physio.suppress + 0.5 * s * s); } }); const ring = clamp(1.15 - d / (a.blastR * 1.7)); if (ring > 0 && P.healthSys) this.queue.push({ t: hear, f: () => P.healthSys.deafen(ring) });
     }
     // machines
     for (const t of ctx.trucks?.list || []) { if (t === truck || !t.root) continue; const d = Math.max(0, t.root.position.distanceTo(c) - 1.8); const k = hit?.owner === t || hit?.owner?.truck === t ? 1 : blastK(d, a); if (k > 0.02 && d < a.blastR) { if (typeof t.blast === 'function') t.blast({ pos: c.clone(), ammo, k, normal, shooter }); else if (k > 0.75 && ammo === 'rocket') t.explode?.(); else if (k > 0.45) t.ignite?.('damage'); } }
-    ctx.events.emit('physics:blast', { center: c.clone(), pos: c.clone(), radius: a.blastR, strength: a.blast * size, up: 0.5, kind: a.kind, ammo, shooter }); ctx.events.emit('explosion', { pos: c.clone(), kind: a.kind, ammo, shooter, size });
+    ctx.events.emit('physics:blast', { center: c.clone(), pos: c.clone(), radius: a.blastR, strength: a.blast * size, up: 0.5, kind: a.kind, ammo, shooter, size, truck }); ctx.events.emit('explosion', { pos: c.clone(), kind: a.kind, ammo, shooter, size });
     this._fragments(c, a, ammo, shooter); if (shooter === 'player' && ctx.events) ctx.events.emit('noise', { pos: c.clone(), loud: 1.5 }); return E;
   }
   /** Fragments: holes in tin, glass, tyres and dust off walls. People are already covered by the blast falloff. */

@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { Animator, partOf } from '../human/animator.js';
 import { Ragdoll } from '../human/ragdoll.js';
+import { Burst } from './burst.js';
+import { REST } from '../human/rig.js';
 import { heightAt } from '../world/height.js';
 import { makeRng, clamp, lerp, damp, smoothstep } from '../core/noise.js';
 import { makeSway } from '../human/motion/sway.js';
@@ -32,7 +34,8 @@ export class Fighter {
   }
   get mates() { return this.squad.members; }
   reset() {
-    const r = this.rng, S = this.S, ctx = this.ctx; this.ragdoll?.dispose(); this.ragdoll = null; this.dir.dropped.delete(this); if (this.weaponBody) { ctx.physics.remove(this.weaponBody); this.weaponBody = null; } if (this.weapon) this.weapon.removeFromParent();
+    if (this.stains) this.stains.length = 0; this.pooled = this.shotDead = false; for (const w of this.human.uniforms?.uWound?.value || []) w.w = 0;
+    const r = this.rng, S = this.S, ctx = this.ctx; this.pieces?.dispose(); this.pieces = null; this.ragdoll?.dispose(); this.ragdoll = null; this.dir.dropped.delete(this); if (this.weaponBody) { ctx.physics.remove(this.weaponBody); this.weaponBody = null; } if (this.weapon) this.weapon.removeFromParent();
     this.weapon = this.dir.gunModel(this.arm); this.hp = 100; this.stun = 0; this.dying = null; this.rising = null; this.blastT = -9; this.rocketReady = true; this.charge = 0; this.campT = 0; S.weapon = this.weapon; S.grips = null; S.limp = null; S.aim = 0; S.fatigue = 0; S.look = null; S.stance = 'stand'; S.peek = 0; S.seat = null;
     this.alive = true; this.wounds = 0; this.state = 'unaware'; this.mode = 'idle'; this.t = 0; this.aware = 0; this.supp = 0; this.sees = false; this.seenT = 0; this.mag = this.W.mag; this.vel.set(0, 0, 0); this.path = null; this.spot = null; this.busy = 0; this.next = r.range(0.5, 6); this.wait = 0; this.acc = 0; this.senseT = r() * 0.2; this.poi = null; this.combatT = 0; this.stuck = 0; this.shots = 0; this.partner = null; this.gun = null; this.job = null; this.raid = null; this.aimPt = null; this.watchN = undefined; this.lifeSite = null; this.heat = 0; this.zero = 0; this.dread = 0; this.dove = false; this.warnN = 2; this.wall = 0; this.wallT = 0; this.ghost = 0; this.clr = null; this.homey = r() < 0.62; this.frags = this.arm === 'rpg' || this.arm === 'dmr' ? 0 : r() < 0.45 ? 1 : 0; S.wall = 0; S.lean = 0; this.burst = 0; this.fireT = 0; this.aimT = 0; this.yawWant = null; this.talkT = 0; this.cycles = 0; this.lodT = 0; this.cullDt = 0; this.hidden = false;
     const o = this.o; this.truck = o.truck || null; this.seat = o.seat || null; this.post = o.post || null; if (this.seat) { this.seat.occupant = this; this._sit(); if (this.seat.pose === 'gunner') this._takeGun(); } else { this.pos.copy(o.pos); this.pos.y = this.dir.tac.floor(o.pos.x, o.pos.z, (o.pos.y ?? 1e8) + 0.5); S.yaw = o.yaw || 0; this.home.copy(this.pos); S.weaponHold = r() < 0.5 ? 'low' : 'ready'; if (this.truck || !this.o.site) this.mode = 'post'; else this._live(true); }
@@ -43,15 +46,22 @@ export class Fighter {
 
   // ------------------------------------------------------------------ damage
   raycast(o, d, max, mode) {
-    if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; const h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0.02 + Math.min(0.03, o.distanceTo(this.pos) * 0.00005)); if (!h) return null;
+    if (this.pieces) return null; if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; const h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0.02 + Math.min(0.03, o.distanceTo(this.pos) * 0.00005)); if (!h) return null;
     return { t: h.t, point: h.point, normal: h.normal, surface: h.part === 'head' ? 'body' : 'cloth', owner: this, part: h.part, bone: h.bone, pass: h.part === 'arm' ? 0.6 : 0.3, onHit: (info) => this.onHit(info, h) };
   }
   onHit(info, h) {
     const ctx = this.ctx, dir = info.dir || _a.set(0, 0, -1), f = clamp((info.energy || 1500) / 2600, 0.35, 1.3); if (info.shooter && info.shooter !== 'player') return;
+    { const am = AMMO[info.ammo] || AMMO['.338'], big = clamp((am.dmg || 60) / 110, 0.4, 1.8); this._bleed(h.bone, h.point, 0.045 + 0.05 * big); ctx.fx?.blood?.({ pos: h.point, dir, amount: (h.part === 'head' ? 1.3 : h.part === 'torso' ? 1 : 0.7) * big, vel: this.vel }); }
     if (!this.alive) { if (this.ragdoll) this.ragdoll.hit(h.bone, _a.copy(dir).multiplyScalar((AMMO[info.ammo]?.push || 6) * 5), h.point); return; } void f;
     const ammo = AMMO[info.ammo] ? info.ammo : '.338', sp = info.speed || AMMO[ammo].v, dmg = damageAt(ammo, sp, h.part) * (info.damageScale ?? 1); ctx.events.emit('enemy:hit', { enemy: this, part: h.part, point: h.point, shooter: info.shooter, ammo, damage: dmg }); ctx.fx?.dust?.({ pos: h.point.clone(), vel: dir.clone().multiplyScalar(1.6), size: 0.16 + 0.12 * (AMMO[ammo].fx || 0.5), amount: 0.35 });
     this.damage({ amount: dmg, part: h.part, bone: h.bone, dir: dir.clone(), point: h.point.clone(), ammo, speed: sp });
   }
+  /** A stain on the clothes that keeps spreading from where the round went in. */
+  _bleed(bone, point, r) {
+    const W = this.human.uniforms?.uWound?.value, B = this.rig.bones[bone], q = REST[bone]; if (!W || !B || !q || !this.ctx.settings.blood) return; const p = B.worldToLocal(_a.copy(point)); let i = W.findIndex((w) => w.w <= 0.001); if (i < 0) i = this.wi = ((this.wi || 0) + 1) % 4; W[i].set(q.x + p.x, q.y + p.y, q.z + p.z, 0.02); (this.stains ||= []).push({ w: W[i], r, t: 0 });
+  }
+  _soak(dt) { const L = this.stains; for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; s.t += dt; s.w.w = 0.02 + s.r * (1 - Math.exp(-s.t * 0.9)); if (s.t > 7 && this.alive) L.splice(i, 1); }
+    if (!this.alive && !this.pooled && this.ragdoll && (this.ragdoll.frozen || this.ragdoll.t > 3.2) && this.wounds + (this.shotDead ? 1 : 0) > 0) { this.pooled = true; this.ctx.fx?.bloodPool?.({ pos: this.ragdoll.pos, radius: this.rng.range(0.45, 0.75) }); } }
   /** Any harm. {amount, part, bone, dir, point, ammo, speed} for bullets and fragments; blasts come in through blast(). */
   damage(k) {
     if (!this.alive) return; if (k.kind === 'blast' || k.blast) return this.blast({ pos: k.from || k.pos || this.pos, ammo: k.ammo, amount: k.amount }); const ctx = this.ctx, A = this.animator, S = this.S; this.hp -= k.amount; k.part ||= 'torso'; k.bone ||= 'upperChest'; k.dir ||= new V3(0, 0, -1); if (this.hp <= 0) return this.down('shot', k);
@@ -61,10 +71,23 @@ export class Fighter {
   }
   /** Explosion at e.pos with AMMO key e.ammo: dead, thrown and stunned, or staggered, depending on distance and what stands between. */
   blast(e) {
-    const c = e.pos || e.center; if (!c) return; const a = AMMO[e.ammo] || { radius: (e.radius || 9) * 0.5, blastR: e.radius || 9, dmg: 260, blast: e.strength || 8 }, d = this.pos.distanceTo(c), R = a.blastR || 10; if (d > R * 2.2) return; { _a.subVectors(this.pos, c).setY(0.6).normalize().multiplyScalar(2.4 * Math.max(0, 1 - d / (R * 2.2)) ** 1.4); this.cloth.kick(_a); } const now = this.dir.time, bl = { center: c.clone(), radius: R, strength: a.blast || 8 };
-    if (!this.alive) { if (this.slumped && d < R * 0.6) { this.dropWeapon(new V3()); this._ragdoll(new V3(), { blast: bl }, 'explosion'); } return; } if (now - this.blastT < 0.08) return; this.blastT = now; _b.copy(c); _b.y += 0.35; _c.copy(this.pos); _c.y += this.S.stance === 'prone' ? 0.3 : 0.95; const open = d < 1.6 || this.dir.tac.sees(_b, _c, null); if (this.state === 'unaware' || this.state === 'suspicious') this.alarm(1); this.supp = 1;
+    const c = e.pos || e.center; if (!c) return; const a = AMMO[e.ammo] || { radius: (e.radius || 9) * 0.5, blastR: e.radius || 9, dmg: 260, blast: e.strength || 8 }, d = this.pos.distanceTo(c), R = a.blastR || 10; if (d > R * 2.2) return; { _a.subVectors(this.pos, c).setY(0.6).normalize().multiplyScalar(2.4 * Math.max(0, 1 - d / (R * 2.2)) ** 1.4); this.cloth.kick(_a); } const now = this.dir.time, bl = { center: c.clone(), radius: R, strength: a.blast || 8 }, fatal = this._fatal(e, c, d);
+    if (this.pieces) { if (now - this.blastT > 0.08) { this.blastT = now; this.pieces.push(c, R, bl.strength); } return; } if (!this.alive && fatal && !this.dying) { this.blastT = now; if (this.slumped) this.dropWeapon(new V3()); if (this._burst(bl, new V3())) return; }
+    if (!this.alive) { if (this.slumped && d < R * 0.6) { this.dropWeapon(new V3()); this._ragdoll(new V3(), { blast: bl }, 'explosion'); } return; } if (!fatal && now - this.blastT < 0.08) return; /* crates and tank go in the same instant: the tank must still count */ this.blastT = now; _b.copy(c); _b.y += 0.35; _c.copy(this.pos); _c.y += this.S.stance === 'prone' ? 0.3 : 0.95; const open = d < 1.6 || this.dir.tac.sees(_b, _c, null); if (this.state === 'unaware' || this.state === 'suspicious') this.alarm(1); this.supp = 1;
+    if (fatal) { this.hp = 0; return this.down('explosion', { dir: _d.subVectors(this.pos, c).setY(0).normalize().clone(), blast: bl, burst: true, part: 'torso', bone: 'chest', ammo: e.ammo }); }
     const low = this.S.stance === 'prone' ? 0.6 : 1, dmg = open ? (d < a.radius ? a.dmg : a.dmg * 0.6 * Math.max(0, 1 - (d - a.radius) / Math.max(1, R - a.radius)) ** 2) * low : 0; if (dmg > 0) this.hp -= dmg; const dir = _d.subVectors(this.pos, c).setY(0).normalize().clone(); if (this.hp <= 0) return this.down('explosion', { dir, blast: bl, part: 'torso', bone: 'chest', ammo: e.ammo });
     if (open && d < R * 0.72 && !this.seat) { this._knockdown(bl, dir); return; } if (d < R * 1.3) { if (this.seat) this.animator.play('duck', { dur: 1.6 }); else this.animator.play(open ? 'stagger' : 'duck', { dur: open ? 0.9 : 1.6 }); this.busy = Math.max(this.busy, 0.9); if (dmg > 25 && !this.seat) this.kneeT = 1.4; } else this.animator.play('flinch');
+  }
+  /** In the heart of a burning vehicle or drum nobody lives, whichever side of it he stands on; only a real wall saves him. */
+  _fatal(e, c, d) {
+    if (e.ammo !== 'fuel') return false; if (d > (e.truck ? 8.5 : 5.5)) return false; if (d < 1.6) return true; const S = this.ctx.solids; if (!S) return true;
+    for (const [h, y] of [[0.6, 0.9], [2.3, 1.2], [2.3, 0.3]]) { _b.copy(c); _b.y += h; _c.copy(this.pos); _c.y += y; _d.subVectors(_c, _b); const l = _d.length(); _d.divideScalar(l); if (!S.raycast(_b, _d, l - 0.2, false).some((x) => !x.owner?.isTruck && !x.owner?.spec)) return true; } return false;
+  }
+  /** Torn apart. False when too many are lying about already (then he is thrown whole). */
+  _burst(bl, vel) {
+    const ctx = this.ctx, H = this.human; if (!H.draw || !H.scan || !ctx.physics) return false; const max = ctx.settings.phone || ctx.settings.quality === 'low' ? 8 : 16; if (this.dir.list.filter((f) => f.pieces).length >= max) return false;
+    try { const rd = this.ragdoll; this.rig.root.updateMatrixWorld(true); this.pieces = new Burst(ctx, H, { ...bl, vel, rng: this.rng }); rd?.dispose(); this.ragdoll = null; } catch (err) { console.warn('burst', err); ctx.errors?.push(String(err)); this.pieces = null; H.rig.root.visible = true; return false; }
+    this.seat = null; this.S.seat = null; this.slumped = false; this.dying = null; return true;
   }
   /** Thrown off his feet but alive: ragdoll for a moment, then he gathers himself and gets up. */
   _knockdown(bl, dir) { const S = this.S; this.animator.stop(); this._endJob(); this.raid = null; this.aimPt = null; this.path = null; this.spot = null; this.mode = 'travel'; S.aim = 0; this.rising = { t: 0, up: 0 }; const imp = { ...bl, strength: Math.min(6.5, bl.strength) }; this.ragdoll = new Ragdoll(this.ctx, this.rig, { scale: this.scale, animator: this.animator, state: S, velocity: this.vel.clone(), tone: 1, knees: 0, keep: true, ownBlast: true }); this.ragdoll.blast(imp.center, imp.radius, imp.strength, 0.4); this.ragdoll.toneT = 1.6; void dir; }
@@ -74,10 +97,11 @@ export class Fighter {
   }
   /** cause: shot | explosion | burn */
   down(cause, k = {}) {
-    if (!this.alive) return; const ctx = this.ctx, S = this.S, A = this.animator; this.alive = false; this._endJob(); this.raid = null; this.aimPt = null; if (this.spot?.post?.occupant === this) this.spot.post.occupant = null; if (this.post?.occupant === this) this.post.occupant = null; this.state = 'down'; this.mode = 'down'; this.spot = null; this.path = null; this.S.aim = 0; const drv = this.seat?.pose === 'drive', cab = drv || this.seat?.id === 'passenger', wasGun = !!this.gun; if (this.gun) { this.truck._gunner = null; this.gun = null; } if (this.seat) this.seat.occupant = drv ? this : null; S.grips = null; S.weaponHold = 'none';
+    if (!this.alive) return; const ctx = this.ctx, S = this.S, A = this.animator; this.alive = false; this.shotDead = cause === 'shot'; this.stains ||= []; this._endJob(); this.raid = null; this.aimPt = null; if (this.spot?.post?.occupant === this) this.spot.post.occupant = null; if (this.post?.occupant === this) this.post.occupant = null; this.state = 'down'; this.mode = 'down'; this.spot = null; this.path = null; this.S.aim = 0; const drv = this.seat?.pose === 'drive', cab = drv || this.seat?.id === 'passenger', wasGun = !!this.gun; if (this.gun) { this.truck._gunner = null; this.gun = null; } if (this.seat) this.seat.occupant = drv ? this : null; S.grips = null; S.weaponHold = 'none';
     const vel = this.seat ? this._platVel(new V3()) : this.vel.clone(); A.stop(); A.setHand('L', null); A.setHand('R', null);
     const am = AMMO[k.ammo] || AMMO['.338'], sp = vel.length(), style = cause === 'shot' ? (k.part === 'head' || k.part === 'leg' ? 'crumple' : am.death) : 'thrown', upright = !this.seat && this.animator.node !== 'prone' && !this.ragdoll && !this.rising; this.rising = null; k.style = style;
-    if (this.ragdoll) { this.dropWeapon(vel, k.dir); this.ragdoll.o.keep = false; if (cause === 'shot') this.ragdoll.strike({ ...k, rng: this.rng }); else if (k.blast) this.ragdoll.blast(k.blast.center, k.blast.radius, k.blast.strength); }
+    if (k.burst && k.blast && (this.dropWeapon(vel, k.dir), this._burst(k.blast, vel))) { /* in pieces */ }
+    else if (this.ragdoll) { this.dropWeapon(vel, k.dir); this.ragdoll.o.keep = false; if (cause === 'shot') this.ragdoll.strike({ ...k, rng: this.rng }); else if (k.blast) this.ragdoll.blast(k.blast.center, k.blast.radius, k.blast.strength); }
     else if (cab && cause !== 'explosion') { A.play('hit', { bone: k.bone, dir: k.dir, force: clamp((am.push || 3) * 0.2, 0.4, 1.3), part: k.part || 'torso', dur: 0.4 }); A.play('slump', { side: drv ? -1 : 1 }); this.slumped = true; if (this.weapon) this.weapon.visible = false; }
     else if (upright && sp < 1.6 && style === 'crumple' && (k.part === 'head' ? this.rng() < 0.45 : k.part === 'torso' && this.rng() < 0.75)) { // knees give first, physics takes over in mid fall
       this.dropWeapon(vel, null); A.play('collapse', { dir: k.dir }); this.dying = { t: this.rng.range(0.2, 0.42), vel, k, keep: 0.4 }; this.vel.set(0, 0, 0); S.look = null; }
@@ -281,6 +305,7 @@ export class Fighter {
   // ------------------------------------------------------------------ body
   lateUpdate(dt) {
     const S = this.S, A = this.animator, ctx = this.ctx, cam = ctx.camera; if (this.weaponBody && !this.weaponStill && !this.weaponBody.IsActive()) { this.weaponStill = true; }
+    if (this.stains) this._soak(dt); if (this.pieces) { this.pieces.update(dt); this.pos.copy(this.pieces.pos); return; }
     // --- level of detail from the size on screen; the rate drops only when nobody can tell
     const hp = this.ragdoll ? this.ragdoll.pos : this.pos; _a.subVectors(hp, cam.position); const d = _a.length() || 1; cam.getWorldDirection(_b); const ls = ctx.lodScale || 1, half = Math.max(0.25, 0.62 / ls * (cam.aspect || 1.7)), inView = _a.dot(_b) > d * Math.cos(Math.min(1.4, Math.atan(half) + 3 / d + 0.05)); const px = 1.8 / d * ls * 1158 * 0.95; // pixels tall at 1080p
     const bias = ctx.settings?.lodBias || 1; if ((this.lodT -= dt) < 0 || (inView && !this.wasIn)) { this.lodT = 0.25; const l = px * bias > 150 ? 0 : px * bias > 42 ? 1 : 2; if (l !== this.lodN) { this.lodN = l; this.human.setLod?.(l); this.weapon?.userData?.setLod?.(l); } } this.wasIn = inView; A.lod = this.lodN || 0;
@@ -297,7 +322,7 @@ export class Fighter {
     const g = this.gun.g, m = (this.gm ||= new THREE.Matrix4()); S.stance = 'gunner'; const sw = this.seat.node.matrixWorld; _a.setFromMatrixPosition(sw); if (g?.grips) { const G = S.grips; G.L.getWorldPosition(_b); G.R.getWorldPosition(_c); _d.addVectors(_b, _c).multiplyScalar(0.5); const e = (g.pitchNode || g.yawNode)?.matrixWorld.elements; if (e) { const fx = e[8], fz = e[10], l = Math.hypot(fx, fz) || 1; _a.set(_d.x - fx / l * 0.30, _a.y, _d.z - fz / l * 0.30); const yaw = Math.atan2(fx, fz); _q.setFromAxisAngle(_b.set(0, 1, 0), yaw); const f = seatFloor(this.seat, this.scale); _a.y -= f; m.compose(_a, _q, _c.set(1, 1, 1)); S.seat = m; this.pos.copy(_a); return; } }
     m.copy(sw); _b.set(0, -seatFloor(this.seat, this.scale), 0).applyMatrix4(sw); m.setPosition(_b); S.seat = m; this.pos.copy(_b);
   }
-  dispose() { this.ragdoll?.dispose(); this.weapon?.removeFromParent(); this.weaponGroup?.removeFromParent(); this.human.dispose?.(); this.human.root.removeFromParent(); }
+  dispose() { this.pieces?.dispose(); this.ragdoll?.dispose(); this.weapon?.removeFromParent(); this.weaponGroup?.removeFromParent(); this.human.dispose?.(); this.human.root.removeFromParent(); }
 }
 const seatFloor = (s, sc) => s.hip ?? 0.95 * sc; void damp; void smoothstep; void partOf; void EYE;
 Object.assign(Fighter.prototype, Life, Assault, Senses);

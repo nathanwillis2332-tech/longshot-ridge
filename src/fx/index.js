@@ -30,7 +30,7 @@ import { fxU } from './common.js';
 import { Puffs, F, STRIDE } from './puffs.js';
 import { Streaks, GRAIN, SPARK, EMBER, GLITTER, MOTE, FLARE } from './streaks.js';
 import { Distort, HAZE, RING, WAKE } from './distort.js';
-import { Ground, SCORCH, SHADOW, STRIKE, CRATER } from './ground.js';
+import { Ground, SCORCH, SHADOW, STRIKE, CRATER, BLOOD } from './ground.js';
 import { Chips } from './chips.js';
 import { Fireballs } from './fireball.js';
 import { Space } from './space.js';
@@ -47,7 +47,7 @@ export default async function init(ctx) {
   const atlas = await loadAtlas(ctx); fxU.fxNoise.value = atlas.noise;
   const space = new Space(ctx), puffs = new Puffs(ctx, atlas, rng, space), streaks = new Streaks(ctx, rng), distort = new Distort(ctx, rng), ground = new Ground(ctx, rng, space), chips = new Chips(ctx, rng), balls = new Fireballs(ctx); puffs.budget = { high: 26, medium: 16, low: 9 }[ctx.settings.quality] || 26;
   const lights = [new THREE.PointLight(0xffa04a, 0, 0, 2), new THREE.PointLight(0xffb060, 0, 14, 2)]; for (const l of lights) { l.position.set(0, -500, 0); l.castShadow = false; ctx.scene.add(l); } let flash = 0;
-  const shafts = new Set(), fires = new Set(), smokes = new Set(), trails = [], wheels = new Map(), shocks = []; let ambT = 0, moteT = 0, camIn = false;
+  const shafts = new Set(), fires = new Set(), smokes = new Set(), trails = [], wheels = new Map(), pools = [], shocks = []; let ambT = 0, moteT = 0, camIn = false;
   const floorY = (x, y, z) => (ctx.solids ? ctx.solids.floorAt(x, z, y, 0.3) : heightAt(x, z));
   const frame = (n) => { nn.copy(n).normalize(); t1.set(Math.abs(nn.y) < 0.9 ? 0 : 1, Math.abs(nn.y) < 0.9 ? 1 : 0, 0).cross(nn).normalize(); t2.crossVectors(nn, t1); };
   const cone = (out, ang, sp) => { const a = R(0, 6.2832), s = Math.tan(ang) * Math.sqrt(rng()); return out.copy(nn).addScaledVector(t1, Math.cos(a) * s).addScaledVector(t2, Math.sin(a) * s).normalize().multiplyScalar(sp); };
@@ -88,8 +88,8 @@ export default async function init(ctx) {
       } else if (surface === 'glass') this.glass({ pos: P, normal: N, size: 0.35 * k, vel: dir ? v2.copy(dir).multiplyScalar(2.2) : null });
       else if (surface === 'wood') { for (let i = 0; i < cnt(3); i++) { cone(v2, 0.5, R(0.7, 2)); puffs.add('dust', P.x, P.y, P.z, v2.x, v2.y, v2.z, 0.08, R(0.55, 1.0) * k, R(0.8, 1.7), 0.6, 0.56, 0.44, 0.31, 1); } for (let i = 0; i < cnt(15); i++) { cone(v2, 0.8, R(1.5, 6.5) * k); chips.add('wood', P.x, P.y, P.z, v2.x, v2.y + 0.4, v2.z, R(0.008, 0.026), R(3, 7)); } }
       else if (surface === 'rubber') { for (let i = 0; i < cnt(5); i++) { cone(v2, 0.6, R(0.8, 3.2)); puffs.add('dust', P.x, P.y, P.z, v2.x, v2.y, v2.z, 0.10, R(0.7, 1.3) * k, R(0.9, 2.0), 0.6, SAND[0], SAND[1], SAND[2], 1); } for (let i = 0; i < cnt(8); i++) { cone(v2, 0.8, R(1, 5)); chips.add('rubber', P.x, P.y, P.z, v2.x, v2.y, v2.z, R(0.006, 0.02), R(2, 5)); } }
-      else { // cloth, body: only dust beaten out of the clothing, both sides
-        for (let s = 0; s < 2; s++) for (let i = 0; i < cnt(s ? 4 : 5); i++) { cone(v2, 0.55, R(0.7, 2.6) * k); if (s && dir) v2.set(dir.x * R(0.8, 2.6) + R(-0.5, 0.5), dir.y + R(0, 0.7), dir.z * R(0.8, 2.6) + R(-0.5, 0.5)); puffs.add('dust', P.x + (s && dir ? dir.x * 0.25 : 0), P.y, P.z + (s && dir ? dir.z * 0.25 : 0), v2.x, v2.y + 0.25, v2.z, 0.12, R(0.65, 1.25) * k, R(1.0, 2.2), 0.68, 0.70, 0.57, 0.41, 2); }
+      else { // cloth, body: dust beaten out of the clothing, both sides (the blood itself comes from blood())
+        for (let s = 0; s < 2; s++) for (let i = 0; i < cnt(ctx.settings.blood ? 1.5 : s ? 4 : 5); i++) { cone(v2, 0.55, R(0.7, 2.6) * k); if (s && dir) v2.set(dir.x * R(0.8, 2.6) + R(-0.5, 0.5), dir.y + R(0, 0.7), dir.z * R(0.8, 2.6) + R(-0.5, 0.5)); puffs.add('dust', P.x + (s && dir ? dir.x * 0.25 : 0), P.y, P.z + (s && dir ? dir.z * 0.25 : 0), v2.x, v2.y + 0.25, v2.z, 0.12, R(0.65, 1.25) * k, R(1.0, 2.2), 0.68, 0.70, 0.57, 0.41, 2); }
         for (let i = 0; i < cnt(12); i++) { cone(v2, 0.8, R(0.5, 3)); streaks.add(MOTE, P.x, P.y, P.z, v2.x, v2.y, v2.z, R(0.004, 0.009), R(0.6, 1.2), 0.8, 0.5, 0.42, 0.32, 0, 0.5, 3); }
       }
     },
@@ -168,6 +168,16 @@ export default async function init(ctx) {
       }
     },
     debris({ pos, vel, count = 10, kind = 'metal', size = 0.06, speed = 6 }) { for (let i = 0; i < Math.round(count * (0.5 + 0.5 * Q)); i++) { const a = R(0, 6.28), up = R(0.3, 1.1), s = speed * R(0.3, 1), u = speed > 8 ? R(0.02, 0.12) : 0; chips.add(kind, pos.x + Math.cos(a) * s * u, pos.y + up * s * u, pos.z + Math.sin(a) * s * u, (vel?.x || 0) + Math.cos(a) * s, (vel?.y || 0) + up * s, (vel?.z || 0) + Math.sin(a) * s, size * R(0.35, 1.5), R(5, 11)); } },
+    /** Blood, only when settings.blood is on. dir = the way the round or the blast went; amount 0.3 (graze) .. 3 (torn apart); splash: marks on the ground and on a wall behind */
+    blood({ pos, dir = null, amount = 1, splash = true, vel = null }) {
+      if (!ctx.settings.blood || !pos) return; const k = Math.min(3, amount), n = Math.max(3, Math.round(16 * k * (0.35 + 0.65 * Q))), dx = dir?.x || 0, dy = dir?.y || 0, dz = dir?.z || 0;
+      for (let i = 0; i < Math.max(1, Math.round(4 * k * (0.5 + 0.5 * Q))); i++) { const s = R(0.6, 3.4) * (i % 3 ? 1 : -0.4); puffs.add('dust', pos.x, pos.y, pos.z, dx * s + R(-0.5, 0.5) + (vel?.x || 0) * 0.3, dy * s + R(0, 0.6), dz * s + R(-0.5, 0.5) + (vel?.z || 0) * 0.3, 0.05, R(0.28, 0.62) * (0.7 + 0.3 * k), R(0.35, 0.8), 0.72, 0.30, 0.030, 0.022, 2); }
+      for (let i = 0; i < n; i++) { const s = R(1, 7.5) * rng() * (i % 4 ? 1 : -0.35); streaks.add(GRAIN, pos.x, pos.y, pos.z, dx * s + R(-1.3, 1.3) + (vel?.x || 0) * 0.5, dy * s + R(0.2, 2.4), dz * s + R(-1.3, 1.3) + (vel?.z || 0) * 0.5, R(0.004, 0.013), R(0.8, 1.6), 0.95, 0.19, 0.014, 0.010, 0, 1, 0.35, 0, 0.016); }
+      if (!splash) return; const S = ctx.solids; for (let i = 0; i < 1 + Math.round(k * 1.3); i++) { const t = R(0.3, 2.4) * (0.6 + 0.4 * k), x = pos.x + dx * t + R(-0.4, 0.4) * k, z = pos.z + dz * t + R(-0.4, 0.4) * k; ground.mark(BLOOD, x, S ? S.floorAt(x, z, pos.y + 0.1, 0.3) : heightAt(x, z), z, R(0.10, 0.30) * (0.7 + 0.35 * k), R(0.75, 1)); }
+      if (dir && S) { v2.set(dx, dy, dz).normalize(); let h = null; for (const q of S.raycast(pos, v2, 2.6, true)) if (q.t > 0.05 && (!h || q.t < h.t) && Math.abs(q.normal.y) < 0.4 && !q.owner?.spec) h = q; if (h) ground.mark(BLOOD, h.point.x, h.point.y, h.point.z, R(0.22, 0.42) * (0.7 + 0.3 * k), 0.95, Math.atan2(h.normal.x, h.normal.z)); }
+    },
+    /** a pool that spreads slowly under a man who stays down */
+    bloodPool({ pos, radius = 0.6, time = 7 }) { if (!ctx.settings.blood) return; const y = ctx.solids ? ctx.solids.floorAt(pos.x, pos.z, pos.y + 0.3, 0.3) : heightAt(pos.x, pos.z), o = ground.mark(BLOOD, pos.x, y, pos.z, 0.12, 1), id = ground.d[o + 6]; pools.push({ o, id, r: Math.min(0.79, radius), t: 0, T: time }); },
     scorch({ pos, radius = 4 }) { ground.mark(SCORCH, pos.x, heightAt(pos.x, pos.z), pos.z, radius * 1.5, 1); },
     fire(o = {}) { const f = { o, k: 1, t: R(0, 9), acc: 0, em: 0, age: 0, stopT: -1, pos: new THREE.Vector3(), cards: Array.from({ length: o.spread ? 11 : 7 }, (_, i) => ({ a: R(0, 6.28), y: null, r: o.spread ? Math.sqrt((i + 0.3) / 11) : i ? R(0.15, 0.55) : 0, s: i ? R(0.45, 0.95) : 1.05, ph: R(0, 64), sp: R(24, 33), fl: rng() < 0.5 ? -1 : 1, seed: rng() })), set(k) { f.k = typeof k === 'number' ? k : (k?.size ?? k?.intensity ?? f.k); }, stop() { if (f.stopT < 0) f.stopT = 0; } }; fires.add(f); place(f); ctx.events.emit('fx:fire', { handle: f }); return f; },
     smoke(o = {}) { const s = { o, k: o.intensity ?? 1, acc: R(0, 1), pos: new THREE.Vector3(), age: 0, dead: false, col: o.color?.isColor ? [o.color.r, o.color.g, o.color.b] : Array.isArray(o.color) ? o.color : SOOT, set(k) { s.k = typeof k === 'number' ? k : (k?.intensity ?? s.k); }, stop() { s.dead = true; } }; smokes.add(s); place(s); return s; },
@@ -193,7 +203,7 @@ export default async function init(ctx) {
     },
     /** call once per frame while the barrel is hot: mirage rising off the steel */
     hotBarrel({ pos, k = 1 }) { distort.now(HAZE, pos.x, pos.y + 0.04, pos.z, 0.10, 0.006 * k, 0.3, 1); },
-    reset() { puffs.clear(); streaks.clear(); distort.clear(); ground.clear(); chips.clear(); balls.clear(); fires.clear(); smokes.clear(); wheels.clear(); shocks.length = 0; cooks.length = 0; timers.length = 0; for (const t of trails) t.on = false; for (const t of rockets) t.on = false; flash = 0; prewarm(); },
+    reset() { pools.length = 0; puffs.clear(); streaks.clear(); distort.clear(); ground.clear(); chips.clear(); balls.clear(); fires.clear(); smokes.clear(); wheels.clear(); shocks.length = 0; cooks.length = 0; timers.length = 0; for (const t of trails) t.on = false; for (const t of rockets) t.on = false; flash = 0; prewarm(); },
     stats() { return { puffs: puffs.n, drawn: puffs.drawn, area: +puffs.pxArea.toFixed(2), streaks: streaks.n, chips: chips.n, distort: distort.n, fires: fires.size, smokes: smokes.size, calls: 6 }; },
     puffs, streaks, ground, balls, distort, chips, space,
   };
@@ -306,7 +316,7 @@ export default async function init(ctx) {
   const timers = []; const setTimeoutSim = (t, f) => timers.push({ t, f });
   fx.update = (dt) => { puffs.tn = streaks.tn = distort.tn = 0; // one-frame sprites belong to the newest simulation step only
     for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); }
-    puffs.mat.uniforms.uScope.value = ctx.combat?.scoped || 0; space.update(dt); { const c = ctx.camera.position; camIn = space.indoors(c.x, c.y, c.z); } ambient(dt); for (const f of fires) updFire(f, dt); for (const s of smokes) updSmoke(s, dt); for (let i = shocks.length - 1; i >= 0; i--) updShock(shocks[i], dt, i); puffs.update(dt); streaks.update(dt); distort.update(dt); ground.update(dt); chips.update(dt); balls.update(dt); for (let i = cooks.length - 1; i >= 0; i--) updCook(cooks[i], dt, i);
+    puffs.mat.uniforms.uScope.value = ctx.combat?.scoped || 0; for (let i = pools.length - 1; i >= 0; i--) { const q = pools[i]; q.t += dt; if (ground.d[q.o + 6] !== q.id || q.t > q.T) { pools.splice(i, 1); continue; } const u = q.t / q.T; ground.d[q.o + 3] = 0.12 + (q.r - 0.12) * u * (2 - u); } space.update(dt); { const c = ctx.camera.position; camIn = space.indoors(c.x, c.y, c.z); } ambient(dt); for (const f of fires) updFire(f, dt); for (const s of smokes) updSmoke(s, dt); for (let i = shocks.length - 1; i >= 0; i--) updShock(shocks[i], dt, i); puffs.update(dt); streaks.update(dt); distort.update(dt); ground.update(dt); chips.update(dt); balls.update(dt); for (let i = cooks.length - 1; i >= 0; i--) updCook(cooks[i], dt, i);
     // two shared lights: explosion or strongest fire, muzzle flash
     const L = balls.lead, l0 = lights[0]; if (L) { const t = L.t, I = L.pf.light(t) * L.size * L.size; l0.position.set(L.pos.x + L.drift.x, L.pos.y + 4.5 * L.size, L.pos.z + L.drift.z + 2.5 * L.size); l0.intensity = I; if (L.kind === 'he' || L.kind === 'frag') l0.color.setRGB(1, 0.74, 0.48); else l0.color.setRGB(1, 0.52, 0.2); }
     else { let best = null; for (const f of fires) if (!best || (f.S || 0) > (best.S || 0)) best = f; if (best && best.S) { l0.position.set(best.pos.x, best.pos.y + 1.25 * best.S, best.pos.z + 0.6 * best.S); l0.intensity = 40 * best.S * best.S * (0.78 + 0.22 * Math.sin(best.t * 17) * Math.sin(best.t * 7.3) + 0.12 * Math.sin(best.t * 31)); l0.color.setRGB(1, 0.5, 0.18); } else l0.intensity = 0; }

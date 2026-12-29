@@ -23,11 +23,14 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const DYES = [[.30, .235, .150], [.215, .195, .120], [.150, .150, .085], [.245, .175, .105], [.34, .30, .225], [.130, .115, .080], [.20, .165, .125], [.265, .245, .185], [.175, .130, .080], [.120, .135, .095]];
 const SKINS = [[1.0, .98, .93], [.82, .76, .69], [.66, .58, .50], [.92, .87, .80], [.74, .67, .58], [.54, .46, .39]];
 const FRAG_PARS = /* glsl */`
-uniform vec4 uTop, uLeg, uScarf; uniform vec3 uSkinT; uniform vec2 uDusty; varying vec3 vRestP; float gRgn, gSkin, gRough;
+uniform vec4 uTop, uLeg, uScarf; uniform vec3 uSkinT; uniform vec2 uDusty; uniform float uChar, uGore; uniform vec4 uWound[4]; varying vec3 vRestP; float gRgn, gSkin, gRough;
 vec3 lrDye(vec3 c, vec4 d, float k) { float l = dot(c, vec3(.30, .59, .11)); vec3 t = mix(vec3(dot(d.rgb, vec3(.30, .59, .11))), d.rgb, .72); return mix(c, t * min(l / .150, 1.45) * mix(vec3(1.), c / max(l, 1e-3), .30), d.a * k); }
 vec3 lrPerson(vec3 c, float scarf, float top, float leg, float skin) {
   c = lrDye(c, uTop, top); c = lrDye(c, uLeg, leg); c = lrDye(c, uScarf, scarf); vec3 s = c * vec3(.98, 1.05, .95); s.g = max(s.g, s.r * .50); s.b = max(s.b, s.r * .30); s.r = min(s.r, s.g * 1.95); s *= uSkinT; c = mix(c, s, skin);
-  float d = uDusty.x * smoothstep(.75, .02, vRestP.y) * (1. - skin); c = mix(c, vec3(.36, .27, .175) * (.55 + dot(c, vec3(1.6))), d); return c; }
+  float d = uDusty.x * smoothstep(.75, .02, vRestP.y) * (1. - skin); c = mix(c, vec3(.36, .27, .175) * (.55 + dot(c, vec3(1.6))), d); c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * (gl_FrontFacing ? .30 : .02), uChar);
+  float bn = sin(dot(vRestP, vec3(61., 23., 47.))) * sin(dot(vRestP, vec3(-37., 71., 29.))) + .5 * sin(dot(vRestP, vec3(131., -97., 113.))); float bl = 0.;
+  for (int i = 0; i < 4; i++) if (uWound[i].w > .001) { vec3 e = vRestP - uWound[i].xyz; e.y *= e.y < 0. ? .62 : 1.15; bl = max(bl, 1. - smoothstep(.62, 1., length(e) / uWound[i].w + bn * .13)); }
+  if (uGore > 0.) bl = max(bl, gl_FrontFacing ? smoothstep(.15, .75, bn + uGore - .55) * .92 : 1.); return mix(c, vec3(.105, .009, .007) * (gl_FrontFacing ? .75 + dot(c, vec3(.9)) : .8 + .5 * bn), bl * .94); }
 `;
 function material(tex, u) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, ...(tex ? { map: tex.c, normalMap: tex.n } : { vertexColors: true }) }); m.name = tex ? 'person' : 'personFar'; if (tex) m.normalScale.set(1.1, 1.1);
@@ -49,7 +52,7 @@ function material(tex, u) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 1.28; reflectedLight.directSpecular *= mix(.28, .7, gSkin); reflectedLight.indirectSpecular *= mix(.5, 1., gSkin); // woven cloth has no silver rim against the sun; sunlit sand all around throws light up into shaded cloth and faces')
       .replace('#include <lights_physical_pars_fragment>', () => { const a = THREE.ShaderChunk.lights_physical_pars_fragment, i = a.indexOf('void RE_Direct_Physical'); return a.slice(0, i) + a.slice(i).replace(/vec3 irradiance = dotNL \* directLight\.color;/, 'float wNL = dot(geometryNormal, directLight.direction); vec3 wr = vec3(.09, .050, .036) * gSkin; vec3 irradiance = mix(vec3(dotNL), saturate((vec3(wNL) + wr) / ((1. + wr) * (1. + wr * .6))), gSkin) * directLight.color;'); });
   };
-  m.customProgramCacheKey = () => 'lr-person-5' + (tex ? 't' : 'v'); return m;
+  m.customProgramCacheKey = () => 'lr-person-7' + (tex ? 't' : 'v'); return m;
 }
 export async function loadScans(ctx, list = BASES) {
   const q = ctx.settings.quality, out = []; const [c, n, k] = ctx.settings.phone ? (q === 'low' ? [768, 512, 256] : [1024, 768, 512]) : q === 'high' ? [0, 0, 0] : q === 'medium' ? [0, 1024, 512] : [1024, 512, 512];
@@ -74,7 +77,7 @@ export function scanFactory(ctx, bases) {
     const base = bases[variant % bases.length], turn = Math.floor(variant / bases.length), R = makeRng(977 + variant * 131), pick = (a) => a[Math.floor(R() * a.length)], scale = .965 + R() * .075;
     const dye = (k) => { const c = pick(DYES); return new THREE.Vector4(c[0] * (.85 + .3 * R()), c[1] * (.85 + .3 * R()), c[2] * (.85 + .3 * R()), k); };
     const own = turn === 0; // the first of each base keeps the clothes it came with
-    const u = { uTop: { value: dye(own ? 0 : .80) }, uLeg: { value: dye(own ? 0 : .85) }, uScarf: { value: dye(own ? 0 : .9) }, uSkinT: { value: V3(...(own ? SKINS[0] : pick(SKINS))) }, uDusty: { value: new THREE.Vector2(.35 + .35 * R(), 0) }, ...swayUniforms() }, sway = spring(ctx, u, variant * 1.7);
+    const u = { uTop: { value: dye(own ? 0 : .80) }, uLeg: { value: dye(own ? 0 : .85) }, uScarf: { value: dye(own ? 0 : .9) }, uSkinT: { value: V3(...(own ? SKINS[0] : pick(SKINS))) }, uDusty: { value: new THREE.Vector2(.35 + .35 * R(), 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, ...swayUniforms() }, sway = spring(ctx, u, variant * 1.7);
     const rig = new Rig(), near = material(base.tex, u), far = material(null, u), tris = base.draw.map((g) => g.index.count / 3), sphere = new THREE.Sphere(V3(0, .9, 0), 1.7); rig.root.name = 'person-' + variant; let cur = -1, want = 1;
     const mk = (g, m, n) => { const s = new THREE.SkinnedMesh(g, m); s.name = `person${variant}-${n}`; s.castShadow = false; s.receiveShadow = true; rig.root.add(s); s.bind(rig.skeleton, new THREE.Matrix4()); s.boundingSphere = sphere; s.computeBoundingSphere = () => {}; return s; };
     const A = mk(base.draw[1], near, 'near'), B = mk(base.draw[2], far, 'far'); rig.meshes.push(A, B); const last = ctx.settings.shadowCascades - 1; castOnly(mk(base.cast[0], SHADOW_ONLY, 'castNear'), 0); castOnly(mk(base.cast[1], SHADOW_ONLY, 'castFar'), 1, last);
@@ -82,7 +85,7 @@ export function scanFactory(ctx, bases) {
     /** exact level: 0 38k, 1 16k (textured), 2 4.5k, 3 2.4k (coloured) */
     const show = (l) => { if (l === cur) return; cur = l; const m = l < 2 ? A : B; m.geometry = base.draw[l]; A.visible = l < 2; B.visible = l > 1; };
     const MIN = low ? [760, 120, 44] : [520, 84, 34];
-    const h = { rig, root: rig.root, role: 'fighter', variant, spec: { id: variant, scale, base: base.name }, height: 1.78 * scale, meshes: rig.meshes, materials: { near, far }, uniforms: u, gear: {}, tris, scan: true, auto: true, show,
+    const h = { rig, root: rig.root, role: 'fighter', variant, spec: { id: variant, scale, base: base.name }, height: 1.78 * scale, meshes: rig.meshes, materials: { near, far }, uniforms: u, gear: {}, tris, draw: base.draw, scan: true, auto: true, show,
       get headMesh() { return cur >= 0 && cur < 2 ? A : B; }, get lod() { return want; }, get level() { return cur; },
       setLod(l) { want = Math.max(0, Math.min(2, l | 0)); if (cur < 0 || !h.auto) show([1, 2, 3][want]); }, setQuality() {}, driver: null,
       /** loose cloth: driver(dt, state, uSway, uFlut) replaces the simple spring */
@@ -102,7 +105,7 @@ export function scanPlayer(ctx, body, donor) {
   const g0 = filter(body.geo[0], noHand), g1 = filter(body.cast[0], noHand), g2 = filter(body.cast[1], noHand), h0 = filter(donor.geo[0], handOnly), hp = h0.attributes.position.clone(), h1 = filter(donor.cast[0], handOnly);
   for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), a = on(x, y); if (!isArm(x, y)) continue; const k = THREE.MathUtils.lerp(.76, 1, THREE.MathUtils.smoothstep(a, .47, .565)), s = Math.sign(x), p = (Math.abs(x) - .178) * D + (y - 1.43) * D, q = p * k, cz = .012; hp.setXYZ(i, s * (.178 + (a + q) * D), 1.43 + (q - a) * D, cz + (z - cz) * k); }
   h0.setAttribute('position', hp);
-  const sway = swayUniforms(), u = (d) => ({ ...sway, uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkinT: { value: V3(.98, .95, .90) }, uDusty: { value: new THREE.Vector2(d, 0) } });
+  const sway = swayUniforms(), u = (d) => ({ ...sway, uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkinT: { value: V3(.98, .95, .90) }, uDusty: { value: new THREE.Vector2(d, 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } });
   const near = material(body.tex, u(.42)), hands = material(donor.tex, u(.1)), far = material(null, u(.42)), S = new THREE.Sphere(V3(0, .9, 0), 1.7);
   const make = (rig, l) => {
     const mk = (g, m, cast, recv, n) => { const s = new THREE.SkinnedMesh(g, m); s.name = 'player-' + n + l; s.castShadow = cast; s.receiveShadow = recv; rig.root.add(s); s.bind(rig.skeleton, new THREE.Matrix4()); s.boundingSphere = S.clone(); s.computeBoundingSphere = () => {}; return s; };

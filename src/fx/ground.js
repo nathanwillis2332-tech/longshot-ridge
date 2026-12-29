@@ -1,7 +1,7 @@
 // Screen-space ground effects that read the depth buffer: scorch and strike marks, soft smoke shadows, and wind-blown sand streamers over the whole valley.
 import * as THREE from 'three';
 import { FX_GLSL, fxMaterial, instanced } from './common.js';
-export const SCORCH = 0, SHADOW = 1, STRIKE = 2, CRATER = 3;
+export const SCORCH = 0, SHADOW = 1, STRIKE = 2, CRATER = 3, BLOOD = 4;
 export class Ground {
   constructor(ctx, rng, space) {
     this.ctx = ctx; this.rng = rng; this.big = 28; this.keep = 188; this.extra = 64; this.d = new Float32Array(this.keep * 8); this.nb = 0; this.ns = 0; this.hb = 0; this.hs = 0; this.tr = new Float32Array(this.extra * 8); this.tn = 0;
@@ -12,7 +12,7 @@ export class Ground {
     this.adv = 0;
   }
   /** kind + 10 = on a wall whose outward normal has yaw `yaw` */
-  mark(kind, x, y, z, r, a, yaw = null) { const big = r > 0.8, sm = this.keep - this.big; let o; if (big) { o = this.hb; this.hb = (this.hb + 1) % this.big; this.nb = Math.min(this.big, this.nb + 1); } else { o = this.big + this.hs; this.hs = (this.hs + 1) % sm; this.ns = Math.min(sm, this.ns + 1); } o *= 8; if (yaw !== null) kind += 10; const d = this.d; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = r; d[o + 4] = kind; d[o + 5] = a; d[o + 6] = this.rng(); d[o + 7] = yaw !== null ? yaw : this.rng() * 6.283; }
+  mark(kind, x, y, z, r, a, yaw = null) { const big = r > 0.8, sm = this.keep - this.big; let o; if (big) { o = this.hb; this.hb = (this.hb + 1) % this.big; this.nb = Math.min(this.big, this.nb + 1); } else { o = this.big + this.hs; this.hs = (this.hs + 1) % sm; this.ns = Math.min(sm, this.ns + 1); } o *= 8; if (yaw !== null) kind += 10; const d = this.d; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = r; d[o + 4] = kind; d[o + 5] = a; d[o + 6] = this.rng(); d[o + 7] = yaw !== null ? yaw : this.rng() * 6.283; return o; }
   now(kind, x, y, z, r, a) { if (this.tn >= this.extra || !this.ctx.settings.secondary) return; const d = this.tr, o = this.tn++ * 8; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = r; d[o + 4] = kind; d[o + 5] = a; d[o + 6] = 0; d[o + 7] = 0; }
   update(dt) { this.adv += dt * this.ctx.wind.speed * 1.35; }
   build() { const a = this.B.arr; const n0 = this.nb, n1 = this.ns, n = n0 + n1 + this.tn; a.set(this.d.subarray(0, n0 * 8)); a.set(this.d.subarray(this.big * 8, (this.big + n1) * 8), n0 * 8); a.set(this.tr.subarray(0, this.tn * 8), (n0 + n1) * 8); this.B.commit(n); this.mesh.visible = n > 0; this.tn = 0; const u = this.sand.uniforms, w = this.ctx.wind; u.uDir.value.set(w.dir.x, w.dir.z); u.uAdv.value = this.adv; u.uK.value = w.speed; }
@@ -30,6 +30,10 @@ void main() {
     float an = atan(q.y, q.x); vec4 n = texture(fxNoise, vec3(q * 0.55, vB.z)); float st = texture(fxNoise, vec3(cos(an) * 0.9, sin(an) * 0.9, vB.z + r * 0.12)).r; float e = 0.62 + 0.30 * (st - 0.5); a = 1.0 - smoothstep(e * 0.45, e + 0.12, r + (n.r - 0.6) * 0.75 + (texture(fxNoise, vec3(q * 1.9, vB.z + 0.4)).r - 0.6) * 0.35); a *= 0.62 + 0.45 * n.g; a = clamp(a, 0.0, 0.93); col = vec3(0.012, 0.010, 0.009) * a; }
   else if (kd < 1.5) { a = 1.0 - smoothstep(0.0, 1.0, r); a *= a * (3.0 - 2.0 * a); col = vec3(0.006, 0.009, 0.016) * a; } // smoke shadow: lets blue sky fill through
   else if (kd < 2.5) { float n = texture(fxNoise, vec3(q * 0.7, vB.z)).r; a = (1.0 - smoothstep(0.10, 0.45 + 0.4 * n, r)) * 0.75; } // bullet strike: small dark dent
+  else if (kd > 3.5) { // blood: a wet middle with ragged fingers and thrown drops, sinking into the sand at the rim
+    float an = atan(q.y, q.x), n = texture(fxNoise, vec3(q * 0.75, vB.z)).r, ry = texture(fxNoise, vec3(cos(an) * 0.7, sin(an) * 0.7, vB.z + r * 0.10)).r, sp = texture(fxNoise, vec3(q * 2.6, vB.z + 0.5)).g;
+    a = 1.0 - smoothstep(0.30, 0.42, r - (n - 0.5) * 0.75 - (ry - 0.5) * 0.55); a = max(a, smoothstep(0.66, 0.72, sp + (ry - 0.5) * 0.3) * (1.0 - smoothstep(0.55, 0.98, r))); a *= 0.93; float wet = 1.0 - smoothstep(0.10, 0.34, r);
+    vec3 L = atSunCol * 0.33 * fxGroundLit() + atmosAmbient(vec3(0.0, 1.0, 0.0)) * 0.85; col = mix(vec3(0.070, 0.0055, 0.004), vec3(0.036, 0.002, 0.0015), wet) * L * a; }
   else { // crater of a high explosive charge: burnt pit, thrown-out rays of darker soil
     float an = atan(q.y, q.x); float n = texture(fxNoise, vec3(q * 0.8, vB.z)).r, ry = texture(fxNoise, vec3(cos(an) * 0.55, sin(an) * 0.55, vB.z + r * 0.16)).r, bk = texture(fxNoise, vec3(q * 1.7, vB.z + 0.6)).g; a = (1.0 - smoothstep(0.08, 0.30 + 0.30 * n, r + (bk - 0.5) * 0.25)) * (0.62 + 0.30 * n); a = max(a, (1.0 - smoothstep(0.22, 0.95, r + (bk - 0.5) * 0.5)) * smoothstep(0.46, 0.92, ry) * smoothstep(0.30, 0.66, bk) * 0.50); col = vec3(0.020, 0.015, 0.011) * a; }
   a *= vB.y; vec3 T = atmosTransmit(w); float t = (T.r + T.g + T.b) / 3.0; if (a < 0.003) discard; gl_FragColor = vec4(col * vB.y, a * t);
