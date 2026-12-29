@@ -21,17 +21,24 @@ export async function loadLayers(ctx) {
   cv.width = cv.height = 0; for (const t of [T.a, T.b, T.a2, T.b2]) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } r.state.unbindTexture(); return T;
 }
 
+/** Holes shot into walls: up to HOLES per building, each two vec4: centre (building space) and radius, direction through the wall and half depth. ruin.js knows the same outline. */
+export const HOLES = 16;
+const RUIN = /* glsl */`
+  uniform highp vec4 uHole[${HOLES * 2}]; uniform int uHoles;
+  float ruinAt(highp vec3 p) { float m = 9.0; for (int i = 0; i < ${HOLES}; i++) { if (i >= uHoles) break; highp vec4 A = uHole[i * 2], B = uHole[i * 2 + 1]; highp vec3 q = p - A.xyz; float d = dot(q, B.xyz); if (abs(d) > B.w) continue; bool fl = abs(B.y) > 0.5; vec3 U = fl ? vec3(1.0, 0.0, 0.0) : vec3(B.z, 0.0, -B.x), W = fl ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+      highp vec2 k = vec2(dot(q, U), dot(q, W)); float l = length(k); if (l > A.w * 2.4) continue; float a = l > 1e-4 ? atan(k.y, k.x) : 0.0, s = dot(A.xyz, vec3(3.1, 1.7, 2.3)); m = min(m, l / (A.w * (1.0 + 0.10 * sin(3.0 * a + s) + 0.075 * sin(5.0 * a + 2.3 * s) + 0.05 * sin(9.0 * a + 4.1 * s) + 0.035 * sin(17.0 * a + 7.7 * s)))); } return m; }
+`;
 const SWAY = /* glsl */`
   uniform highp float atTime; uniform highp vec3 atWind; attribute vec4 aMat; attribute vec4 aTint;
   vec3 siteSway(vec3 p, mat4 mm) { float w = aTint.a; if (w <= 0.001) return p; highp vec3 q = (mm * vec4(p, 1.0)).xyz; float v = length(atWind.xz), k = w * w; vec3 d = vec3(atWind.x, 0.0, atWind.z) / max(v, 0.01);
     float a = sin(atTime * 1.35 + q.x * 0.55 + q.z * 0.43) * 0.6 + sin(atTime * 2.9 + q.x * 1.7 - q.z * 1.3) * 0.3 + sin(atTime * 6.1 + q.x * 5.0 + q.y * 4.0) * 0.12; float s = min(1.4, 0.18 + v * 0.13);
     vec3 off = d * (a * 0.30 + 0.16) * s * k; off.y += (sin(atTime * 2.3 + q.x * 2.1 + q.z) * 0.10 - 0.05 * a) * s * k; return p + transpose(mat3(mm)) * off; }
 `;
-export function siteDepthMaterial() { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.name = 'siteDepth'; m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY).replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vCut = (aMat.x == 34.0 || aMat.x == 2.0) ? aMat.y : (aMat.x == 8.0 && aMat.y > 253.0) ? 255.0 : 0.0;').replace('void main() {', 'varying float vCut;\nvoid main() {'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vCut;\nvoid main() { if (vCut > 1.0) discard;'); }; m.customProgramCacheKey = () => 'siteDepth5'; return m; }
+export function siteDepthMaterial(ctx, H = null) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.name = 'siteDepth'; m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY).replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vCut = (aMat.x == 34.0 || aMat.x == 2.0) ? aMat.y : (aMat.x == 8.0 && aMat.y > 253.0) ? 255.0 : 0.0;').replace('void main() {', 'varying float vCut;\nvoid main() {'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vCut;\nvoid main() { if (vCut > 1.0) discard;'); if (H) { Object.assign(s.uniforms, H); s.vertexShader = s.vertexShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;').replace('vCut = (', 'vHp = position; vCut = ('); s.fragmentShader = s.fragmentShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;' + RUIN).replace('if (vCut > 1.0) discard;', 'if (vCut > 1.0 || ruinAt(vHp) < 1.0) discard;'); } }; m.customProgramCacheKey = () => 'siteDepth5' + (H ? 'H' : ''); return m; }
 
-export function siteMaterial(ctx, T) {
+export function siteMaterial(ctx, T, H = null) {
   const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; if (low) m.defines = { ...m.defines, SITE_LOW: 1 };
-  m.customProgramCacheKey = () => 'site16' + (low ? 'L' : '');
+  m.customProgramCacheKey = () => 'site16' + (low ? 'L' : '') + (H ? 'H' : ''); if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + 'flat varying int vLay; varying vec3 vLp, vLn, vTint; varying vec2 vSuv; varying vec3 vMk;\n#ifdef USE_INSTANCING\nflat varying mat3 vIm;\n#endif')
       .replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vLay = int(aMat.x + 0.5); vLp = position; vLn = normal; vTint = aTint.rgb * 2.0; vSuv = uv; vMk = aMat.yzw / 255.0;\n#ifdef USE_INSTANCING\nvIm = mat3(instanceMatrix);\n#endif');
@@ -39,6 +46,9 @@ export function siteMaterial(ctx, T) {
       flat varying int vLay; varying vec3 vLp, vLn, vTint; varying vec2 vSuv; varying vec3 vMk; uniform mat3 normalMatrix;
       #ifdef USE_INSTANCING
       flat varying mat3 vIm;
+      #endif
+      #ifdef SITE_HOLES
+      ${RUIN}
       #endif
       uniform highp sampler2DArray tSA, tSB, tSC, tSD;
       vec4 siTA(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return L >= 8 && L < 11 ? textureGrad(tSC, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSA, vec3(u, float(L == 11 ? 8 : L)), dx, dy); }
@@ -63,7 +73,11 @@ export function siteMaterial(ctx, T) {
       #endif
       if (tri) a = siTri(L, vLp, dx, dy, n, dk);
       else { a.c = siTA(vSuv, L, ux, uy); vec2 t = siTB(vSuv, L, ux, uy); vec3 q1 = cross(dy, n), q0 = cross(n, dx), Tn = q1 * ux.x + q0 * uy.x, Bn = q1 * ux.y + q0 * uy.y; float sc = 1.0 / sqrt(max(max(dot(Tn, Tn), dot(Bn, Bn)), 1e-20)); a.p = (Tn * t.x + Bn * t.y) * sc; }
-      vec3 alb = a.c.rgb; vec3 Mk = clamp(vMk, 0.0, 1.0); float h = a.c.a, ao = clamp(vMk.z, 0.0, 1.0);
+      vec3 alb = a.c.rgb; vec3 Mk = clamp(vMk, 0.0, 1.0);
+      #ifdef SITE_HOLES
+        float ru = ruinAt(vLp); if (ru < 1.0) discard; float rn = siV(vLp * 9.0) * 0.5; Mk.x = max(Mk.x, 1.0 - smoothstep(1.03, 1.30, ru - rn * 0.45)); float soot = 1.0 - smoothstep(1.0, 1.9, ru - rn * 0.5);
+      #endif
+      float h = a.c.a, ao = clamp(vMk.z, 0.0, 1.0);
       float gl = 0.0; vec3 tint = vTint; vec3 bare = vec3(dot(vTint, vec3(0.3333)) * 0.92);
       if (pt > 0) {                                                      // limewash and oil paint: a coloured band to chest height, worn at the foot, on corners and in patches
         highp vec3 q = vLp * vec3(0.9, 1.1, 0.9); float n1 = siV(q * 1.3) * 0.6 + siV(q * 4.1) * 0.4, n2 = siV(q * 17.0), y = vLp.y; if (inn) y = y > 2.98 ? y - 3.02 : y - 0.12; else if (y > 2.6) y = 2.6;
@@ -75,6 +89,10 @@ export function siteMaterial(ctx, T) {
         alb = mix(alb * (1.0 + 0.10 * lip), b.c.rgb * (1.0 - 0.38 * sh), k); if (pt > 0) tint = mix(tint, bare, k); a.p = mix(a.p, b.p, k); h = mix(h, b.c.a, k); ao *= 1.0 - 0.30 * sh; }
       else if (L != 0 && L != 2 && Mk.x > 0.02) alb *= 1.0 - 0.35 * Mk.x;
       alb *= clamp(tint, 0.0, 2.0) * SITE_ALB[L];
+      #ifdef SITE_HOLES
+        alb *= 1.0 - 0.42 * soot;
+      #endif
+     
       if (L == 2 && Mk.x > 0.01) { highp vec2 gp = foot < 0.004 ? floor(vLp.xz * 160.0) : gl_FragCoord.xy; highp vec3 g3 = fract(gp.xyx * 0.1031); g3 += dot(g3, g3.yzx + 33.33); float gr = fract((g3.x + g3.y) * g3.z); if (Mk.x > gr * 0.75 + h * 0.3 + 0.02) discard; } // drifted sand thins out in grains
       if (L == 6) { float sat = (alb.r - alb.b) / max(alb.r, 0.02); float ru = smoothstep(0.34, 0.50, sat); rough = mix(0.52, 0.92, ru); metal = 0.12 * (1.0 - ru); }
       else if (L == 7) { float sat = (alb.r - alb.b) / max(alb.r, 0.02); float ba = 1.0 - smoothstep(0.09, 0.20, sat); rough = mix(0.78, 0.44, ba); metal = 0.62 * ba; }

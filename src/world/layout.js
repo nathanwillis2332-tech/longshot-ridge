@@ -44,9 +44,9 @@ export function trailAt(x, z) { // -> {d: distance, y} or null
 }
 /** Fighters who are not in the convoy. */
 export const GARRISON = [
-  { site: 'hamlet', n: 6 }, { site: 'town', n: 6 }, { site: 'farm', n: 2 }, { site: 'checkpoint', n: 3 }, { site: 'watchpost', n: 2 }, { site: 'wreck', n: 1 },
+  { site: 'hamlet', n: 4 }, { site: 'town', n: 4 }, { site: 'farm', n: 2 }, { site: 'checkpoint', n: 3 }, { site: 'watchpost', n: 2 }, { site: 'wreck', n: 1 },
 ];
-export const HOSTILES = 40; // 20 convoy + 20 garrison
+export const HOSTILES = 40; // 20 convoy + 16 garrison + 4 riders (animals/index.js)
 
 /** Ammunition caches (refill everything) and weapons lying in the world. y is resolved with solids.floorAt; SITES places the crate/rack props and may nudge them. */
 export const CACHES = [

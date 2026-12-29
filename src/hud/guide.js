@@ -1,5 +1,6 @@
 // One line of help under the compass: the first-minute guide (one control at a time, once per device), and short notes such as "Town clear" or where the last hostiles are.
 import { FONT } from './font.js';
+import { onTap } from './tap.js';
 import { prefs } from '../core/settings.js';
 import { bearing, compassWord } from './compass.js';
 const CSS = `
@@ -13,7 +14,7 @@ const CSS = `
 `;
 export class Guide {
   constructor(ctx, combat, hud) {
-    this.ctx = ctx; this.c = combat; this.hud = hud; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); this.el = document.createElement('div'); this.el.className = 'say'; this.p = document.createElement('p'); this.b = document.createElement('button'); this.b.type = 'button'; this.b.textContent = 'Skip guide'; this.b.addEventListener('pointerdown', (e) => e.stopPropagation()); this.b.addEventListener('click', (e) => { e.stopPropagation(); this.finish(); }); this.el.append(this.p, this.b); hud.root.append(this.el);
+    this.ctx = ctx; this.c = combat; this.hud = hud; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); this.el = document.createElement('div'); this.el.className = 'say'; this.p = document.createElement('p'); this.b = document.createElement('button'); this.b.type = 'button'; this.b.textContent = 'Skip guide'; this.b.addEventListener('pointerdown', (e) => e.stopPropagation()); onTap(this.b, () => this.finish()); this.el.append(this.p, this.b); hud.root.append(this.el);
     const q = ctx.params; this.want = q.has('guide') ? q.get('guide') !== '0' : q.get('auto') !== '0' && q.get('bot') !== '1' && !prefs.get('guided', false); this.i = -1; this.noteT = 0; this.idle = 0; this.hintT = 0; this.fired = 0;
     const E = ctx.events; E.on('weapon:fired', (e) => { if (e.shooter === 'player') this.fired++; }); E.on('enemy:down', () => { this.idle = 0; this.hintT = 0; }); E.on('enemy:hit', () => { this.idle = Math.min(this.idle, 20); }); E.on('civilian:down', (e) => this.civil(e)); E.on('group:clear', (g) => this.note(`${g.name} clear`, 4)); E.on('player:hit', () => { this.idle = Math.min(this.idle, 20); });
   }

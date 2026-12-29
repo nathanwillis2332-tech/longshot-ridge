@@ -31,6 +31,7 @@ const defs = {
   sit: { hy: 0.42, hz: 0, ppitch: -9, cpitch: 9, fxL: 0.17, fzL: 0.36, fyawL: 13, fxR: -0.15, fzR: 0.42, fyawR: -10, kxL: 0.25, kyL: 0.8, kxR: -0.2, kyR: 0.8, kzL: 0.6, kzR: 0.6 },
   bench: { hy: 0.53, hz: -0.42, ppitch: -4, cpitch: 15, hpitch: 2, fxL: 0.17, fzL: 0.06, fyawL: 14, fxR: -0.16, fzR: 0.0, fyawR: -12, kxL: 0.25, kyL: 0.5, kzL: 1, kxR: -0.22, kyR: 0.5, kzR: 1 }, // on a bench or crate: feet stay on the ground in front of it
   sitOut: { hy: 0.42, hz: 0, ppitch: -6, cpitch: 7, fxL: 0.17, fzL: 0.57, fyawL: 12, fpitchL: -16, fxR: -0.15, fzR: 0.54, fyawR: -9, fpitchR: -20, kxL: 0.2, kxR: -0.15 },
+  ride: { hy: 0.74, hz: -0.02, ppitch: 2, cpitch: 8, fxL: 0.43, fzL: 0.12, fyawL: 16, fpitchL: 6, fxR: -0.43, fzR: 0.10, fyawR: -16, fpitchR: 6, kxL: 0.75, kyL: 0.4, kzL: 1, kxR: -0.75, kyR: 0.4, kzR: 1 }, // astride: hips on the saddle, legs hang down the flanks
   drive: { hy: 0.30, hz: 0, ppitch: -16, cpitch: -9, hpitch: 2, fxL: 0.15, fzL: 0.50, fyawL: 8, fpitchL: 24, fxR: -0.10, fzR: 0.56, fyawR: -6, fpitchR: 30, kxL: 0.3, kyL: 1, kzL: 0.3, kxR: -0.2, kyR: 1, kzR: 0.3 },
   gunner: { hy: 0.915, hz: -0.02, ppitch: 7, cpitch: 11, hpitch: 2, fxL: 0.17, fzL: 0.13, fyawL: 10, fxR: -0.18, fzR: -0.15, fyawR: -26, exL: 0.9, eyL: -0.5, exR: -0.9, eyR: -0.5 },
   // dismount helpers

@@ -35,6 +35,7 @@ const MODULES = [
   ['audio', () => import('./audio/index.js')],     // ctx.audio
   ['humans', () => import('./human/index.js')],    // character meshes + animator (ctx.humans)
   ['trucks', () => import('./trucks/index.js')],   // ctx.trucks
+  ['animals', () => import('./animals/index.js')], // camels and donkeys (ctx.animals), some of them ridden by hostiles
   ['enemies', () => import('./enemies/index.js')], // ctx.enemies
   ['civilians', () => import('./civilians/index.js')], // people of the town (ctx.civilians), not hostile
   ['items', () => import('./weapons/index.js')],    // ammo caches, weapons lying in the world (ctx.items)

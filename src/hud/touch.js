@@ -29,10 +29,12 @@ const CSS = `
 #ui .tc .slot canvas{position:absolute;inset:auto;left:6px;top:3px;width:90px;height:26px;object-fit:contain;opacity:.9;pointer-events:none}
 #ui .tc .slot span{position:absolute;left:7px;bottom:3px;font-size:11.500px;line-height:1;letter-spacing:.04em}#ui .tc .slot span u{text-decoration:none;opacity:.68}
 #ui .tc .slot.now{border-color:#ffc24d;background:rgba(12,14,18,.54)}#ui .tc .slot.dry span{color:#ff9d86}
-#ui .tc .tab{position:absolute;bottom:calc(100% + 5px);height:30px;box-sizing:border-box;display:grid;place-items:center;padding:0 11px;border-radius:4px;background:rgba(12,14,18,.44);font-size:11.500px;letter-spacing:.06em;color:rgba(255,255,255,.94);touch-action:none}#ui .tc .tab.a{left:0;min-width:64px}#ui .tc .tab.g{right:0;min-width:64px}
+#ui .tc .tab{position:absolute;bottom:calc(100% + 5px);height:30px;box-sizing:border-box;display:grid;place-items:center;padding:0 11px;border-radius:4px;background:rgba(12,14,18,.44);font-size:11.500px;letter-spacing:.06em;color:rgba(255,255,255,.94);touch-action:none}#ui .tc .tab::before{content:'';position:absolute;inset:-13px -3px -3px}#ui .tc .tab.a{left:0;min-width:64px}#ui .tc .tab.g{right:0;min-width:64px}
 #ui.touchui .gun{display:none}#ui.touchui .prompt{bottom:calc(max(10px,3.050vh) + 122px + env(safe-area-inset-bottom)*.6);left:50%;right:auto;transform:translateX(-50%);padding:14px 22px;border-radius:99px;background:rgba(12,14,18,.5)}
 @media (orientation:portrait){#ui .tc b{--x:var(--px,var(--lx));--y:var(--py,var(--ly))}#ui .tc b.t.v{top:auto;bottom:calc(var(--y) + env(safe-area-inset-bottom))}}
 @media (orientation:landscape){#ui .tc b{--x:var(--lx);--y:var(--ly)}}
+@media (orientation:portrait) and (max-height:700px){#ui .tc b[data-k=Raise]{--px:41px!important;--py:356px!important}#ui .tc b[data-k=Lower]{--px:105px!important;--py:356px!important}}
+#ui.downed .tc{opacity:0;pointer-events:none}#ui.downed .tc *{pointer-events:none!important}
 `.replace(/(\.\d)00/g, '$1');
 const _f = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 export class Touch {

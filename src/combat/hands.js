@@ -11,13 +11,13 @@ export class Hands {
     this.boltR = { obj: null, weight: 0, pose: 'boltR', rate: 60 }; this.magL = { obj: this.frame, pos: V(0, -0.025, 0), weight: 0, pose: 'magL', rate: 60 }; this.chargeL = { obj: null, weight: 0, pose: 'boltR', rate: 60 }; this.rocketR = { obj: this.frame, pos: V(0, 0, -0.05), weight: 0, pose: 'rifleGripL', rate: 60 };
   }
   get w() { return this.get(); }
-  reset() { this._freeMag(); const P = this.ctx.player, N = P?.nodes; if (N?.Magazine) N.Magazine.visible = true; if (N?.Rocket) N.Rocket.visible = this.w?.chamber === 'live'; P?.animator?.setHand?.('R', null); P?.animator?.setHand?.('L', null); this.r = this.l = 0; }
+  reset() { this._freeMag(); const P = this.ctx.player, N = P?.nodes; if (N?.Magazine) N.Magazine.visible = true;  P?.animator?.setHand?.('R', null); P?.animator?.setHand?.('L', null); this.r = this.l = 0; }
   _freeMag() { if (this.mag) { this.mag.parent?.remove(this.mag); this.mag = null; } }
   _cloneMag() { if (this.w.isTube) return makeRocket(this.ctx); const n = this.ctx.player.nodes.Magazine; if (!n) return null; const c = n.clone(true); c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.traverse((o) => { o.castShadow = true; }); return c; }
   rocketAway() { const r = this.ctx.player.nodes.Rocket; if (r) r.visible = false; }
   magOut(rounds) { const n = this.ctx.player.nodes.Magazine; if (!n) return; this._freeMag(); this.mag = this._cloneMag(); this.frame.add(this.mag); n.visible = false; this.magRounds = rounds; }
   magStowed() { // empty ones are let go, partly full ones go into the pouch
-    if (this.w.def.cls === 'gl') { const fr = this.frame; fr.updateMatrixWorld(true); this._freeMag(); for (let i = 0; i < 6 - this.magRounds; i++) { fr.matrixWorld.decompose(_p, _q, _s); this.props.casing(_p.clone().add(V(this.ctx.rng.range(-0.04, 0.04), -0.05, this.ctx.rng.range(-0.04, 0.04))), _q.clone(), V(this.ctx.rng.range(-0.4, 0.4), -0.2, this.ctx.rng.range(-0.4, 0.4)), V(this.ctx.rng.range(-5, 5), 2, this.ctx.rng.range(-5, 5)), 1.8, true, 'casing40'); } return; }
+    if (this.w.def.cls === 'gl') { const fr = this.frame; fr.updateMatrixWorld(true); this._freeMag(); for (let i = 0; i < 6 - this.magRounds - (this.w.chamber === 'live' ? 1 : 0); i++) { fr.matrixWorld.decompose(_p, _q, _s); this.props.casing(_p.clone().add(V(this.ctx.rng.range(-0.04, 0.04), -0.05, this.ctx.rng.range(-0.04, 0.04))), _q.clone(), V(this.ctx.rng.range(-0.4, 0.4), -0.2, this.ctx.rng.range(-0.4, 0.4)), V(this.ctx.rng.range(-5, 5), 2, this.ctx.rng.range(-5, 5)), 1.8, true, 'casing40'); } return; }
     if (!this.mag) return; if (this.magRounds > 0) { this._freeMag(); return; } const m = this.mag; this.frame.updateMatrixWorld(true); m.matrixWorld.decompose(_p, _q, _s); this.mag = null; m.parent.remove(m);
     this.props.magazine(m, _p.clone(), _q.clone(), V(this.ctx.rng.range(-0.3, 0.3), -0.3, this.ctx.rng.range(-0.3, 0.3)), V(2, 1, 3));
   }
@@ -28,6 +28,7 @@ export class Hands {
   _set(side, t, on) { const an = this.ctx.player.animator, k = side === 'R' ? 'r' : 'l'; if (!an?.setHand) return; if (on) { an.setHand(side, t); this[k] = 1; } else if (this[k]) { an.setHand(side, null); this[k] = 0; } }
   apply() {
     const w = this.w, P = this.ctx.player, N = P?.nodes; if (!N || !w) return; const slideZ = (o, d) => { if (o?.userData.rest) o.position.z = o.userData.rest.p.z - d; };
+    if (w.isTube && N.Rocket && w.state !== 'reload' && (P.weaponInfo?.id ?? w.id) === w.id) N.Rocket.visible = w.chamber === 'live';
     // --- moving parts of the gun
     if (w.isBolt) { const b = N.BoltHandle; if (b) { const u = b.userData, r = u.rest; b.rotation.z = r.r.z + (u.liftAngle ?? -1.22) * w.lift; b.position.z = r.p.z + (u.slide ?? -0.10) * w.slide; } }
     else if (!w.isTube) { const one = !N.BoltCarrier || !N.ChargingHandle || w.id === 'ak'; const tr = (o, d) => Math.abs(o?.userData.travel ?? o?.userData.slide ?? d); if (N.BoltCarrier) slideZ(N.BoltCarrier, tr(N.BoltCarrier, 0.075) * Math.max(w.slide, w.charge)); if (N.ChargingHandle) slideZ(N.ChargingHandle, tr(N.ChargingHandle, 0.075) * (one ? Math.max(w.slide, w.charge) : w.charge)); if (N.BoltHandle && !N.BoltCarrier) slideZ(N.BoltHandle, 0.08 * Math.max(w.slide, w.charge)); }

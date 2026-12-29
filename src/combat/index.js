@@ -29,7 +29,9 @@ export default async function init(ctx) {
   const help = (C.help = new AimHelp(ctx));
   const view = (C.view = { k: 0, a: 0, inScope: false, ads: false, eye: V(), quat: new THREE.Quaternion(), yaw: P.yaw, pitch: P.pitch, roll: 0, fov: 9, aimFov: 24, tpKick: 0, shYaw: 0, shPitch: 0, shoulder: 0, reloading: false, dark: 0, gun: { back: 0, up: 0, side: 0, roll: 0, rl: 0 }, eyepiece: (out) => { const s = P.nodes.socket_scopeEye; if (s && P.animator) s.getWorldPosition(out); else out.copy(P.eye); return out; } });
   const bullets = (C.bullets = new Projectiles(ctx, rng)), props = (C.props = new Props(ctx, rng)), boom = (C.explosives = new Explosives(ctx, C, rng)); C.explode = (o) => boom.explode(o);
-  let K = kit.bolt, scopeOn = false, pressT = 0, opened = false, hipT = 0, hipShot = false, rx = P.yaw, ry = P.pitch, vx = 0, vy = 0, h = { x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0 }, elevHold = 0, elevAcc = 0, rangeT = 0, tpT = 0, flash = 0, heat = 0, bloom = 0, since = 9, burst = 0, airT = 0, wasAim = false, dryT = 0;
+  /** A hostile's launcher (enemies/fighter.js). */
+  C.fireRocket = ({ pos, dir, shooter }) => { ctx.fx?.muzzle?.({ pos: pos.clone(), dir: dir.clone(), kind: 'rpg' }); ctx.audio?.play?.('rocketLaunch', { pos: pos.clone(), gain: 1 }); ctx.events.emit('weapon:fired', { pos: pos.clone(), dir: dir.clone(), shooter, ammo: 'rocket', weapon: 'rpg' }); return boom.launch({ pos, dir, shooter }); };
+  let K = kit.bolt, scopeOn = false, pressT = 0, opened = false, hipT = 0, hipShot = false, ranLive = false, rx = P.yaw, ry = P.pitch, vx = 0, vy = 0, h = { x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0 }, elevHold = 0, elevAcc = 0, rangeT = 0, tpT = 0, flash = 0, heat = 0, bloom = 0, since = 9, burst = 0, airT = 0, wasAim = false, dryT = 0;
   const back = { p: 0, y: 0 }, climb = { p: 0, y: 0, tp: 0, ty: 0 }, gk = { b: 0, vb: 0, u: 0, vu: 0, s: 0, vs: 0 };
   const _tp = V(), _d = V(), _u = V(), _r = V(), _m = V(), _p = V(), _q = new THREE.Quaternion(), focus = { x: 0, y: 0, z: -430, radius: 0 };
   const nearest = (F, f) => F.reduce((b, x, i) => (Math.abs(Math.log(x / f)) < Math.abs(Math.log(F[b] / f)) ? i : b), 0); for (const id in kit) { const k = kit[id]; k.zi = nearest(k.fovs, T.fovStart); k.fov = k.fovs[k.zi]; }
@@ -108,10 +110,10 @@ export default async function init(ctx) {
       if (I.clicked.has(2)) { if (!scopeOn) { scopeOn = true; opened = true; pressT = 0; } else { scopeOn = false; opened = false; } }
       pressT += dt; if (opened && !I.buttons.has(2)) { if (pressT > T.holdClickTime) scopeOn = false; opened = false; }
       if (I.wheel) { if (scopeOn) { if (w.sniper) C.zoomBy(-I.wheel); } else if (arsenal.cycle(Math.sign(I.wheel))) hipT = 0; }
-      for (let i = 0; i < GUN_ORDER.length; i++) if (I.hit(GUN_KEYS[i][0])) C.chooseGun(GUN_ORDER[i]); if (I.hit('Tab')) hud.guns.show();
+      for (let i = 0; i < GUN_ORDER.length; i++) if (I.hit(GUN_KEYS[i][0]) || I.hit(GUN_KEYS[i][0].replace('Digit', 'Numpad').replace('Minus', 'NumpadSubtract'))) C.chooseGun(GUN_ORDER[i]); if (I.hit('Tab')) hud.guns.show();
       if (w.sniper && scopeOn) { const e = (I.down('KeyE') ? 1 : 0) - (I.down('KeyQ') ? 1 : 0); if (I.hit('KeyE') || I.hit('KeyQ')) { C.elevate(I.hit('KeyE') ? 1 : -1); elevHold = 0; elevAcc = 0; } else if (e) { elevHold += dt; if (elevHold > T.elevRepeatDelay) { elevAcc += dt * lerp(T.elevRepeat[0], T.elevRepeat[1], clamp((elevHold - 0.4) / 1.2)); while (elevAcc >= 1) { elevAcc--; C.elevate(e); } } } }
       if (I.hit('KeyT') && scopeOn) C.dialRange(); if (I.hit('KeyR')) w.reload(); if (I.hit('KeyB') && w.toggleMode()) { A('click', { pos: P.eye, gain: 0.6, pitch: 0.9 }); C.modeT = 1.4; }
-      press = I.clicked.has(0);
+      press = I.clicked.has(0); const live1 = w.chambered; if (held && w.mode === 'auto' && ranLive && !live1 && w.state === 'ready' && w.mag === 0) { if (w.cool <= 1e-6) { press = true; ranLive = false; } } else ranLive = held && w.mode === 'auto' && live1;   // shot dry with the trigger still down: click and reload as after a new pull
     }
     C.rangedT = Math.max(0, (C.rangedT || 0) - dt);
     inter.update(dt, live && !scopeOn); gren.update(dt, live); if (gren.busy) scopeOn = opened = false;

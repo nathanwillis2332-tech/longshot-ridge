@@ -43,7 +43,7 @@ export class Chunk {
     const w = { k: 'wall', a: [ax, az], b: [bx, bz], t: 0.5, y0: 0, h: 2.7, mat: 'adobe', open: [], prof: null, ...o }; this.prims.push(w); if (o.solid === false) return w;
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), ux = dx / L, uz = dz / L, ht = w.t / 2, sf = w.mat === 'wood' ? 'wood' : 'rock';
     const top = (s) => { if (!w.prof) return w.h; const p = w.prof; if (s <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (s <= p[i][0]) { const k = (s - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k; } return p[p.length - 1][1]; };
-    const put = (s0, s1, y0, y1, part) => { if (s1 - s0 < 0.03 || y1 - y0 < 0.06) return; const m = (s0 + s1) / 2; this.boxC(ax + ux * m, az + uz * m, (s1 - s0) / 2, ht, y0, y1, yaw, sf, part ? { part } : {}); };
+    const put = (s0, s1, y0, y1, part) => { if (s1 - s0 < 0.03 || y1 - y0 < 0.06) return; const m = (s0 + s1) / 2; this.boxC(ax + ux * m, az + uz * m, (s1 - s0) / 2, ht, y0, y1, yaw, sf, { wall: true, mat: w.mat, ...(part ? { part } : {}) }); };
     const run = (s0, s1, y0, yTop) => { // [y0, min(yTop, profile)] split where the profile varies
       if (!w.prof) return put(s0, s1, y0, Math.min(yTop, w.h)); const n = Math.max(1, Math.round((s1 - s0) / 0.6)); let st = s0, hh = null; const seg = [];
       for (let i = 0; i < n; i++) { const a = s0 + (s1 - s0) * i / n, b = s0 + (s1 - s0) * (i + 1) / n, h = Math.min(yTop, (top(a) + top(b) + top((a + b) / 2)) / 3); if (hh !== null && Math.abs(h - hh) < 0.08) continue; if (hh !== null) seg.push([st, a, hh]); st = a; hh = h; } seg.push([st, s1, hh]);

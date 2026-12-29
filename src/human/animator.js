@@ -43,7 +43,7 @@ const v0 = new V3(), v1 = new V3(), v2 = new V3(), v3 = new V3(), v4 = new V3(),
 const q0 = new Q4(), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4(), qF = new Q4(), qA = new Q4(), qB = new Q4(), qC = new Q4(), IDQ = new Q4();
 const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4(), UP = new V3(0, 1, 0), XA = new V3(1, 0, 0), ZA = new V3(0, 0, 1);
 const fk = {}, fk0 = {}, fk1 = {}, pp = { A: new V3(), Q: new Q4(), toe: 0 };
-const GROUPS = { stand: 'stand', crouch: 'crouch', crouchCover: 'crouch', kneel: 'kneel', prone: 'prone', sit: 'sit', sitOut: 'sitOut', drive: 'drive', gunner: 'gunner', bench: 'bench' };
+const GROUPS = { stand: 'stand', crouch: 'crouch', crouchCover: 'crouch', kneel: 'kneel', prone: 'prone', sit: 'sit', sitOut: 'sitOut', drive: 'drive', gunner: 'gunner', bench: 'bench', ride: 'ride' };
 const FREE = { stand: 1, crouch: 1, kneel: 1, prone: 1, bench: 1 }; // feet live in the world
 
 const hn = new V3(), hy = new V3();
@@ -430,7 +430,7 @@ export class Animator {
     const aw = this.aimW.x, prone = this.node === 'prone' ? (this.tr ? ss(0.52, 0.94, this.trT / this.tr.dur) : 1) : (this.tr && this.tr.from === 'prone' ? 1 - ss(0, 0.25, this.trT / this.tr.dur) : 0), carried = hold === 'sling' || hold === 'none' || this.weaponOff;
     const lame = s.hurt && s.hurt[0] && !s.seat ? 1 : 0, wl = clamp01(s.wall || 0), shT = carried || (lame && this.node !== 'prone') ? 0 : (1 - wl) * Math.max(aw, hold === 'shoulder' ? 1 : 0, prone * (1 - this.cw)); const sh = first ? this.shW.snap(shT) : this.shW.step(dt, shT, shT > this.shW.x ? 0.05 : 0.09); this.sh = s5(sh);
     // --- carry position in the chest frame
-    let h = carried ? HOLDS.sling : lame && aw > 0.25 ? HOLDS.hip : hold === 'hand' || lame ? HOLDS.hand : this.node === 'sit' || this.node === 'sitOut' || this.node === 'bench' ? HOLDS.sit : ws.rpg ? HOLDS.rpg : hold === 'low' ? HOLDS.low : ws.smg ? HOLDS.smg : ws.heavy ? HOLDS.heavy : HOLDS.ready; v1.fromArray(h.p); eul(q0, h.r[0], h.r[1], h.r[2]);
+    let h = carried ? HOLDS.sling : lame && aw > 0.25 ? HOLDS.hip : hold === 'hand' || lame ? HOLDS.hand : this.node === 'sit' || this.node === 'sitOut' || this.node === 'ride' || this.node === 'bench' ? HOLDS.sit : ws.rpg ? HOLDS.rpg : hold === 'low' ? HOLDS.low : ws.smg ? HOLDS.smg : ws.heavy ? HOLDS.heavy : HOLDS.ready; v1.fromArray(h.p); eul(q0, h.r[0], h.r[1], h.r[2]);
     if (!carried) {
       const lowS = hold === 'hand' || ws.rpg ? 0 : this.lowF = damp(this.lowF ?? 0, this.node === 'crouch' || this.node === 'kneel' ? 1 : 0, 6, dt); if (lowS > 0.001) { v1.lerp(v2.fromArray(HOLDS.kneel.p), lowS); q0.slerp(eul(q1, ...HOLDS.kneel.r), lowS); }
       const jog = ss(1.6, 2.6, this.speed), run = ss(4.0, 5.2, this.speed); if (jog > 0 && hold !== 'hand' && !ws.rpg) { v1.lerp(v2.fromArray(HOLDS.port.p), jog); q0.slerp(eul(q1, ...HOLDS.port.r), jog); v1.lerp(v2.fromArray(HOLDS.run.p), run); q0.slerp(eul(q1, ...HOLDS.run.r), run); }

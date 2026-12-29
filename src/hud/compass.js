@@ -24,7 +24,7 @@ export class Compass {
     for (const g of G.values()) { g.x /= g.n; g.z /= g.n; g.name = g.id === 'convoy' ? 'Convoy' : PLACE[g.id] || g.id; g.d = Math.hypot(g.x - P.x, g.z - P.z); }
     if (this.groups && !this.hud.quiet) for (const [k, g] of this.groups) if (!G.has(k) && G.size) ctx.events.emit('group:clear', { id: k, name: g.name }); this.groups = G;
     let best = null; for (const g of G.values()) { const s = g.d * (this.goal?.id === g.id ? 0.6 : 1); if (!best || s < best.s) best = { s, g }; } this.goal = best?.g || null;
-    const A = c.arsenal, w = c.weapon, short = w && w.reserve + w.rounds < 0.4 * (w.def.reserve + w.def.mag); let bd = short ? 220 : 70; this.ammo = null; if (A?.needsAmmo) for (const q of ctx.items?.caches || []) { if (q.state !== 'ok' || q.ready > ctx.items.time) continue; const d = Math.hypot(q.pos.x - P.x, q.pos.z - P.z); if (d < bd) { bd = d; this.ammo = q.pos; } }
+    const A = c.arsenal, w = c.weapon, short = w && w.reserve + w.rounds < 0.4 * (w.def.reserve + w.def.mag); let bd = short ? 220 : 70; this.ammo = null; if (A?.low) for (const q of ctx.items?.caches || []) { if (q.state !== 'ok' || q.ready > ctx.items.time) continue; const d = Math.hypot(q.pos.x - P.x, q.pos.z - P.z); if (d < bd) { bd = d; this.ammo = q.pos; } }
     bd = 150; this.aid = null; if (ctx.player.health < 60) for (const q of ctx.sites?.pickups || []) { if (q.taken) continue; const d = Math.hypot(q.pos.x - P.x, q.pos.z - P.z); if (d < bd) { bd = d; this.aid = q.pos; } }
   }
   update(dt, hide) {

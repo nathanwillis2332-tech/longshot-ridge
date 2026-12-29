@@ -37,8 +37,10 @@ export class Arsenal {
   }
   /** Pick a gun up from the ground: its ammunition goes to yours. Returns {ok, full, ammo, dropped}. */
   give(id, rounds) { const w = this.own(id); if (w.full) return { ok: false, full: true, dropped: null }; w.reserve = Math.min(w.def.reserve, w.reserve + (rounds ?? w.def.mag * 2)); return { ok: true, ammo: true, dropped: null }; }
-  refill() { let any = false; for (const id in WEAPONS) { const w = this.own(id); if (!w.full || w.rounds < w.magSize) { any ||= !w.full; w.refill(); } } if (this.grenades < GRENADES.max) { this.grenades = GRENADES.max; any = true; } return any; }
-  get needsAmmo() { return this.grenades < GRENADES.max || Object.keys(WEAPONS).some((id) => !this.own(id).full); }
+  refill() { let any = false; for (const id in WEAPONS) { const w = this.own(id); if (w.short) { any = true; w.refill(); } } if (this.grenades < GRENADES.max) { this.grenades = GRENADES.max; any = true; } return any; }
+  get needsAmmo() { return this.grenades < GRENADES.max || Object.keys(WEAPONS).some((id) => this.own(id).short); }
+  /** Worth walking to a crate for: spare ammunition used, or a gun shot empty. */
+  get low() { return this.grenades < GRENADES.max || Object.keys(WEAPONS).some((id) => !this.own(id).full || this.own(id).rounds === 0); }
   /** Hang everything that is not in the hands on the back. */
   sling(rig, inHands) {
     const b = rig?.bones?.upperChest; if (!b) return; for (let i = 0; i < 4; i++) { const w = this.slots[i]; if (!w) continue; const m = this.model(w.id); if (m === inHands) continue; const k = BACK[i], u = m.userData; if (m.parent !== b) { b.add(m); m.visible = true; u.setBipod?.(0); }

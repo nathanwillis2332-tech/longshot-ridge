@@ -10,7 +10,7 @@ export class Grenadier {
   get busy() { return this.state !== 'none'; }
   reset() { this.mesh?.removeFromParent(); this.mesh = null; this.state = 'none'; this.held = false; }
   /** Touch and tests: press then release. */
-  start() { const c = this.c; if (this.busy || c.arsenal.grenades <= 0 || c.arsenal.swap || this.ctx.player.vaulting || this.ctx.player.dead) return false; c.lower(); c.weapon.abort(); this.state = 'pin'; this.t = this.hold = 0; this.ctx.audio?.play?.('fragPin', { pos: this.ctx.player.eye.clone(), gain: 0.9 });
+  start() { const c = this.c; if (this.busy || c.arsenal.grenades <= 0 || c.arsenal.swap || this.ctx.player.vaulting || this.ctx.player.dead) return false; c.lower(); c.weapon.abort(); c.hands?.reset?.(); this.state = 'pin'; this.t = this.hold = 0; this.ctx.audio?.play?.('fragPin', { pos: this.ctx.player.eye.clone(), gain: 0.9 });
     const b = this.ctx.player.human?.rig?.bones; this.mesh = makeFrag(this.ctx); const h = b?.handR; if (h) { h.add(this.mesh); this.mesh.position.set(-0.075, -0.085, 0.012); this.mesh.rotation.set(0, 0, 0.7); } else this.ctx.scene.add(this.mesh); return true; }
   release() { if (this.state !== 'pin') return; this.state = 'throw'; this.t = 0; this.power = smoothstep(0, 1, clamp(this.hold / G.full)); this.cooked = Math.max(0, this.hold - G.cook); const P = this.ctx.player; P.animator?.setHand?.('R', null); this.dur = 0.80; this.act = P.animator?.play?.('throwGrenade', { dur: this.dur }); this.thrown = false; }
   update(dt, live) {

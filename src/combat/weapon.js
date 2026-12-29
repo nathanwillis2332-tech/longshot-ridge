@@ -11,7 +11,10 @@ export class Weapon {
   get busy() { return this.state !== 'ready'; }
   get interval() { return this.def.rpm ? 60 / this.def.rpm : this.def.cycle || 0.5; }
   toggleMode() { if (this.modes.length < 2) return false; this.mode = this.modes[(this.modes.indexOf(this.mode) + 1) % this.modes.length]; return true; }
-  refill() { this.reserve = this.def.reserve; if (this.state === 'ready') { if (this.isTube) this.chamber = 'live'; else if (this.chamber === 'live') this.mag = this.magSize - 1; } return true; }
+  /** From an ammunition crate: the spare ammunition and what is in the gun, an empty one included. Busy hands finish first. */
+  refill() { this.reserve = this.def.reserve; if (this.state === 'ready') { if (!this.isTube) this.mag = Math.max(this.mag, this.magSize - 1); this.chamber = 'live'; this.recock = false; } return true; }
+  /** Is there anything a crate could put in? */
+  get short() { return !this.full || (this.state === 'ready' && this.rounds < this.magSize); }
   get full() { return this.reserve >= this.def.reserve; }
   /** Trigger pulled. Returns 'fire', 'dry' or null (hands are busy or the action is still cycling). */
   trigger() {
@@ -23,17 +26,19 @@ export class Weapon {
     this.on.eject?.('spent'); if (this.mag > 0) { this.mag--; this.chamber = 'live'; } else this.chamber = 'empty'; return 'fire'; // self-loading
   }
   cycle(delay = 0) { if (this.state === 'ready' || this.state === 'fired') { this.state = 'bolt'; this.t = -delay; this.prev = -delay - 1e-6; } }
-  get canReload() { return this.reserve > 0 && (this.isTube ? this.chamber !== 'live' : this.mag < this.magSize); }
+  /** A drum or a belt holds what it holds: no extra round in the chamber. */
+  get cap() { return this.magSize - (this.chamber === 'live' && (this.def.cls === 'gl' || this.def.cls === 'mg') ? 1 : 0); }
+  get canReload() { return this.reserve > 0 && (this.isTube ? this.chamber !== 'live' : this.mag < this.cap); }
   reload() {
     if (this.state === 'fired' || this.state === 'bolt') { this.wantReload = true; return false; }
     if (this.state !== 'ready' || !this.canReload) return false;
     this.state = 'reload'; this.t = 0; this.prev = -1e-6; this.wantReload = false; this.needBolt = this.chamber !== 'live'; this.on.reloadStart?.(); return true;
   }
   /** Drop whatever the hands were doing (weapon switched away). A magazine that was already out stays out until the next reload. */
-  abort() { if (this.state === 'reload' || this.state === 'bolt' || this.state === 'fired') { const out = this.state === 'reload' && !this.magIn; if (this.state === 'fired' || (this.state === 'bolt' && this.chamber !== 'live' && this.t < B.eject)) this.chamber = this.chamber === 'spent' ? 'spent' : this.chamber; this.state = 'ready'; if (out) this.magIn = true; } this.lift = this.slide = this.charge = 0; this.wantReload = false; if (this.isBolt && this.chamber === 'spent') this.recock = true; }
+  abort() { if (this.state === 'reload' || this.state === 'bolt' || this.state === 'fired') { const out = this.state === 'reload' && !this.magIn; if (this.state === 'fired' || (this.state === 'bolt' && this.chamber !== 'live' && this.t < B.eject)) this.chamber = this.chamber === 'spent' ? 'spent' : this.chamber; this.state = 'ready'; if (out) this.magIn = true; if (!this.isBolt && !this.isTube && this.chamber !== 'live' && this.mag > 0) { this.mag--; this.chamber = 'live'; } /* the magazine was in, only the handle was still to pull: the next shot must come */ } this.lift = this.slide = this.charge = 0; this.wantReload = false; if (this.isBolt && this.chamber === 'spent') this.recock = true; }
   get reloadTime() { return this.isBolt ? M.end + (this.needBolt ? B.end - B.reach * 0.5 : 0.12) : this.def.reload * (this.isTube ? R.end : this.needBolt ? F.end : F.warmEnd); }
   _x(t, f) { if (this.prev < t && this.t >= t) f(); }
-  _load() { const pool = this.reserve + this.mag, n = Math.min(this.magSize, pool); this.reserve = pool - n; this.mag = n; this.magIn = true; }
+  _load() { const pool = this.reserve + this.mag, n = Math.min(this.cap, pool); this.reserve = pool - n; this.mag = n; this.magIn = true; }
   _bolt(o) { // o = time offset of the bolt cycle inside the current state
     const on = this.on, x = (t, f) => this._x(o + t, f);
     x(B.reach, () => on.sound?.('boltUp')); x(B.lift, () => on.sound?.('boltBack'));
