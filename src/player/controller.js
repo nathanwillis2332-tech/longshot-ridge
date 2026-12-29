@@ -28,9 +28,11 @@ export class Controller {
     if (this.vault) { this._vault(dt); return; }
     // --- stance wanted
     if (this.want !== 'prone' && this.want !== 'crouch') {
+      // once the eye is at the scope the body settles once and then keeps still: a brushed stick is not a wish to stand up, and nothing kneels or rises again by itself until the scope is lowered
+      this.scopedT = m.scope ? (this.scopedT || 0) + dt : 0; this.push = m.scope && mag > 0.35 ? (this.push || 0) + dt : 0; if (m.scope && moving && !this.autoKnelt && this.scopedT > 0.4) this.autoKnelt = 'stay';
       if (m.scope && !moving && p.stance === 'stand' && !this.autoKnelt && this.grounded) { // scoping on your feet drops you to a knee, unless a wall or sill would then block the view
         this.autoKnelt = this._blockedAt(T.eye.kneel, 4) && !this._blockedAt(T.eye.stand, 4) ? 'stay' : 'kneel'; this.want = this.autoKnelt === 'stay' ? 'stand' : 'kneel';
-      } else if (moving) { this.want = 'stand'; this.autoKnelt = null; } else if (this.autoKnelt && this.unscoped > 1.1) { this.want = 'stand'; this.autoKnelt = null; }
+      } else if (moving && m.scope) { if (this.push > 0.3 && this.want !== 'stand') { this.want = 'stand'; this.autoKnelt = 'stay'; } } else if (moving) { this.want = 'stand'; this.autoKnelt = null; } else if (this.autoKnelt && this.unscoped > 1.1) { this.want = 'stand'; this.autoKnelt = null; }
     }
     if (this.want !== 'crouch' && m.sprint && p.stance === 'crouch') this.want = 'stand'; else if (this.want === 'crouch' && m.sprint && moving && this.roomFor('stand')) this.want = 'stand';
     this.lock = Math.max(0, this.lock - dt); if (this.lock <= 0 && p.stance !== this.want) { let to = next(p.stance, this.want); if (to === 'stand' && !this.roomFor('stand')) to = 'crouch'; if ((to === 'crouch' || to === 'kneel') && p.stance === 'prone' && !this.roomFor('crouch')) to = 'prone'; if (to !== p.stance) this.setStance(to); }
