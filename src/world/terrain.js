@@ -23,7 +23,7 @@ function decode(raw, o, W, n) { // inverse of the 2D gradient predictor in bake.
 export async function createTerrain(ctx, tex) {
   const res = await fetch(assetUrl('world/terrain.dat')); const raw = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const dv = new DataView(raw.buffer), jl = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + jl))); let o = 4 + jl;
-  const group = new THREE.Group(); group.name = 'terrain'; const mat = groundMaterial(ctx, tex), chunks = [], P = {}, far = [], sectors = [];
+  const group = new THREE.Group(); group.name = 'terrain'; const mat = groundMaterial(ctx, tex), chunks = [], P = {}, far = [], sectors = [], cells = new Map(), groups = [];
   const all = [...terrainChunks(), ...stripChunks()];
   all.forEach((c, ci) => {
     const [lo, r, ql] = head.ranges[ci], W = c.nx + 1, H = c.nz + 1, n = W * H, ns = 2 * W + 2 * H, pos = new Float32Array((n + ns) * 3), nor = new Int16Array((n + ns) * 4); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -34,26 +34,33 @@ export async function createTerrain(ctx, tex) {
     }
     const drop = c.strip ? 0.5 : Math.min(30, c.sp * 0.9 + 0.1); let s = n; const sk = (k) => { pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = pos[k * 3 + 1] - drop; pos[s * 3 + 2] = pos[k * 3 + 2]; for (let q = 0; q < 3; q++) nor[s * 4 + q] = nor[k * 4 + q]; s++; };
     for (let i = 0; i < W; i++) sk(i); for (let i = 0; i < W; i++) sk((H - 1) * W + i); for (let j = 0; j < H; j++) sk(j * W); for (let j = 0; j < H; j++) sk(j * W + W - 1);
-    if (!c.strip && c.sp >= 8) { const a = Math.floor((Math.atan2((x0 + x1) / 2, -(z0 + z1) / 2 - 300) / (2 * Math.PI) + 0.5) * 8) & 7; (far[a] ||= []).push({ pos, nor, idx: gridIndex(c.nx, c.nz, 1).array, low: gridIndex(c.nx, c.nz, c.nx > 64 ? 4 : 2).array }); return; } // far ground: merged by sector
+    if (!c.strip && c.sp >= 8) { const a = Math.floor((Math.atan2((x0 + x1) / 2, -(z0 + z1) / 2 - 300) / (2 * Math.PI) + 0.5) * 16) & 15; (far[a] ||= []).push({ pos, nor, idx: gridIndex(c.nx, c.nz, 1).array, low: gridIndex(c.nx, c.nz, c.nx > 64 ? 4 : 2).array }); return; } // far ground: merged by sector
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
     const st = c.strip ? [1, 2, 4] : [1, 2, 4, 8]; const lods = st.map((k) => gridIndex(c.nx, c.nz, k, c.strip)); g.setIndex(lods[0]);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hh = r / 2 + drop; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, lo + r / 2, cz), Math.hypot((x1 - x0) / 2, (z1 - z0) / 2, hh)); g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, lo - drop, z0), new THREE.Vector3(x1, lo + r, z1));
-    for (const k of ['position', 'normal']) g.attributes[k].onUpload(freeArray); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = 50; m.name = c.strip ? 'road' : 'ground'; group.add(m); chunks.push({ c, m, lods, x0, x1, z0, z1, lo, hi: lo + r, lod: 0 });
+    for (const k of ['position', 'normal']) g.attributes[k].onUpload(freeArray); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = 50; m.name = c.strip ? 'road' : 'ground'; group.add(m); const ch = { c, m, lods, x0, x1, z0, z1, lo, hi: lo + r, lod: 0 }; chunks.push(ch); if (!c.strip) { const k = Math.floor((x0 + x1) / 512) + ',' + Math.floor((z0 + z1) / 512); (cells.get(k) || cells.set(k, []).get(k)).push({ ch, pos, nor }); }
   });
   for (const L of far) { if (!L) continue; let nv = 0, ni = 0, nl = 0; for (const q of L) { nv += q.pos.length / 3; ni += q.idx.length; nl += q.low.length; } const low = new Uint32Array(nl); let il = 0; const pos = new Float32Array(nv * 3), nor = new Int16Array(nv * 4), idx = new Uint32Array(ni); let v = 0, i = 0; for (const q of L) { pos.set(q.pos, v * 3); nor.set(q.nor, v * 4); for (let k = 0; k < q.idx.length; k++) idx[i + k] = q.idx[k] + v; for (let k = 0; k < q.low.length; k++) low[il + k] = q.low[k] + v; il += q.low.length; v += q.pos.length / 3; i += q.idx.length; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); for (const k of ['position', 'normal']) g.attributes[k].onUpload(freeArray); const hi = g.index, lo = new THREE.BufferAttribute(low, 1); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.receiveShadow = true; m.renderOrder = 55; m.name = 'groundFar'; group.add(m); sectors.push({ g, hi, lo }); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); for (const k of ['position', 'normal']) g.attributes[k].onUpload(freeArray); const hi = g.index, lo = new THREE.BufferAttribute(low, 1); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.receiveShadow = true; m.renderOrder = 55; m.name = 'groundFar'; m.frustumCulled = false; group.add(m); sectors.push({ g, m, hi, lo }); }
+  // Distant tiles of one 256 m square are also kept as one coarse mesh (every 4th and 8th point), so the far plain takes a third of the draw calls.
+  for (const L of cells.values()) { if (L.length < 2) continue; const used = [], id = []; let nv = 0; const ix = [[], []];
+    for (const q of L) { const { c } = q.ch, map = new Map(); for (const [k, st] of [[0, 4], [1, 8]]) for (const v of gridIndex(c.nx, c.nz, st).array) { let w = map.get(v); if (w === undefined) { map.set(v, (w = nv++)); used.push(v); id.push(q); } ix[k].push(w); } }
+    const pos = new Float32Array(nv * 3), nor = new Int16Array(nv * 4); for (let i = 0; i < nv; i++) { const v = used[i], q = id[i]; for (let k = 0; k < 3; k++) pos[i * 3 + k] = q.pos[v * 3 + k]; for (let k = 0; k < 4; k++) nor[i * 4 + k] = q.nor[v * 4 + k]; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); const T = nv > 65535 ? Uint32Array : Uint16Array, lods = ix.map((a) => new THREE.BufferAttribute(new T(a), 1)); g.setIndex(lods[0]); g.computeBoundingBox(); g.computeBoundingSphere(); for (const k of ['position', 'normal']) g.attributes[k].onUpload(freeArray);
+    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; m.renderOrder = 52; m.name = 'groundCell'; m.visible = false; group.add(m); groups.push({ m, g, lods, list: L.map((q) => q.ch) }); }
   ctx.scene.add(group);
   const detail = ctx.settings.terrainDetail, fr = new THREE.Frustum(), pm = new THREE.Matrix4();
   return { group, material: mat, chunks,
     /** choose index LOD so a grid cell covers roughly a constant number of pixels */
     update(cam) {
       const e = cam.matrixWorld.elements, X = e[12], Y = e[13], Z = e[14], k = ctx.pipeline.size.y / (2 * Math.tan(cam.fov * Math.PI / 360));
-      for (const s of sectors) { const w = cam.fov > 16 ? s.lo : s.hi; if (s.g.index !== w) s.g.setIndex(w); }
       fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      for (const s of sectors) { if (!(s.m.visible = fr.intersectsBox(s.g.boundingBox))) continue; const w = cam.fov > 7 ? s.lo : s.hi; if (s.g.index !== w) s.g.setIndex(w); } // boxes, not spheres: a narrow scope then draws two or three of them
       for (const t of chunks) {
         if (!(t.m.visible = fr.intersectsBox(t.m.geometry.boundingBox))) continue;
         const dx = Math.max(t.x0 - X, 0, X - t.x1), dz = Math.max(t.z0 - Z, 0, Z - t.z1), dy = Math.max(t.lo - Y, 0, Y - t.hi), d = Math.max(1, Math.hypot(dx, dy, dz)), px = (t.c.strip ? 0.25 : t.c.sp) * k / d * detail;
         const target = 16; let l = px >= target ? 0 : px * 2 >= target ? 1 : px * 4 >= target ? 2 : 3; l = Math.min(l, t.lods.length - 1); if (l !== t.lod) { t.lod = l; t.m.geometry.setIndex(t.lods[l]); }
       }
+      for (const q of groups) { let n = 0, l = 9; for (const t of q.list) if (t.m.visible) { n++; if (t.lod < l) l = t.lod; } if (!(q.m.visible = n > 1 && l > 1)) continue; for (const t of q.list) t.m.visible = false; const w = q.lods[l > 2 ? 1 : 0]; if (q.g.index !== w) q.g.setIndex(w); }
     } };
 }

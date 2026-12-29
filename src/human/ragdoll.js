@@ -76,10 +76,10 @@ export class Ragdoll {
       const b = this.bodies[i], p = b.GetPosition(), q = b.GetRotation(); this.P1[i].set(p.GetX(), p.GetY(), p.GetZ()); this.Q1[i].set(q.GetX(), q.GetY(), q.GetZ(), q.GetW()); if (b.IsActive()) active = true;
       const v = b.GetLinearVelocity(), x = v.GetX(), y = v.GetY(), z = v.GetZ(), l = Math.hypot(x, y, z); vmax = Math.max(vmax, l); if (l > 15) { b.SetLinearVelocity(this.ctx.physics.setV(_p.set(x, y, z).multiplyScalar(15 / l))); }
       const w = b.GetAngularVelocity(), wl = Math.hypot(w.GetX(), w.GetY(), w.GetZ()), wm = early ? 14 : 18; if (wl > wm) b.SetAngularVelocity(this.ctx.physics.setV(_p.set(w.GetX(), w.GetY(), w.GetZ()).multiplyScalar(wm / wl)));
-      const g = heightAt(this.P1[i].x, this.P1[i].z); if (this.P1[i].y < g - 0.10) { this.P1[i].y = g + GEO[i].r; this.ctx.physics.bi.SetPosition(b.GetID(), this.ctx.physics.setR(this.P1[i]), J.EActivation_Activate); b.SetLinearVelocity(this.ctx.physics.setV(_p.set(0, 0, 0))); }
+      const g = heightAt(this.P1[i].x, this.P1[i].z); if (this.P1[i].y < g - 0.05) { this.P1[i].y = g + GEO[i].r; this.ctx.physics.bi.SetPosition(b.GetID(), this.ctx.physics.setR(this.P1[i]), J.EActivation_Activate); b.SetLinearVelocity(this.ctx.physics.setV(_p.set(0, 0, 0))); }
     }
     if (vmax < 0.07 && this.t > 1.2) this.settledT += h; else this.settledT = Math.max(0, this.settledT - h * 0.5);
-    if (((!active && this.t > 1) || this.settledT > 0.9) && !this.o.keep && this._grounded()) this._freeze();
+    if (((!active && this.t > 1) || this.settledT > 0.9 || this.t > 10) && !this.o.keep && this._grounded()) this._freeze();
   }
   _grounded() { const p = this.P1[0]; return p.y - heightAt(p.x, p.z) < 0.45 || this.t > 14 || !!this.o.freezeAnywhere || this.ctx.solids?.floorAt?.(p.x, p.z, p.y) > p.y - 0.5; }
   _freeze() { this._destroy(); this.frozen = true; for (let i = 0; i < N; i++) { this.P0[i].copy(this.P1[i]); this.Q0[i].copy(this.Q1[i]); } this.o.onSettled?.(this); }

@@ -47,5 +47,5 @@ void main() {
   float s0 = streak(a1, v, exp2(l0)), s1 = streak(a1, v, exp2(l0 + 1.0)); float gust = textureLod(fxNoise, vec3((q.x - uAdv * 0.8) * 0.0052, q.y * 0.0066, 0.31), 1.0).g;
   float s = mix(s0, s1, lf) * smoothstep(0.30, 0.62, gust + 0.10 * k) * k;
   float al = s * 0.62 * exp(-max(above, 0.0) * 2.2) * smoothstep(720.0, 420.0, z) * smoothstep(0.8, 5.0, z); al *= 1.0 - 0.5 * smoothstep(40.0, 5.0, z); if (al < 0.004) discard;
-  vec3 T = atmosTransmit(w); vec3 c = vec3(0.60, 0.475, 0.335) * (atSunCol * 0.33 + atmosAmbient(vec3(0.0, 1.0, 0.0)) * 0.85); gl_FragColor = vec4((c * T + atmosHazeCol(normalize(w - atCamPos)) * (1.0 - T)) * al, al);
+  vec3 T = atmosTransmit(w); vec3 c = vec3(0.60, 0.475, 0.335) * (atSunCol * 0.33 * fxGroundLit() + atmosAmbient(vec3(0.0, 1.0, 0.0)) * 0.85); gl_FragColor = vec4((c * T + atmosHazeCol(normalize(w - atCamPos)) * (1.0 - T)) * al, al);
 }`;

@@ -50,7 +50,7 @@ export class WorldItems {
   }
   _ground(o, p, tilt = 1) { const flat = Math.abs(p.y - heightAt(p.x, p.z)) > 0.06; o.position.set(p.x, p.y, p.z); o.quaternion.setFromAxisAngle(UP, p.yaw); if (!flat && tilt) { const n = normalAt(p.x, p.z); o.quaternion.premultiply(_q.setFromUnitVectors(UP, _n.set(n.x, n.y, n.z))); } }
   _model(name) { let m = null; try { m = this.ctx.humans?.weapon?.(name); } catch {} let n = 0; m?.traverse?.((c) => { if (c.isMesh) n++; }); return n ? m : null; }
-  _still(g) { g.updateMatrixWorld(true); g.traverse((c) => { c.matrixAutoUpdate = false; }); }
+  _still(g) { g.updateMatrixWorld(true); g.traverse((c) => { c.matrixAutoUpdate = false; if (c.isMesh && c.castShadow && !c.userData.lim) { c.userData.lim = 1; this.ctx.world?.shadows?.castUpTo?.(c, 1); } }); } // too small for the widest shadow cascade
   /* ---------------------------------------------------------------- crates */
   _cache(id, site, p, k) {
     const g = new THREE.Group(), m = this._model('ammoCrate'); if (m) g.add(m); this._ground(g, p); this.root.add(g);
@@ -138,6 +138,7 @@ export class WorldItems {
   preRender() {
     const c = this.ctx.camera, z = this.ctx.lodScale || 1, b = this.ctx.settings?.lodBias || 1; const each = (it) => { if (it.state === 'gone' || !it.model) return; const d = c.position.distanceTo(it.group.position) / (z * b), L = it.lod, cur = it._l ?? 9; const l = d < L[0] * (cur === 0 ? 1.1 : 1) ? 0 : d < L[1] * (cur === 1 ? 1.1 : 1) ? 1 : d < L[2] ? 2 : 3; if (l === cur) return; it._l = l; it.group.visible = l < 3; if (l < 3) it.model.userData.setLod?.(l); };
     for (const it of this.list) each(it); for (const it of this.props) if (it.owner?.state !== 'gone') each(it); this._glintUpdate();
+    for (const p of this.ctx.sites?.pickups || []) if (p.mesh) { p.mesh.layers.mask = c.position.distanceTo(p.mesh.position) < 90 * z * b ? 1 : 0; if (!p.mesh.userData.lim) { p.mesh.userData.lim = 1; this.ctx.world?.shadows?.castUpTo?.(p.mesh, 1); } }
   }
   /* a short wink of sunlight off the metal every few seconds, nothing more */
   _glints() {

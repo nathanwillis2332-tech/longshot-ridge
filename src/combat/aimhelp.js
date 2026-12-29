@@ -3,10 +3,14 @@
 import * as THREE from 'three';
 import { step } from './ballistics.js';
 import { T } from './tuning.js';
+import { prefs } from '../core/settings.js';
 const V = () => new THREE.Vector3(), _a = V(), _b = V(), _c = V(), _w = V(), _m = V(), H = 1 / 240;
 export class AimHelp {
-  constructor(ctx) { this.ctx = ctx; let v = null; try { v = localStorage.getItem('lr.aim'); } catch {} const q = ctx.params?.get('aim'); this.on = q ? q !== '0' : ctx.params?.get('auto') === '0' || ctx.params?.get('bot') === '1' ? false : v !== '0'; this.lead = null; this.range = null; this.time = 0; this.target = null; this.last = new WeakMap(); }
-  set(v) { this.on = v; try { localStorage.setItem('lr.aim', v ? '1' : '0'); } catch {} }
+  constructor(ctx) { this.ctx = ctx; this.lead = null; this.range = null; this.time = 0; this.target = null; this.last = new WeakMap(); }
+  /** One switch: the difficulty decides (Easy and Normal on, Hard off) until the player turns it himself. ?aim=0|1 for tests; scripted runs shoot by hand unless asked. */
+  get on() { const S = this.ctx.settings; return S?.aim ?? S?.rule?.solve ?? true; }
+  set on(v) { this.ctx.settings.aim = v; }   // tests; not remembered
+  set(v) { this.ctx.settings.aim = v; prefs.set('aim', v); }
   /** Direction offsets (radians up and right of the sight line) that bring the round onto the sight line at this range. */
   solve(eye, d, u, r, range, ammo, len, drop = T.sightHeight) {
     const bc = ammo.bc || 0.3, W = this.ctx.wind; let up = 0.0015, rt = 0, t = 0; _m.copy(eye).addScaledVector(d, len).addScaledVector(u, -drop);
@@ -21,7 +25,7 @@ export class AimHelp {
   /** Looks for the man or truck meant, and gives the distance to use. hit: distance of whatever the crosshair itself touches. */
   update(dt, eye, d, u, r, fov, hit, card) {
     const E = this.ctx.enemies?.list || []; let best = null, bs = Math.max(0.006, fov * Math.PI / 180 * 0.16); this.lead = null; this.target = null;
-    for (const e of E) { if (!e.alive) continue; _a.copy(e.pos); _a.y += e.S?.stance === 'prone' ? 0.3 : e.seat ? 1.0 : 1.15; _a.sub(eye); const L = _a.length(); if (L > 1100 || L < 15) continue; let m = this.last.get(e); if (!m) this.last.set(e, (m = { p: e.pos.clone(), v: V(), t: -1 })); const now = this.ctx.time, h = now - m.t; if (h > 0.0001) { if (h < 0.25) { _b.copy(e.pos).sub(m.p).divideScalar(h); if (_b.length() < 25) m.v.lerp(_b, 1 - Math.exp(-7 * h)); } else m.v.set(0, 0, 0); m.p.copy(e.pos); m.t = now; }
+    for (const e of E) { if (!e.alive) continue; _a.copy(e.pos); _a.y += e.S?.stance === 'prone' ? 0.3 : e.seat ? 0.42 : e.S?.stance === 'crouch' || e.S?.stance === 'kneel' ? 0.85 : 1.2; _a.sub(eye); const L = _a.length(); if (L > 1100 || L < 15) continue; let m = this.last.get(e); if (!m) this.last.set(e, (m = { p: e.pos.clone(), v: V(), t: -1 })); const now = this.ctx.time, h = now - m.t; if (h > 0.0001) { if (h < 0.25) { _b.copy(e.pos).sub(m.p).divideScalar(h); if (_b.length() < 25) m.v.lerp(_b, 1 - Math.exp(-7 * h)); } else m.v.set(0, 0, 0); m.p.copy(e.pos); m.t = now; }
       const al = _a.dot(d); if (al < 10) continue; const tof = card.time(L), px = (_a.dot(r) + m.v.dot(r) * tof) / al, py = (_a.dot(u) + m.v.dot(u) * tof) / al, qx = _a.dot(r) / al, qy = _a.dot(u) / al, s = Math.min(Math.hypot(px, py), Math.hypot(qx, qy)); if (s < bs) { bs = s; best = { e, L, px, py, v: m.v.length() }; } }
     if (best && !(hit && hit < best.L - 12)) { this.target = best.e; this.range = best.L; if (best.v > 0.5) this.lead = { x: best.px, y: best.py, r: 0.42 / best.L }; } else this.range = hit || null;
     return this.range;

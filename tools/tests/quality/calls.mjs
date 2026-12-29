@@ -1,0 +1,13 @@
+// Draw calls and triangles by pass and by object family, for five typical views. CV=view,view TOP=12
+import { setup } from './lib.mjs';
+export default async (T) => { const { ev, log } = T; await setup(T);
+  await ev(() => { const r = game.renderer, o = r.renderBufferDirect; window.D = null; const lights = game.world.shadows.lights.map((l) => l.shadow.camera);
+    r.renderBufferDirect = function (cam, sc, g, m, ob, gr) { if (window.D) { const p = lights.indexOf(cam), pass = p >= 0 ? 'shadow' + p : ob === game.pipeline.tri ? 'post' : cam === game.camera ? 'main' : 'other', dr = g.drawRange, n = Math.min(dr.count, (g.index || g.attributes.position).count) / 3 * (g.isInstancedBufferGeometry ? g.instanceCount : ob.isInstancedMesh ? ob.count : 1); let f = ob.name || m.name || m.type; let q = ob; while (q) { if (game.items && q.name?.startsWith?.('item')) f = 'item'; if (game.player && q === game.player.human.root) f = 'PLAYER ' + f; q = q.parent; } f = f.replace(/person\d+/, 'person').replace(/\d+$/, '').replace(/^[a-z]+\d*:\d/, 'site'); (D[pass] ||= {}); const e = (D[pass][f] ||= [0, 0]); e[0]++; e[1] += n; } return o.apply(this, arguments); }; });
+  const V = { spawn: () => P({}, 1), town: () => { free(29, 1.7, -454, 30, 1.6, -484, 62); game.advance(.4); }, hamlet: () => { free(-128, 1.7, -436, -128, 2, -474, 60); game.advance(.4); },
+    scope5: () => { P({ x: 0, z: 0, yaw: Math.PI, stance: 'prone' }, 1.5); const t = game.trucks.list[2].root.position; scope(5, V3(t)); }, scope2: () => { const t = game.trucks.list[2].root.position; scope(1.8, V3(t)); }, convoy: () => { const t = game.trucks.list[2].root.position; free(t.x - 9, 1.7, t.z + 12, t.x + 4, 1, t.z, 60); game.advance(.4); } };
+  await ev(() => { window.V3 = (t) => V(t.x - 1, t.y + 1, t.z); game.freeCam = true; });
+  let first = true; for (const k of (process.env.CV || Object.keys(V).join()).split(',')) { if (k !== 'spawn' && first) { first = false; await ev(() => { game.freeCam = true; game.advance(58); }); }
+    await ev(V[k]); const r = await ev(() => { game.draw(); window.D = {}; game.draw(); const d = D; D = null; return d; }); const top = +(process.env.TOP || 14); let C = 0, K = 0;
+    for (const p of Object.keys(r)) { const L = Object.entries(r[p]), c = L.reduce((s, e) => s + e[1][0], 0), t = L.reduce((s, e) => s + e[1][1], 0); C += c; K += t; log(`${k} ${p}: ${c} calls ${(t / 1000) | 0}k`); if (p === 'post') continue; log('   by calls ' + L.sort((a, b) => b[1][0] - a[1][0]).slice(0, top).map(([n, e]) => `${n} ${e[0]}`).join(', ')); log('   by tris  ' + L.sort((a, b) => b[1][1] - a[1][1]).slice(0, 9).map(([n, e]) => `${n} ${(e[1] / 1000) | 0}k`).join(', ')); }
+    log(`== ${k} TOTAL ${C} calls ${(K / 1000) | 0}k tris`); }
+};

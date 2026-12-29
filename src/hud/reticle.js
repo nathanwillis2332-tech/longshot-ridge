@@ -48,7 +48,7 @@ function text(g, s, x, y, size, align, a) { // letter spaced by hand so every br
 export function drawReadouts(g, W, H, info, alpha = 1) {
   const S = Math.max(H / 715, Math.min(W, H) / 430 * 0.72), size = Math.max(11.6 * S, 10.5 * (info.dpr || 1)), cx = W / 2, y = H * (info.top ? 0.085 : 0.879), u = Math.min(S, W / 640), a = 0.88 * alpha, b = 0.66 * alpha, narrow = W < 48 * size, y2 = narrow ? y - size * 1.9 : y;
   text(g, info.range ? `${Math.round(info.range)} M` : '– – –', cx + 20 * u, y, size, 'l', a);
-  if (info.help) { text(g, info.range ? 'SET FOR' : 'NO RANGE', cx - 20 * u, y, size, 'r', b); } else {
+  if (info.help) { text(g, !info.range ? 'NO RANGE' : info.range > 1100 ? 'TOO FAR' : 'SET FOR', cx - 20 * u, y, size, 'r', b); } else {
   const w = text(g, `${info.elev < 0 ? '–' : ''}${Math.abs(info.elev).toFixed(1)}`, cx - 20 * u, y, size, 'r', a); text(g, `${Math.round(info.elevRange / 5) * 5} M`, cx - 20 * u - w - 9 * S, y, size, 'r', b); }
   const ox = narrow ? 20 * u : 132 * S; text(g, `${info.zoom.toFixed(1)}×`, cx - ox - (narrow ? 0 : 14 * S), y2, size, 'r', b);
   // wind: a fine arrow pointing where the air is going, seen from above with the view at the top

@@ -28,7 +28,7 @@ export const T = {
   bolt: { reach: 0.14, lift: 0.27, back: 0.46, eject: 0.44, hold: 0.55, fwd: 0.80, down: 0.96, end: 1.25 },
   reload: { reach: 0.30, out: 0.56, stow: 0.96, pouch: 1.20, up: 1.58, seat: 1.78, tap: 1.96, end: 2.08 },   // + bolt lift..down = ~3.2
   // --- movement
-  jog: 3.6, sprint: 6.2, walkAim: 1.25, shoulderWalk: 2.0, crouch: 1.9, crawl: 0.62, accel: 8.0, decel: 10.0, turn: 7.5,
+  jog: 3.6, sprint: 6.2, walkAim: 1.25, walkSights: 2.2, shoulderWalk: 2.0, crouch: 1.9, crawl: 0.62, accel: 8.0, decel: 10.0, turn: 7.5,
   stamina: 8, staminaRest: 9, staminaDelay: 0.7, tired: 0.28,        // seconds of sprint, seconds to refill, pause before refilling, share needed to sprint again
   slope: 38, slideMax: 6.0, step: 0.5, hop: 3.0, gravity: 14, vaultMax: 1.12, vaultMin: 0.34, vaultTime: 0.66, vaultReach: 1.05, fallSafe: 3.2, fallHurt: 15,
   bounds: { soft: 14 }, radius: 0.32, tall: { stand: 1.72, crouch: 1.22, kneel: 1.2, prone: 0.5 },
@@ -52,7 +52,7 @@ export const T = {
   swap: 0.62, adsIn: 0.20, adsOut: 0.17, adsWalk: 2.1,
   adsSway: { prone: 0.5, kneel: 1.0, crouch: 1.3, stand: 1.9 },       // multiplies the prone sway table for sights
   spread: { hip: 3.2, move: 5.5, heat: 0.34, heatMax: 5, cool: 3.2, stance: { prone: 0.6, kneel: 0.8, crouch: 0.9, stand: 1.15 } },   // mrad = weapon.spread * ...
-  climb: { up: 1.45, side: 0.55, keep: 0.34, recoverFire: 1.6, recover: 7.5, stance: { prone: 0.55, kneel: 0.8, crouch: 0.9, stand: 1.1 } }, // degrees per unit of weapon.recoil
+  climb: { up: 1.45, thumb: 0.72, side: 0.55, keep: 0.34, recoverFire: 1.6, recover: 7.5, settle: 3.6, calm: { prone: 1.7, kneel: 1.25, crouch: 1.15, stand: 0.9 }, stance: { prone: 0.55, kneel: 0.8, crouch: 0.9, stand: 1.1 } }, // degrees per unit of weapon.recoil
   rocket: { arm: 8, life: 5, wobble: 0.0075, grav: 0.55, backCone: 3.2, backDmg: 55 },
   frag: { v0: 5, v1: 16, full: 0.85, cook: 1.15, up: 0.22, release: 0.50, radius: 0.034 },
   drag: { wood: 38, metal: 420, rock: 34, glass: 5, rubber: 30, cloth: 4 },   // stopping power per metre in the same unit as AMMO.pen

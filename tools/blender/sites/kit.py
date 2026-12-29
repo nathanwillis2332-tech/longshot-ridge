@@ -42,6 +42,7 @@ class M:
     def rz(s,a): return s.xf(rot(a,'z'))
     def tint(s,c): s.C=s.C*0+np.asarray(c,float); return s
     def shade(s,k): s.C=s.C*np.asarray(k)[...,None] if np.ndim(k) else s.C*k; return s
+    def ma1(s): s.MA=s.MA*0+1; return s # thin things that cast no shadow
     def dust(s,v): s.DU=np.maximum(s.DU,v); return s
 def rot(a,ax):
     c,s=np.cos(a),np.sin(a); return np.array({'x':[[1,0,0],[0,c,-s],[0,s,c]],'y':[[c,0,s],[0,1,0],[-s,0,c]],'z':[[c,-s,0],[s,c,0],[0,0,1]]}[ax])

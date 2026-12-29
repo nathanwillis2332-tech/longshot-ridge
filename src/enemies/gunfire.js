@@ -7,18 +7,24 @@ import { clamp } from '../core/noise.js';
 import { HitVolumes } from './volumes.js';
 import { AMMO } from '../core/ammo.js';
 const V3 = THREE.Vector3, HURT = { '9mm': 0.7, '5.56': 0.9, '7.62x39': 1, '7.62x51': 1.55, '12.7': 1.5 }, d0 = new V3(), e0 = new V3(), r0 = new V3(), u0 = new V3(), c0 = new V3();
-export const DAMAGE = { torso: 26, arm: 14, leg: 14, head: 55 };
+export const DAMAGE = { torso: 27, arm: 14, leg: 14, head: 55 };
 export class Gunfire {
   constructor(ctx, rng) { this.ctx = ctx; this.rng = rng; this.live = []; this.pool = []; this.stats = { shots: 0, hits: 0 }; this.vol = null; }
   clear() { for (const b of this.live) b.trail?.end?.(); this.live.length = 0; }
-  /** 1-sigma miss distance in metres at range r: ~1/8 standing hits at 100 m, ~1/40 at 430 m. */
-  static sigma(r) { return 0.36 + 0.0045 * r; }
+  /** 1-sigma miss distance in metres at range r: 0.32 at 15 m, 0.46 at 40, 0.79 at 100, 2.6 from the ridge. */
+  static sigma(r) { return 0.24 + 0.0055 * r; }
   fire(f, muzzle, target, o = {}) {
     const ctx = this.ctx, P = ctx.player, rng = this.rng; d0.subVectors(target, muzzle); const r = d0.length(); if (r < 0.5) return; d0.divideScalar(r); u0.set(-d0.z, 0, d0.x).normalize(); e0.crossVectors(u0, d0).normalize();
     const sp = P?.vel ? P.vel.length() : 0, s = Gunfire.sigma(r) * (o.spread ?? 1) * (1 + 0.10 * Math.min(6, sp)) / r; const dir = d0.clone().addScaledVector(u0, rng.gauss() * s).addScaledVector(e0, rng.gauss() * s * 0.85).normalize();
-    let stop = null; const hits = ctx.hit.castAll(muzzle, dir, 900, 'bullet'); for (const h of hits) { if (h.owner && (h.owner === f || h.owner.isFighter || h.owner === P || h.owner === 'player' || (f.gun && h.owner === f.gun.truck) || (h.owner === f.truck && h.t < 3))) continue; if ((h.pass || 0) > 0.5) continue; stop = h; break; }
-    const A = AMMO[o.ammo || '7.62x39'], v = A.v * clamp(1 - r / (A.v * (A.bc > 0.2 ? 5 : 3.4)), 0.5, 1); /* mean speed over the path */ const b = { ammo: o.ammo || '7.62x39', v, from: muzzle.clone(), dir, max: stop ? stop.t : 900, stop, t: 0, f, pos: muzzle.clone(), near: false, trail: null, dmg: o.damage ?? 1, tracer: !!o.tracer }; if (o.tracer) { b.trail = ctx.fx?.trail?.(b, { tracer: true }) || null; } this.live.push(b); this.stats.shots++;
+    const stop = this._stop(f, muzzle, dir, r + 90);
+    const A = AMMO[o.ammo || '7.62x39'], v = A.v * clamp(1 - r / (A.v * (A.bc > 0.2 ? 5 : 3.4)), 0.5, 1); /* mean speed over the path */ const b = { ammo: o.ammo || '7.62x39', v, from: muzzle.clone(), dir, max: stop ? stop.t : r + 90, stop, t: 0, f, pos: muzzle.clone(), near: false, trail: null, dmg: o.damage ?? 1, tracer: !!o.tracer }; if (o.tracer) { b.trail = ctx.fx?.trail?.(b, { tracer: true }) || null; } this.live.push(b); this.stats.shots++;
     const kind = o.kind || 'rifle'; ctx.fx?.muzzle?.({ pos: muzzle.clone(), dir, kind }); ctx.audio?.play?.(kind === 'mounted' ? 'mountedGun' : A.sound || 'enemyRifle', { pos: muzzle.clone(), gain: 1, pitch: 0.95 + 0.1 * rng() }); ctx.events.emit('weapon:fired', { pos: muzzle.clone(), dir, shooter: f, kind, ammo: b.ammo });
+  }
+  /** First thing in the way: walls, then ground, then trucks and loose objects, each only as far as the last one left open. A muzzle poking through a wall fires from this side of it. */
+  _stop(f, m, dir, max) {
+    const ctx = this.ctx; let stop = null; const P = ctx.player, take = (x) => { for (const h of Array.isArray(x) ? x : x ? [x] : []) { if (h.t > max || h.t < 0 || (h.pass || 0) > 0.5 || (h.owner && (h.owner === P || h.owner === 'player' || (f.gun && h.owner === f.gun.truck) || (h.owner === f.truck && h.t < 3)))) continue; stop = h; max = h.t; } };
+    if (!f.gun && ctx.solids) { c0.set(f.pos.x, m.y, f.pos.z); r0.subVectors(m, c0); const l = r0.length(); if (l > 0.05) { r0.divideScalar(l); const w = ctx.solids.raycast(c0, r0, l, true)[0]; if (w && (w.pass || 0) < 0.5) { w.t = 0; return w; } } }
+    const L = ctx.hit.list; for (const n of ['solids', 'terrain', null]) for (const h of L) { if (n ? h.name !== n : h.name === 'solids' || h.name === 'terrain' || h.name === 'fighter' || h.name === 'player') continue; take(h.raycast(m, dir, max, 'bullet')); } return stop;
   }
   _player(b, a, len) { // did this step of the flight touch him?
     const P = this.ctx.player, rig = P?.human?.rig; if (!P?.pos || P.health <= 0 || P.dead) return null; if (rig) { this.vol ||= new HitVolumes(rig, 1); if (P.human?.root?.visible !== false || P.animator) return this.vol.cast(a, b.dir, len, null, 0.012); }

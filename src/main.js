@@ -14,6 +14,10 @@ import { warmUp } from './core/warm.js';
 import { createPhysics } from './physics/physics.js';
 
 const q = new URLSearchParams(location.search);
+// Safari ignores user-scalable=no: two thumbs on the glass would zoom the page, cut the controls off and swallow their touches.
+{ const stop = (e) => { if (e.cancelable) e.preventDefault(); }, o = { passive: false, capture: true }; for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, stop, o); document.addEventListener('touchmove', stop2, o); let last = 0; document.addEventListener('touchend', (e) => { const ui = e.target?.closest?.('button,input,select,a,.sheet,.guns'); if (!ui && e.timeStamp - last < 400) stop(e); last = e.timeStamp; }, o); // already zoomed (a tab restored that way): asking for a fixed scale brings the page back
+  const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]'), base = meta?.content; let busy = 0; const unzoom = () => { if (!vv || !meta || vv.scale < 1.02 || performance.now() < busy) return; busy = performance.now() + 700; meta.content = base + ',maximum-scale=1,minimum-scale=1'; setTimeout(() => { meta.content = base; scrollTo(0, 0); dispatchEvent(new Event('resize')); }, 320); }; vv?.addEventListener('resize', unzoom); vv?.addEventListener('scroll', unzoom); setInterval(unzoom, 1500);
+  function stop2(e) { if (e.touches.length > 1 || !e.target?.closest?.('input,.sheet,.guns')) stop(e); } }
 const canvas = document.getElementById('view');
 const ctx = (window.game = {
   THREE, canvas, params: q, settings: makeSettings(q.get('q')), events: new Events(), rng: makeRng(+(q.get('seed') || 0) || (Date.now() & 0xffffff)),
@@ -37,10 +41,6 @@ const MODULES = [
   ['combat', () => import('./combat/index.js')],   // scope, ballistics, weapon state, HUD (ctx.combat)
 ];
 
-// Safari ignores user-scalable=no: two thumbs on the glass would zoom the page, cut the controls off and swallow their touches.
-{ const stop = (e) => { if (e.cancelable) e.preventDefault(); }, o = { passive: false, capture: true }; for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, stop, o); document.addEventListener('touchmove', stop2, o); let last = 0; document.addEventListener('touchend', (e) => { const ui = e.target?.closest?.('button,input,select,a,.sheet,.guns'); if (!ui && e.timeStamp - last < 400) stop(e); last = e.timeStamp; }, o); // already zoomed (a tab restored that way): asking for a fixed scale brings the page back
-  const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]'), base = meta?.content; let busy = 0; const unzoom = () => { if (!vv || !meta || vv.scale < 1.02 || performance.now() < busy) return; busy = performance.now() + 700; meta.content = base + ',maximum-scale=1,minimum-scale=1'; setTimeout(() => { meta.content = base; scrollTo(0, 0); dispatchEvent(new Event('resize')); }, 320); }; vv?.addEventListener('resize', unzoom); vv?.addEventListener('scroll', unzoom); setInterval(unzoom, 1500);
-  function stop2(e) { if (e.touches.length > 1 || !e.target?.closest?.('input,.sheet,.guns')) stop(e); } }
 // The system takes the graphics memory away when it runs short; the picture would freeze for good. Start again one level lower instead.
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; const next = { high: 'medium', medium: 'low' }[ctx.settings.quality]; let n = 0; try { n = +(sessionStorage.getItem('lr.lost') || 0); sessionStorage.setItem('lr.lost', String(n + 1)); if (next) localStorage.setItem('lr.quality', next); } catch {} const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;text-align:center;padding:24px;background:#0b0e12;color:#eef2f6;font:15px/1.5 Helvetica Neue,Arial,sans-serif'; d.textContent = n < 3 ? 'The graphics memory ran out. Starting again with lighter graphics.' : 'This device ran out of graphics memory. Close other tabs and apps, then reload.'; document.body.append(d); if (n < 3) setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('q'); location.replace(u.href); }, 1400); });
 
@@ -56,7 +56,7 @@ async function boot() {
   }
   if (!ctx.pipeline) { ctx.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0xb59a70, 2), new THREE.DirectionalLight(0xffffff, 3)); ctx.scene.background = new THREE.Color(0x9db7d8); }
   const resize = () => { const w = innerWidth, h = innerHeight; ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.renderer.setPixelRatio(1); if (ctx.pipeline) ctx.pipeline.resize(w, h); else ctx.renderer.setSize(w, h, false); ctx.events.emit('resize', { w, h }); };
-  addEventListener('resize', resize); resize();
+  addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 120); setTimeout(resize, 450); }); resize();   // phones report the new size a moment after they are turned
 
   /** Advance the simulation. The same path is used by the live loop and by headless tests. */
   ctx.update = (dt) => {

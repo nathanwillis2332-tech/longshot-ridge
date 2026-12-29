@@ -11,14 +11,15 @@ export function stoneMaterial(tex, detail) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }); const U = { tGrain: { value: tex.grain }, tNoise: { value: tex.noise } }; m.name = 'stone'; m.customProgramCacheKey = () => 'stone' + detail;
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     patchV(s, XF_N, XF_P + ' vOb = position; vSd = vec4(aAo, iC.w, iA.w, iC.x);', 'attribute float aAo; varying vec3 vOb; varying highp vec4 vSd;\n');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb; varying highp vec4 vSd; uniform sampler2D tGrain, tNoise; vec3 oNb; float oH;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb; varying highp vec4 vSd; uniform sampler2D tGrain, tNoise; vec3 oNb; float oH, oRo;')
       .replace('#include <map_fragment>', /* glsl */`
       { float k = fract(vSd.y * 7.31), k2 = fract(vSd.y * 13.7); vec3 c = k < 0.40 ? vec3(0.235, 0.165, 0.112) : k < 0.72 ? vec3(0.160, 0.118, 0.090) : k < 0.86 ? vec3(0.400, 0.300, 0.200) : vec3(0.130, 0.108, 0.094);
         vec4 a = texture2D(tNoise, vOb.xy * 0.23 + k), b = texture2D(tNoise, vOb.zy * 0.31 + k2); vec4 g1 = texture2D(tGrain, vOb.xz * 0.45 + k), g2 = texture2D(tGrain, vOb.zy * 0.40 + k2);
         c *= 0.72 + 0.62 * a.r * b.g * 2.0; c *= 0.85 + 0.30 * k2; c *= 0.72 + 0.56 * g1.b;
         vec3 wn = normalize(transformNormalByInverseViewMatrix(vNormal, viewMatrix)); float h = (vLrWp.y - vSd.z) / max(vSd.w, 0.02);
-        float dust = clamp(smoothstep(0.62, 0.98, wn.y) * 0.25 + (1.0 - smoothstep(-0.05, 0.25, h)) * 0.70, 0.0, 0.85) * (0.6 + 0.8 * a.a); c = mix(c, vec3(0.50, 0.37, 0.238), clamp(dust, 0.0, 0.9)); diffuseColor.rgb = c;
+        float dust = clamp(smoothstep(0.62, 0.98, wn.y) * 0.25 + (1.0 - smoothstep(-0.05, 0.25, h)) * 0.70, 0.0, 0.85) * (0.6 + 0.8 * a.a); c = mix(c, vec3(0.50, 0.37, 0.238), clamp(dust, 0.0, 0.9)); diffuseColor.rgb = c; oRo = mix(0.70 + 0.22 * g1.b, 0.96, clamp(dust, 0.0, 1.0));
         oNb = vec3(g1.xy + g2.xy - 1.0, g2.x - g1.y) * ${detail ? '0.55' : '0.25'}; oH = smoothstep(-0.12, 0.42, h); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = oRo;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(oNb, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'float sAo = mix(0.35, 1.0, oH) * (0.4 + 0.6 * vSd.x); reflectedLight.indirectDiffuse *= sAo; reflectedLight.indirectSpecular *= sAo;'); };
   return m;
@@ -27,7 +28,7 @@ export function rockMaterial(tex) { // sculpted sandstone: baked object-space no
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }); const U = { tRC: { value: tex.rockC }, tRN: { value: tex.rockN }, tGrain: { value: tex.grain }, tGN: { value: tex.gravelN }, tNoise: { value: tex.noise } }; m.name = 'rock'; m.customProgramCacheKey = () => 'rock';
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     patchV(s, XF_N, XF_P + ' vRu = uv; vQ = iB; vIS = vec4(iC.xyz, iC.w); vGy = iA.w;', 'varying vec2 vRu; varying vec4 vQ; varying vec4 vIS; varying highp float vGy;\n');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vRu; varying vec4 vQ; varying vec4 vIS; varying highp float vGy; uniform sampler2D tRC, tRN, tGrain, tGN, tNoise; vec3 rkN; float rkA;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vRu; varying vec4 vQ; varying vec4 vIS; varying highp float vGy; uniform sampler2D tRC, tRN, tGrain, tGN, tNoise; vec3 rkN; float rkA, rkR;
       vec3 qr(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }`)
       .replace('#include <map_fragment>', /* glsl */`
       { vec4 c = texture2D(tRC, vRu); vec3 n = texture2D(tRN, vRu).xyz * 2.0 - 1.0; n = normalize(qr(normalize(vQ), normalize(n) / vIS.xyz)); highp vec3 p = vLrWp; float k = fract(vIS.w * 5.13);
@@ -37,7 +38,8 @@ export function rockMaterial(tex) { // sculpted sandstone: baked object-space no
         n = normalize(n + vec3(q.x * (1.0 - w.x), q.y, q.x * (1.0 - w.z)) * 0.95 * nr + vec3(gg.x - 0.5, gg.y - 0.5, gg.x - 0.5) * 0.55 * fr * (1.0 - w.y));
         vec4 big = texture2D(tNoise, p.xz / 23.0 + p.y / 31.0); c.rgb *= vec3(0.50, 0.485, 0.53) * (0.80 + 0.40 * k) * (0.66 + 0.68 * big.g) * mix(vec3(1.0), vec3(1.05, 0.96, 0.88), fract(vIS.w * 9.7)); c.rgb *= 1.0 + q.z * 0.8 * nr; vec4 nz = texture2D(tNoise, p.xz / 5.3 + p.y * 0.13);
         float h = p.y - vGy; float dust = smoothstep(0.80, 0.97, n.y + 0.22 * (nz.r - 0.5)) * 0.42; float foot2 = (1.0 - smoothstep(0.02, 0.38 + 0.5 * nz.g, h)) * 0.80; dust = max(dust, foot2);
-        c.rgb = mix(c.rgb, vec3(0.500, 0.368, 0.236) * (0.92 + 0.16 * nz.b), dust); diffuseColor.rgb = c.rgb; rkN = n; rkA = c.a * mix(0.42, 1.0, smoothstep(-0.1, 0.7, h)); }`)
+        c.rgb = mix(c.rgb, vec3(0.500, 0.368, 0.236) * (0.92 + 0.16 * nz.b), dust); diffuseColor.rgb = c.rgb; rkN = n; rkR = mix(0.74 + 0.20 * q.z + 0.10 * nz.b, 0.97, dust); rkA = c.a * mix(0.42, 1.0, smoothstep(-0.1, 0.7, h)); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rkR, 0.55, 1.0);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rkN, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= rkA; reflectedLight.indirectSpecular *= rkA; reflectedLight.directDiffuse *= mix(0.72, 1.0, smoothstep(0.35, 0.8, rkA));'); };
   return m;

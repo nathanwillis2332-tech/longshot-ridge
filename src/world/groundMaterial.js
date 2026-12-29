@@ -15,7 +15,7 @@ export function groundMaterial(ctx, tex) {
     Object.assign(s.uniforms, U);
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', /* glsl */`
       uniform sampler2D tNoise, tRip, tGC, tGN, tGrain, tMN, tMF, tZone, tMud; uniform highp vec4 uMN, uMF;
-      vec3 gN; float gSun, gAO;
+      vec3 gN, gSide; float gSun, gAO, gRo;
       float roadZ(highp float x){ return -430.0 + 22.0 * sin(x * 0.0061 + 0.8) + 8.0 * sin(x * 0.017 + 2.0); }
       float roadD(highp vec2 p){ highp float d = 22.0 * 0.0061 * cos(p.x * 0.0061 + 0.8) + 8.0 * 0.017 * cos(p.x * 0.017 + 2.0); return (p.y - roadZ(p.x)) / sqrt(1.0 + d * d); }
       vec2 dec(vec4 t){ return t.xy * 2.0 - 1.0; }
@@ -45,7 +45,7 @@ export function groundMaterial(ctx, tex) {
         alb = mix(vec3(0.345, 0.232, 0.142), vec3(0.560, 0.418, 0.278), smoothstep(-0.40, 0.30, tone));
         alb = mix(alb, alb * vec3(0.80, 0.735, 0.69), smoothstep(0.56, 0.74, n1.r) * (0.35 + 0.65 * n3.r) * 0.75);                    // old stains, damp crust
         alb *= 0.90 + 0.20 * n3.b; alb = mix(alb, alb * vec3(0.84, 0.80, 0.76), smoothstep(0.30, 0.75, g) * 0.8); alb = mix(alb, vec3(0.585, 0.445, 0.300), lee * 0.9 * sandy);
-        vec2 S = slope(baseN.xz) ; float ao = 1.0, sv = 1.0;
+        vec2 S = slope(baseN.xz) ; float ao = 1.0, sv = 1.0; gSide = vec3(0.0);
         // ---- soft irregular relief at three scales (scuffed crust, scallops)
         vec2 r1 = dec(texture2D(tGrain, vec2(p.x, -p.y) / 19.0)), r2 = dec(texture2D(tGrain, vec2(-p.y, p.x) / 4.3 + 0.37)); r2 = vec2(-r2.y, r2.x) * vec2(1.0, 1.0); 
         S += r1 * 0.50 * (0.4 + n2.a) + r2 * mix(0.26, 0.52, g);
@@ -70,7 +70,7 @@ export function groundMaterial(ctx, tex) {
           alb = mix(alb, mc, k); S = mix(S, S * 0.4 + ms * 0.9 * fr, k); ao *= mix(1.0, 0.45 + 0.55 * md.a, k * fr); g = mix(max(g, 0.80 * bed), 0.03, k); }
         alb = mix(alb, vec3(0.545, 0.415, 0.288) * (0.90 + 0.2 * n3.b), trail * 0.65); alb *= 1.0 - 0.10 * yard;
         // ---- desert pavement: two sizes of settled stones that emerge from the sand by height
-        float gw = 0.0;
+        float gw = 0.0; gRo = 0.97 - 0.07 * n3.b;                                                                                     // loose sand; crust, polished stones and ruts are smoother
         #ifndef GROUND_LOW
         if (g > 0.05 || road > 0.0)
         #endif
@@ -82,12 +82,24 @@ export function groundMaterial(ctx, tex) {
           highp vec2 u = q / 2.4; vec4 c = textureGrad(tGC, u, qx / 2.4, qy / 2.4); vec3 nn = textureGrad(tGN, u, qx / 2.4, qy / 2.4).rgb;
           float th = mix(0.74, 0.14, gg), a = smoothstep(th - 0.13, th + 0.13, c.a); a = mix(a, gg * 0.75, smoothstep(0.01, 0.05, foot)); 
           vec3 tint = alb / vec3(0.50, 0.375, 0.258); vec3 gc = c.rgb * mix(vec3(1.0), tint, 0.75);
-          alb = mix(alb, gc, a); vec2 gs = clamp(slope(nn.xy * 2.0 - 1.0), -1.8, 1.8); S = mix(S, S * 0.55 + gs, a); sv *= mix(1.0, nn.b, a * 0.9); ao *= mix(1.0, 0.86, a); gw = a;
+          alb = mix(alb, gc, a); vec2 gs = clamp(slope(nn.xy * 2.0 - 1.0), -1.8, 1.8); S = mix(S, S * 0.55 + gs, a); sv *= mix(1.0, nn.b, a * 0.9); ao *= mix(1.0, 0.86, a); gw = a; gRo = mix(gRo, 0.90 - 0.30 * smoothstep(0.35, 0.9, c.a), a * (1.0 - smoothstep(0.004, 0.03, foot)));
           #ifndef GROUND_LOW
           if (foot < 0.12) { highp vec2 u2 = q / 7.1 + vec2(0.41, 0.17); vec4 c2 = textureGrad(tGC, u2, qx / 7.1, qy / 7.1); float th2 = mix(1.02, 0.56, gg) + 0.35 * road, a2 = smoothstep(th2 - 0.05, th2 + 0.05, c2.a) * (1.0 - smoothstep(0.03, 0.12, foot));
             if (a2 > 0.003) { vec3 n4 = textureGrad(tGN, u2, qx / 7.1, qy / 7.1).rgb; alb = mix(alb, c2.rgb * mix(vec3(1.0), tint, 0.7) * (0.85 + 0.3 * textureGrad(tGrain, q * 3.0, qx * 3.0, qy * 3.0).b), a2); S = mix(S, S * 0.3 + clamp(slope(n4.xy * 2.0 - 1.0), -1.8, 1.8), a2); }
             sv *= mix(1.0, textureGrad(tGN, u2, qx / 7.1, qy / 7.1).b, 0.8 * gg * (1.0 - smoothstep(0.03, 0.12, foot))); }
           #endif
+        }
+        // ---- steep faces: the same soil projected from the sides (triplanar), otherwise it would run down the slope in long smears
+        float steep = smoothstep(0.40, 0.66, length(baseN.xz));
+        if (steep > 0.01) {
+          vec2 a2 = baseN.xz * baseN.xz; a2 /= a2.x + a2.y; a2 = smoothstep(vec2(0.25), vec2(0.75), a2); highp vec3 px = dFdx(wp), py = dFdy(wp); vec4 c = vec4(0.0); vec3 nn = vec3(0.0); float gr = 0.0;
+          #ifdef GROUND_LOW
+          a2 = step(0.5, a2);
+          #endif
+          if (a2.x > 0.01) { highp vec2 q = vec2(wp.z, -wp.y), qx = vec2(px.z, -px.y), qy = vec2(py.z, -py.y); c += a2.x * textureGrad(tGC, q / 2.4, qx / 2.4, qy / 2.4); vec2 t = clamp(slope(textureGrad(tGN, q / 2.4, qx / 2.4, qy / 2.4).xy * 2.0 - 1.0), -1.6, 1.6) + dec(textureGrad(tGrain, q / 5.1, qx / 5.1, qy / 5.1)) * 0.9; nn += a2.x * vec3(0.0, -t.y, t.x); }
+          if (a2.y > 0.01) { highp vec2 q = vec2(wp.x, -wp.y), qx = vec2(px.x, -px.y), qy = vec2(py.x, -py.y); c += a2.y * textureGrad(tGC, q / 2.4, qx / 2.4, qy / 2.4); vec2 t = clamp(slope(textureGrad(tGN, q / 2.4, qx / 2.4, qy / 2.4).xy * 2.0 - 1.0), -1.6, 1.6) + dec(textureGrad(tGrain, q / 5.1, qx / 5.1, qy / 5.1)) * 0.9; nn += a2.y * vec3(t.x, -t.y, 0.0); }
+          float lay = texture2D(tNoise, vec2(wp.y * 0.115 + 0.3 * n3.r, 0.37 + (p.x + p.y) * 0.004)).b; vec3 soil = c.rgb * mix(vec3(1.0), alb / vec3(0.50, 0.375, 0.258), 0.6) * mix(0.82, 1.12, lay); float k = steep * (0.35 + 0.65 * smoothstep(0.30, 0.62, c.a + 0.5 * (n3.g - 0.5)));
+          alb = mix(alb, soil, k); S = mix(S, slope(baseN.xz) , steep); gSide = nn * 0.55 * steep; ao *= mix(1.0, 0.72 + 0.4 * c.a, k);
         }
         // ---- dirt road: compacted darker crust, polished ruts with tread marks, loose stones between
         if (road > 0.002) {
@@ -98,7 +110,7 @@ export function groundMaterial(ctx, tex) {
           if (tw > 0.0) { float pat = 0.0, wob = 0.22 * (n3.a - 0.5) + 0.05 * sin(s * 0.7); vec2 ts = vec2(0.0);
             for (int i = 0; i < 2; i++) { float c0 = i == 0 ? 0.80 : 0.97, o = rd > 0.0 ? 0.0 : 0.37, e = ard - c0 - wob * (i == 0 ? 1.0 : -1.3), band = smoothstep(0.105, 0.075, abs(e)); float ph = (s + o + abs(e) * 0.55) * 6.2831853 / 0.115; ts.x += cos(ph) * band * 0.30 * (0.5 + n3.r); pat += sin(ph) * band; }
             float keep = tw * road * smoothstep(0.36, 0.52, n2.a * 0.6 + n3.b * 0.4); S = mix(S, S * 0.6, rut * keep) + ts * keep; alb *= 1.0 + 0.07 * pat * keep; }
-          S *= mix(1.0, 0.72, road * rut);
+          S *= mix(1.0, 0.72, road * rut); gRo = mix(gRo, 0.76, road * rut * 0.7);
         }
         alb = mix(alb, alb * vec3(0.90, 0.88, 0.86), shoulder * (1.0 - road) * 0.8);
         // ---- grains, only close up
@@ -106,9 +118,10 @@ export function groundMaterial(ctx, tex) {
         if (foot < 0.014) { float k = 1.0 - smoothstep(0.0030, 0.014, foot); vec4 q = textureGrad(tGrain, vec2(p.x, -p.y) / 0.6, vec2(dx.x, -dx.y) / 0.6, vec2(dy.x, -dy.y) / 0.6); S += dec(q) * 0.50 * k * (1.0 - 0.6 * gw); alb *= 1.0 + (q.b - 0.5) * 0.95 * k * (1.0 - 0.5 * gw); }
         #endif
         ao *= clamp(1.0 + (0.5 - M.b) * 0.5, 0.75, 1.1);
-        gN = normalize(vec3(S.x, 1.0, S.y)); gSun = M.r * sv; gAO = ao;
+        gN = normalize(normalize(vec3(S.x, 1.0, S.y)) + gSide); gSun = M.r * sv; gAO = ao;
       }`)
     .replace('#include <map_fragment>', 'vec3 gAlb; ground(vLrWp, normalize(transformNormalByInverseViewMatrix(vNormal, viewMatrix)), gAlb); diffuseColor.rgb = gAlb;\n#define LR_SUN_VIS gSun')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRo;')
     .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO;');
   };

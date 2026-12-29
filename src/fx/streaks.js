@@ -53,7 +53,7 @@ void main() {
   vec2 P = vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * atRes * 0.5; vec2 pa = a.xy / -a.z * P, pb = b.xy / -b.z * P; float ra = iA.w * 0.5 * P.y / -a.z, rb = iA.w * 0.5 * P.y / -b.z;
   float minR = iD.x > 0.5 ? 1.1 : 0.62; float fa = clamp(ra / minR, 0.0, 1.0); ra = max(ra, minR); rb = max(rb, minR); float thin = iD.x > 0.5 ? fa : fa * fa * 0.6 + fa * 0.4;
   vec2 d = pb - pa; float L = length(d); vec2 t = L > 1e-3 ? d / L : vec2(1.0, 0.0), n = vec2(-t.y, t.x); float e = position.x > 0.0 ? 1.0 : 0.0; float r = mix(ra, rb, e), pad = iD.x > 0.5 ? 2.2 : 1.0; float rr = r * pad + 1.0;
-  vec2 q = mix(pa, pb, e) + t * position.x * rr + n * position.y * rr; vP = vec2(dot(q - pa, t), dot(q - pa, n)); if (iC.w > 0.0) thin = mix(0.5, 1.0, fa); vC = iC; vD = vec4(L, max(ra, rb), iD.x, iB.w * thin);
+  vec2 q = mix(pa, pb, e) + t * position.x * rr + n * position.y * rr; vP = vec2(dot(q - pa, t), dot(q - pa, n)); if (iC.w > 0.0) thin = mix(abs(iD.y - 2.0) < 0.5 ? 0.10 : 0.5, 1.0, fa); vC = iC; vD = vec4(L, max(ra, rb), iD.x, iB.w * thin);
   highp float z = mix(a.z, b.z, e); vZ = -z; gl_Position = vec4(q / (atRes * 0.5), 0.0, 1.0);
   vec3 wp = (iA.xyz + iB.xyz) * 0.5; vec3 T = atmosTransmit(wp); vTr = T; vHz = atmosHazeCol(normalize(wp - atCamPos)) * (1.0 - T); vLit = atSunCol * 0.33 + atmosAmbient(vec3(0.0, 1.0, 0.0)) * 0.7;
 }`;

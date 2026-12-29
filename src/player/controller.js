@@ -42,7 +42,7 @@ export class Controller {
     // --- wanted velocity, relative to the view
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let vx = 0, vz = 0; const ax = p.pos.x, az = p.pos.z;
     if (moving && p.stance !== 'kneel' && (this.lock <= 0 || p.stance !== 'prone')) {
-      let sp = p.stance === 'prone' ? T.crawl : p.stance === 'crouch' ? (m.scope ? (m.light ? 2.2 : T.walkAim) : T.crouch) : m.scope ? (m.light ? 2.2 : T.walkAim) : m.shoulder ? T.shoulderWalk : canRun ? T.sprint * (0.86 + 0.14 * smoothstep(0, 0.3, this.stamina)) : T.jog * (this.winded ? 0.86 : 1);
+      let sp = p.stance === 'prone' ? T.crawl : p.stance === 'crouch' ? (m.scope ? (m.light ? T.walkSights : T.walkAim) : T.crouch) : m.scope ? (m.light ? T.walkSights : T.walkAim) : m.shoulder ? T.shoulderWalk : canRun ? T.sprint * (0.86 + 0.14 * smoothstep(0, 0.3, this.stamina)) : T.jog * (this.winded ? 0.86 : 1);
       if (this.lock > 0) sp *= 1 - Math.min(1, this.lock / 0.6); if (this.stagger > 0) sp *= 0.4; const l0 = Math.max(1, Math.hypot(m.x, m.z)), nx = m.x / l0, nz = m.z / l0; if (nz < -0.3 && (m.scope || m.shoulder)) sp *= 0.8;
       vx = (s * nz - c * nx) * sp; vz = (c * nz + s * nx) * sp; const l = Math.hypot(vx, vz) || 1, F = (d) => this.floor(ax + vx / l * d, az + vz / l * d, p.pos.y), g = (F(0.7) - F(-0.3)), k = clamp(1 - 0.85 * g, 0.42, 1.12); vx *= k; vz *= k;
     }

@@ -12,7 +12,9 @@ Needs Node.js 20 or newer, nothing else to install. The game opens at http://127
 
 ## Mission
 
-Stop the convoy and clear the valley: 32 hostiles, 20 in five trucks and 12 guarding the buildings. If you die, the mission restarts.
+Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks and 20 guarding the town, the hamlet, the farm and the outposts. If you die, the mission restarts. After the last one a sheet shows your time, accuracy and longest hit next to the best results kept on this device.
+
+On the start screen you choose the difficulty (on Easy and Normal aim help is on, on Hard it is off), where to begin (the ridge, or close to the town), sound, aim help, look and scope speed, camera shake and, on a phone, aim help. The choices are remembered.
 
 ## Controls
 
@@ -24,19 +26,26 @@ Stop the convoy and clear the valley: 32 hostiles, 20 in five trucks and 12 guar
 | Right mouse | Scope or sights |
 | Left mouse | Fire |
 | Wheel | Scope zoom. Unscoped: change weapon |
+| T in the scope | Set the scope to the range you see |
 | Q / E in the scope | Elevation down / up |
-| 1 2 3 4 | Weapons |
+| Tab, 1 to 7 | Choose a gun |
 | R / B | Reload / auto or single shots |
 | G | Grenade, hold for distance |
 | E | Pick up, refill ammo, use a field dressing |
 | F | Shoulder the gun without the sight |
 | Enter / Esc | Restart the mission / pause |
 
-On a phone or tablet, on-screen controls appear.
+## On a phone
+
+The left thumb walks wherever it lands (push all the way up or tap Run to sprint), also while aiming; the right side looks. The bullet fires: one on each side, and either can be dragged to keep aiming. The crosshair aims. Around the right one sit reload, jump, crouch, prone, run and grenade; behind a scope plus and minus zoom and Hold calms the crosshair. The two guns you carry are at the bottom, All guns opens the picker, and a button appears when ammunition or a dressing is within reach. Sideways is best; upright works too. On an iPhone, Share, Add to Home Screen gives the whole screen.
+
+## On the screen
+
+The strip at the top is a compass: the diamond is the nearest group still to deal with, the small box ammunition, the plus a field dressing, red dots the hostiles you have marked. Hold the crosshair on somebody for a moment to mark him; the mark fades. An arc round the middle points to where a shot at you came from. Small ticks confirm a hit: longer for the head, upright bars for metal, red when he is down.
 
 ## Shooting far
 
-Read the range in the scope, dial the same distance with Q and E, wait for a calm breath, and aim ahead of anything that moves. At 430 m the bullet needs about 0.6 seconds. The arrow in the scope shows the wind; blowing sand and smoke show it too.
+With aim help on the scope works out range, drop and wind for whatever is under the crosshair, so the round lands on the red dot. For somebody who moves, put the dot on the blue ring. With aim help off, read the range, press T (or dial with Q and E), hold into the wind and aim ahead of anything that moves; the marks under the centre show the drop at each hundred metres. At 430 m the bullet needs about 0.6 seconds. The arrow in the scope shows the wind; blowing sand and smoke show it too.
 
 ## Graphics
 

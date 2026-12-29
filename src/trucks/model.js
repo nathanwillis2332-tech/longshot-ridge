@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { assetUrl } from '../core/assets.js';
 import { makeRng } from '../core/noise.js';
 import { packTexture, packDone } from './texpack.js';
+import { SHADOW_LAYER0 } from '../world/shadows.js';
 import { partTrees, freeScratch } from './bvh.js';
 /*
  One skinned mesh per level of detail holds the whole truck (rigid bones: wheels, axles, doors, hood, tailgate, steering wheel,
@@ -83,9 +84,11 @@ export class TruckModel {
     for (const b of M.bones) { const o = new THREE.Bone(); o.name = b.name; const par = b.parent === 'root' || !b.parent ? null : M.bones.find((q) => q.name === b.parent); const pp = par ? par.pivot : [0, 0, 0]; o.position.set(b.pivot[0] - pp[0], b.pivot[1] - pp[1], b.pivot[2] - pp[2]); o.userData.home = o.position.clone(); o.userData.parent = par ? this.bones[par.name] : root; o.userData.pivot = new THREE.Vector3(...b.pivot); o.userData.parent.add(o); this.bones[b.name] = o; this.list.push(o); inv.push(new THREE.Matrix4().makeTranslation(-b.pivot[0], -b.pivot[1], -b.pivot[2])); }
     this.index = Object.fromEntries(M.bones.map((b, i) => [b.name, i])); this.skeleton = new THREE.Skeleton(this.list, inv); this.mat = truckMaterial(kit.tex, shared); this.u = this.mat.userData.u; this.depth = depthMaterial(this.u); this.glassMat = glassMaterial(shared.glass); this.style = this.glassMat.userData.u.uStyle.value;
     this.sphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3.6); const mk = (g, mat, sh) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(this.skeleton, X4); m.castShadow = sh; m.receiveShadow = true; m.boundingSphere = this.sphere; m.customDepthMaterial = this.depth; m.visible = false; root.add(m); return m; };
-    this.lods = [0, 1, 2].map((l) => ({ body: mk(kit.geo['lod' + l], this.mat, true), glass: kit.geo['glass' + l] ? mk(kit.geo['glass' + l], this.glassMat, false) : null })); for (const l of this.lods) if (l.glass) l.glass.renderOrder = 3; this.lod = -1; this.setLod(1);
+    this.lods = [0, 1, 2].map((l) => ({ body: mk(kit.geo['lod' + l], this.mat, false), glass: kit.geo['glass' + l] ? mk(kit.geo['glass' + l], this.glassMat, false) : null })); for (const l of this.lods) if (l.glass) l.glass.renderOrder = 3; this.lod = -1; this.setLod(1);
+    // shadows come from cheaper meshes: the middle one close by, the low one in the wide cascades
+    const last = ctx.settings.shadowCascades - 1; this.casters = [['lod1', 0, 0], ['lod2', 1, last]].map(([g, a, b]) => { const m = mk(kit.geo[g], this.mat, true); m.name = 'truckCaster'; m.visible = true; m.receiveShadow = false; m.layers.disableAll(); for (let i = a; i <= b; i++) m.layers.enable(SHADOW_LAYER0 + i); return m; });
   }
   setLod(l) { if (l === this.lod) return; this.lod = l; this.lods.forEach((o, i) => { o.body.visible = i === l; if (o.glass) o.glass.visible = i === l && !this.noGlass; }); }
-  pickLod(cam, scale, bias) { const e = cam.matrixWorld.elements, r = this.root.matrixWorld.elements; const d = Math.max(0.1, Math.hypot(e[12] - r[12], e[13] - r[13], e[14] - r[14]) - 2.5) / Math.max(scale, 0.5) / bias; const cur = this.lod, h = (a, l) => (cur <= l ? a * 1.08 : a * 0.94); this.setLod(d < h(24, 0) ? 0 : d < h(95, 1) ? 1 : 2); }
+  pickLod(cam, scale, bias) { const e = cam.matrixWorld.elements, r = this.root.matrixWorld.elements; const d = Math.max(0.1, Math.hypot(e[12] - r[12], e[13] - r[13], e[14] - r[14]) - 2.5) / Math.max(scale, 0.5) / bias; const cur = this.lod, h = (a, l) => (cur <= l ? a * 1.08 : a * 0.94); this.setLod(d < h(15, 0) ? 0 : d < h(80, 1) ? 1 : 2); }
   resetBones() { for (const b of this.list) { b.userData.parent.add(b); b.position.copy(b.userData.home); b.quaternion.identity(); b.scale.setScalar(1); } this.style.fill(-1); this.u.uBurn.value = this.u.uCrush.value = this.u.uHeat.value = 0; this.noGlass = false; this.sphere.radius = 3.6; const l = this.lod; this.lod = -1; this.setLod(l); }
 }

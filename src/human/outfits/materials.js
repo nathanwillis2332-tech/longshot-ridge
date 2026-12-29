@@ -69,16 +69,19 @@ uniform sampler2D uSA,uSN,uSM,uHairT,uCrumple,uCamo; uniform vec4 uTone,uHairC,u
   };
   m.customProgramCacheKey = () => 'lr-skin-8'; return m;
 }
+/** whip aerial: black rubber over spring steel */
+export function aerialMaterial(u) { const m = new THREE.MeshStandardMaterial({ color: 0x0b0b0a, roughness: .55, metalness: .1 }); m.name = 'aerial'; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); patchVertex(s); }; m.customProgramCacheKey = () => 'lr-aerial'; return m; }
 export function foliageMaterial(tex, u) {
   const m = new THREE.MeshStandardMaterial({ roughness: .92, metalness: 0, side: THREE.DoubleSide }); m.name = 'ghillie'; m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uLeaf: { value: tex.foliage } }); patchVertex(s);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLeaf; uniform vec4 uDust; varying vec4 vInfo; varying vec3 vRest; varying vec2 vUvH; float hAO;')
-      .replace('#include <map_fragment>', `{ vec4 t=texture2D(uLeaf,vUvH); float a=(t.a-.42)/max(fwidth(t.a),.02)+.5; if(a<.5) discard; vec3 c=t.rgb; float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,.52); int k=int(vInfo.w/64.); vec3 tint=k==0?vec3(.42,.39,.24):(k==1?vec3(.48,.39,.26):(k==2?vec3(.64,.54,.37):vec3(.34,.33,.20))); float v=fract(vInfo.w/64.); c*=tint*mix(.62,1.25,v); hAO=vInfo.z/255.; c=mix(c,uDust.rgb*.8,.10); diffuseColor.rgb=c*mix(.55,1.,hAO); }`)
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection; // keep the soft volume normal on both sides\n#endif')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLeaf; uniform vec4 uDust; varying vec4 vInfo; varying vec3 vRest; varying vec2 vUvH; float hAO, hL;')
+      .replace('#include <map_fragment>', `{ vec4 t=texture2D(uLeaf,vUvH); float a=(t.a-.42)/max(fwidth(t.a),.02)+.5; if(a<.5) discard; vec3 c=t.rgb; float l=dot(c,vec3(.3,.59,.11)); hL=l; c=mix(vec3(l),c,.52); int k=int(vInfo.w/64.); vec3 tint=k==0?vec3(.42,.39,.24):(k==1?vec3(.48,.39,.26):(k==2?vec3(.64,.54,.37):vec3(.34,.33,.20))); float v=fract(vInfo.w/64.); c*=tint*mix(.62,1.25,v); hAO=vInfo.z/255.; c=mix(c,uDust.rgb*.8,.10); diffuseColor.rgb=c*mix(.55,1.,hAO); }`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection; // keep the soft volume normal on both sides\n#endif\n{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(hL)*r1+dFdy(hL)*r2); normal=normalize(abs(det)*normal-.0035*g+1e-12); } // veins')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.98, .70, smoothstep(.10, .45, hL));')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse*=hAO; reflectedLight.directDiffuse*=mix(.55,1.05,hAO); reflectedLight.directSpecular*=.35;');
   };
-  m.customProgramCacheKey = () => 'lr-ghillie-3'; return m;
+  m.customProgramCacheKey = () => 'lr-ghillie-4'; return m;
 }
 /** shadow pass twin: same sway, alpha test for foliage and hair */
 export function depthMaterial(tex, u, kind) {

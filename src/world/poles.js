@@ -3,29 +3,30 @@ import * as THREE from 'three';
 import { roadZ, roadDzDx } from './height.js';
 import { groundAt } from './ground.js';
 import { wadiMask, SITES } from './layout.js';
+import { atmosUniforms } from './atmos.js';
 import { makeRng } from '../core/noise.js';
 import { Ribbons } from './scatterGeo.js';
 import { plantMaterial } from './scatterMaterials.js';
 
 function woodMaterial(tex) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }); m.name = 'poleWood'; m.customProgramCacheKey = () => 'poleWood'; const U = { tNoise: { value: tex.noise }, tGrain: { value: tex.grain } };
-  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; varying vec4 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vW; uniform sampler2D tNoise, tGrain; float wA;').replace('#include <map_fragment>', `
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }); m.name = 'poleWood'; m.transparent = true; m.depthWrite = true; m.customProgramCacheKey = () => 'poleWood2'; const U = { tNoise: { value: tex.noise }, tGrain: { value: tex.grain } };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); for (const k of ['atCamPos', 'atNearFar', 'atRes']) s.uniforms[k] = atmosUniforms[k]; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute float aR; varying vec4 vW; varying float vCov; uniform highp vec3 atCamPos; uniform highp vec4 atNearFar; uniform highp vec2 atRes;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; { float w = max(aR, distance(position, atCamPos) * 1.2 * atNearFar.z / atRes.y); transformed += normal * (w - aR); vCov = clamp(aR / w, 0.0, 1.0); } // never thinner than a pixel: it fades instead of flickering');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vW; varying float vCov; uniform sampler2D tNoise, tGrain; float wA;').replace('#include <map_fragment>', `
       { vec4 a = texture2D(tNoise, vec2(vW.x * 1.9 + vW.z, vW.y * 0.075 + vW.z)), b = texture2D(tNoise, vec2(vW.x * 5.0, vW.y * 0.21 + vW.z * 3.0)); vec4 g = texture2D(tGrain, vec2(vW.x * 1.2, vW.y * 0.22));
         float cr = smoothstep(0.30, 0.22, b.b) * 0.8 + smoothstep(0.36, 0.30, a.a) * 0.4; vec3 w = mix(vec3(0.185, 0.140, 0.102), vec3(0.345, 0.285, 0.225), smoothstep(0.30, 0.70, a.r * 0.6 + b.g * 0.4)); w *= 0.75 + 0.5 * g.b; w *= 1.0 - 0.75 * cr; w = mix(w, w * vec3(0.55, 0.45, 0.38), smoothstep(1.3, 0.1, vW.y) * 0.6 * step(vW.w, 0.5));
-        if (vW.w > 0.5) w = vW.w > 1.5 ? vec3(0.21, 0.12, 0.075) * (0.7 + 0.6 * a.r) : vec3(0.36, 0.38, 0.36); diffuseColor.rgb = w; wA = (1.0 - 0.6 * cr); }`)
+        if (vW.w > 0.5) w = vW.w > 1.5 ? vec3(0.21, 0.12, 0.075) * (0.7 + 0.6 * a.r) : vec3(0.36, 0.38, 0.36); diffuseColor.rgb = w; diffuseColor.a = vCov; wA = (1.0 - 0.6 * cr); }`)
       .replace('#include <normal_fragment_maps>', '{ vec3 dn = vec3(texture2D(tNoise, vec2(vW.x * 5.0 + 0.02, vW.y * 0.21 + vW.z * 3.0)).b - texture2D(tNoise, vec2(vW.x * 5.0 - 0.02, vW.y * 0.21 + vW.z * 3.0)).b); normal = normalize(normal + normalize(cross(normal, vec3(0.0, 1.0, 0.0)) + 1e-4) * dn.x * 1.2); }')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= wA; reflectedLight.directSpecular *= 0.4;'); };
   return m;
 }
 export function createPoles(ctx, tex) {
-  const r = makeRng(88), pos = [], nor = [], aw = [], idx = [], poles = [], R = new Ribbons();
+  const r = makeRng(88), pos = [], nor = [], aw = [], ar = [], idx = [], poles = [], R = new Ribbons();
   const tube = (pts, rad, sides, kind, seed, cap = true) => { // pts: Vector3[], rad: number[]
     const base = pos.length / 3, T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(); let len = 0;
     pts.forEach((p, k) => { T.subVectors(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)]).normalize(); A.set(Math.abs(T.y) > 0.8 ? 1 : 0, Math.abs(T.y) > 0.8 ? 0 : 1, 0).cross(T).normalize(); B.crossVectors(T, A); if (k) len += p.distanceTo(pts[k - 1]);
-      for (let i = 0; i <= sides; i++) { const a = i / sides * 6.28318, c = Math.cos(a), s = Math.sin(a), q = rad[k] * (kind === 0 ? 1 + 0.05 * Math.sin(a * 3 + seed * 20 + len) : 1); pos.push(p.x + (A.x * c + B.x * s) * q, p.y + (A.y * c + B.y * s) * q, p.z + (A.z * c + B.z * s) * q); nor.push(A.x * c + B.x * s, A.y * c + B.y * s, A.z * c + B.z * s); aw.push(i / sides, len, seed, kind); } });
+      for (let i = 0; i <= sides; i++) { const a = i / sides * 6.28318, c = Math.cos(a), s = Math.sin(a), q = rad[k] * (kind === 0 ? 1 + 0.05 * Math.sin(a * 3 + seed * 20 + len) : 1); pos.push(p.x + (A.x * c + B.x * s) * q, p.y + (A.y * c + B.y * s) * q, p.z + (A.z * c + B.z * s) * q); nor.push(A.x * c + B.x * s, A.y * c + B.y * s, A.z * c + B.z * s); aw.push(i / sides, len, seed, kind); ar.push(q); } });
     const W = sides + 1; for (let k = 0; k < pts.length - 1; k++) for (let i = 0; i < sides; i++) { const o = base + k * W + i; idx.push(o, o + 1, o + W, o + 1, o + W + 1, o + W); }
-    if (cap) { T.subVectors(pts[pts.length - 1], pts[pts.length - 2]).normalize(); const c = pos.length / 3, p = pts[pts.length - 1]; pos.push(p.x, p.y, p.z); nor.push(T.x, T.y, T.z); aw.push(0.5, len, seed, kind); const l = c - W; for (let i = 0; i < sides; i++) { idx.push(l + i, l + i + 1, c); } }
+    if (cap) { T.subVectors(pts[pts.length - 1], pts[pts.length - 2]).normalize(); const c = pos.length / 3, p = pts[pts.length - 1]; pos.push(p.x, p.y, p.z); nor.push(T.x, T.y, T.z); aw.push(0.5, len, seed, kind); ar.push(rad[pts.length - 1]); const l = c - W; for (let i = 0; i < sides; i++) { idx.push(l + i, l + i + 1, c); } }
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   for (let i = -16; i <= 16; i++) {
@@ -40,8 +41,8 @@ export function createPoles(ctx, tex) {
   const c0 = [0.052, 0.047, 0.042]; for (let i = 0; i < poles.length - 1; i++) for (let k = 0; k < 3; k++) { const a = poles[i].at[k], b = poles[i + 1].at[k], L = a.distanceTo(b), sag = L * r.range(0.018, 0.036) + 0.15, n = 14, q = r(); const pt = (x, y, z) => ({ x, y, z, nx: 0, ny: 1, nz: 0 });
     if (q < 0.10) { const e = r() < 0.5 ? a : b, o = e === a ? b : a, pts = [], hl = r.range(4, 6); for (let j = 0; j <= 8; j++) { const t = j / 8, y = e.y - hl * t; pts.push(pt(e.x + (o.x - e.x) / L * (0.5 * Math.sin(t * 2.2)), Math.max(y, groundAt(e.x, e.z) + 0.03), e.z + (o.z - e.z) / L * 0.5 * Math.sin(t * 2.2))); } R.strip(pts, 0.012, 0.012, c0, c0, 0.05, 0.5, 1); continue; }
     const pts = []; for (let j = 0; j <= n; j++) { const t = j / n; pts.push(pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t)); } R.strip(pts, 0.012, 0.012, c0, c0, 0.18, 0.18, 1); }
-  const g = new THREE.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s)); f('position', pos, 3); f('normal', nor, 3); f('aW', aw, 4); g.setIndex(idx); g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, woodMaterial(tex)); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'poles'; mesh.matrixAutoUpdate = false; ctx.scene.add(mesh); mesh.material.side = THREE.DoubleSide; mesh.material.shadowSide = THREE.DoubleSide;
+  const g = new THREE.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s)); f('position', pos, 3); f('normal', nor, 3); f('aW', aw, 4); f('aR', ar, 1); g.setIndex(idx); g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, woodMaterial(tex)); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'poles'; mesh.renderOrder = 60; mesh.matrixAutoUpdate = false; ctx.scene.add(mesh); mesh.material.side = THREE.DoubleSide; mesh.material.shadowSide = THREE.DoubleSide;
   const w0 = R.build(), wg = new THREE.InstancedBufferGeometry(); wg.index = w0.index; for (const k in w0.attributes) wg.setAttribute(k, w0.attributes[k]); for (const [k, v] of [['iA', [0, 0, 0, 0]], ['iB', [0, 0, 0, 1]], ['iC', [1, 1, 1, 0.5]]]) wg.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), 4)); wg.instanceCount = 1;
   const wires = new THREE.Mesh(wg, plantMaterial('lit', ctx.settings.msaa > 0, true)); wires.frustumCulled = false; wires.name = 'wires'; wires.matrixAutoUpdate = false; wires.renderOrder = 70; ctx.scene.add(wires);
   return { mesh, wires, poles };

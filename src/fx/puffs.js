@@ -19,25 +19,33 @@ export const KIND = {
   streamer: { l: L_DUST,   fr: [10, 46], fp: 0.9, gp: 0.8, fi: 0.25, fo: 0.45, drag: 3.0, wind: 1.15, rise: 0.0, er: [0.12, 0.42], soft: 0.5, hug: 0.10, turb: 0.15, axis: 2 },
 };
 const KN = Object.keys(KIND); KN.forEach((k, i) => (KIND[k].id = i)); const KL = KN.map((k) => KIND[k]);
-const ST = 36; // floats per particle
-const X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, S0 = 8, S1 = 9, ROT = 10, RV = 11, AL = 12, CR = 13, CG = 14, CB = 15, KD = 16, SEED = 17, GY = 18, RISE = 19, AX = 20, AY = 21, AZ = 22, STR = 23, EM = 24, WK = 25, FOFF = 26, FLIP = 27, SD = 28, DRAG = 29, SZ = 30, DEP = 31, PRI = 32, ERO = 33, IN = 34, SUN = 35;
+const ST = 38; // floats per particle
+const X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, S0 = 8, S1 = 9, ROT = 10, RV = 11, AL = 12, CR = 13, CG = 14, CB = 15, KD = 16, SEED = 17, GY = 18, RISE = 19, AX = 20, AY = 21, AZ = 22, STR = 23, EM = 24, WK = 25, FOFF = 26, FLIP = 27, SD = 28, DRAG = 29, SZ = 30, DEP = 31, PRI = 32, ERO = 33, IN = 34, SUN = 35, GST = 36;
 export class Puffs {
   constructor(ctx, atlas, rng, space) {
     this.space = space;
-    this.ctx = ctx; this.rng = rng; this.max = Math.round(4200 * ctx.settings.particles) + 300; this.p = new Float32Array(this.max * ST); this.n = 0; this.extra = 260; const cap = this.max + this.extra;
+    this.ctx = ctx; this.rng = rng; this.max = Math.round(4200 * ctx.settings.particles) + 300; this.p = new Float32Array(this.max * ST); this.n = 0; this.extra = 420; const cap = this.max + this.extra;
     this.keys = new Float32Array(cap); this.idx = new Uint32Array(cap); this.tmpI = new Uint32Array(cap); this.cnt = new Uint32Array(1024); this.tr = new Float32Array(this.extra * 20); this.tn = 0; this.wind = new THREE.Vector3(); this.wat = new THREE.Vector3(); this.pp = new THREE.Vector3(); this.tick = 0;
     this.B = instanced(cap, [['iPos', 4], ['iAxis', 4], ['iTex', 4], ['iCol', 4], ['iMisc', 4]]);
-    this.mat = fxMaterial({ uniforms: { tA: { value: atlas.A }, tB: { value: atlas.B }, tM: { value: atlas.M }, mvS: { value: [...atlas.mvScale] }, uScope: { value: 0 } }, vertexShader: VS, fragmentShader: FS });
+    const matO = { uniforms: { tA: { value: atlas.A }, tB: { value: atlas.B }, tM: { value: atlas.M }, mvS: { value: [...atlas.mvScale] }, uScope: { value: 0 } }, vertexShader: VS, fragmentShader: FS }; this.mat = fxMaterial(matO); this.matLow = fxMaterial({ ...matO, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(this.B.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.matrixAutoUpdate = false; ctx.fxScene.add(this.mesh); this.pxArea = 0;
     // everything farther than an active raymarched fireball goes into a second small draw underneath it
     this.B2 = instanced(1400, [['iPos', 4], ['iAxis', 4], ['iTex', 4], ['iCol', 4], ['iMisc', 4]]); this.mesh2 = new THREE.Mesh(this.B2.g, this.mat); this.mesh2.frustumCulled = false; this.mesh2.renderOrder = 14; this.mesh2.matrixAutoUpdate = false; this.mesh2.visible = false; ctx.fxScene.add(this.mesh2); this.splitAt = null;
+    // when a lot of smoke is on screen it is drawn at half resolution into its own target and laid over the picture with a depth aware filter: a quarter of the cost, no halos around trucks and people
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.half = false; this.halfAt = { high: 6, medium: 4, low: 1.6 }[ctx.settings.quality] || 6;
+    this.quads = [[this.mesh, 20], [this.mesh2, 14]].map(([m, order]) => { const sc = new THREE.Scene(); sc.matrixWorldAutoUpdate = false; const c = new THREE.Mesh(m.geometry, this.matLow); c.frustumCulled = false; c.matrixAutoUpdate = false; sc.add(c); const q = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), fxMaterial({ uniforms: { tLow: { value: this.rt.texture }, uLow: { value: new THREE.Vector2(4, 4) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: LOWF }));
+      q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.visible = false; q.onBeforeRender = (r, _s, cam) => this.lowPass(r, cam, sc, q); ctx.fxScene.add(q); return q; });
+  }
+  lowPass(r, cam, sc, q) {
+    const S = this.ctx.pipeline.size, w = Math.max(2, Math.ceil(S.x / 2)), h = Math.max(2, Math.ceil(S.y / 2)), A = this.mat.uniforms.atRes.value, ax = A.x, ay = A.y, old = r.getRenderTarget(), ca = r.getClearAlpha(); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
+    A.set(w, h); r.setRenderTarget(this.rt); r.setClearAlpha(0); r.clear(true, false, false); r.render(sc, cam); r.setClearAlpha(ca); r.setRenderTarget(old); A.set(ax, ay); q.material.uniforms.uLow.value.set(w, h);
   }
   /** Spawn one particle; returns its base offset in this.p (or -1 when full). Colours are linear albedo. pri 0 = ambient (dropped first), 1 = normal, 2 = important. */
   add(kind, x, y, z, vx, vy, vz, s0, s1, life, alpha, r, g, b, pri = 1) {
     const lim = pri === 0 ? this.max * 0.72 : pri === 1 ? this.max * 0.94 : this.max; if (this.n >= lim) { if (pri < 2) return -1; if (this.n >= this.max) return -1; }
     const p = this.p, o = this.n++ * ST, R = this.rng, K = KIND[kind];
     p[o + X] = x; p[o + Y] = y; p[o + Z] = z; p[o + VX] = vx; p[o + VY] = vy; p[o + VZ] = vz; p[o + AGE] = 0; p[o + LIFE] = life; p[o + S0] = s0; p[o + S1] = s1; p[o + ROT] = K.axis ? 0 : R() * 6.2832; p[o + RV] = (R() - 0.5) * 0.22; p[o + AL] = alpha; p[o + CR] = r; p[o + CG] = g; p[o + CB] = b;
-    p[o + KD] = K.id; p[o + SEED] = R(); p[o + GY] = heightAt(x, z); p[o + RISE] = K.rise; p[o + AX] = 0; p[o + AY] = K.axis ? 1 : 0; p[o + AZ] = 0; p[o + STR] = 1; p[o + EM] = 0; p[o + WK] = K.wind; p[o + FOFF] = 0; p[o + FLIP] = R() < 0.5 ? -1 : 1; p[o + SD] = 0; p[o + DRAG] = K.drag; p[o + SZ] = s0; p[o + PRI] = pri; p[o + ERO] = 0; p[o + SUN] = this.space.sun(x, y, z); p[o + IN] = this.space.indoors(x, y, z, p[o + GY]) ? this.space.roofAt(x, z) : 0; if (p[o + IN]) { p[o + GY] = this.floor(x, y, z); p[o + LIFE] = Math.min(life, 9); } return o;
+    p[o + KD] = K.id; p[o + SEED] = R(); p[o + GY] = heightAt(x, z); p[o + RISE] = K.rise; p[o + AX] = 0; p[o + AY] = K.axis ? 1 : 0; p[o + AZ] = 0; p[o + STR] = 1; p[o + EM] = 0; p[o + WK] = K.wind; p[o + FOFF] = 0; p[o + FLIP] = R() < 0.5 ? -1 : 1; p[o + SD] = 0; p[o + DRAG] = K.drag; p[o + SZ] = s0; p[o + PRI] = pri; p[o + ERO] = 0; p[o + GST] = -1; p[o + SUN] = this.space.sun(x, y, z); p[o + IN] = this.space.indoors(x, y, z, p[o + GY]) ? this.space.roofAt(x, z) : 0; if (p[o + IN]) { p[o + GY] = this.floor(x, y, z); p[o + LIFE] = Math.min(life, 9); } return o;
   }
   floor(x, y, z) { return this.ctx.solids ? this.ctx.solids.floorAt(x, z, y, 0.3) : heightAt(x, z); }
   axis(o, x, y, z, stretch = 1) { if (o >= 0) { const p = this.p; p[o + AX] = x; p[o + AY] = y; p[o + AZ] = z; p[o + STR] = stretch; } return o; }
@@ -54,7 +62,7 @@ export class Puffs {
       const K = KL[p[o + KD]], u = p[o + AGE] / life, s = p[o + S0] + (p[o + S1] - p[o + S0]) * Math.pow(u, K.gp); p[o + SZ] = s;
       if (((i + 5) & 15) === slice) p[o + SUN] += (this.space.sun(p[o + X], p[o + Y], p[o + Z]) - p[o + SUN]) * 0.6;
       if ((i & 15) === slice && K.hug > -1) { const g = heightAt(p[o + X], p[o + Z]), r = this.space.roofAt(p[o + X], p[o + Z]); p[o + IN] = r && p[o + Y] - g < r ? r : 0; p[o + GY] = r ? this.floor(p[o + X], p[o + Y], p[o + Z]) : g; }
-      const inn = p[o + IN], ab = Math.max(0, p[o + Y] - p[o + GY]), gust = W.gustAt(t, p[o + X], p[o + Z]), wk = (inn ? 0.06 : 1) * p[o + WK] * base * gust * Math.min(1.35, 0.42 + 0.21 * Math.log(1 + ab * 2)), sd = p[o + SEED] * 40, a = p[o + AGE], tb = K.turb * (0.4 + 0.12 * wk);
+      const inn = p[o + IN], ab = Math.max(0, p[o + Y] - p[o + GY]), gust = p[o + GST] < 0 || (i & 7) === (slice & 7) ? (p[o + GST] = W.gustAt(t, p[o + X], p[o + Z])) : p[o + GST], wk = (inn ? 0.06 : 1) * p[o + WK] * base * gust * Math.min(1.35, 0.42 + 0.21 * Math.log(1 + ab * 2)), sd = p[o + SEED] * 40, a = p[o + AGE], tb = K.turb * (0.4 + 0.12 * wk);
       const tx = wd.x * wk + tb * Math.sin(a * 1.1 + sd * 3.1), tz = wd.z * wk + tb * Math.cos(a * 0.9 + sd * 5.3), ty = p[o + RISE] * (K.id === KIND.smoke.id ? 1 / (1 + a * 0.028) : 1 - u * 0.7) + tb * 0.45 * Math.sin(a * 1.4 + sd * 7.7), e = 1 - Math.exp(-p[o + DRAG] * dt);
       p[o + VX] += (tx - p[o + VX]) * e; p[o + VY] += (ty - p[o + VY]) * e; p[o + VZ] += (tz - p[o + VZ]) * e; p[o + X] += p[o + VX] * dt; p[o + Y] += p[o + VY] * dt; p[o + Z] += p[o + VZ] * dt; p[o + ROT] += p[o + RV] * dt * (1 - u);
       if (K.hug > -1) { const lo = p[o + GY] + s * K.hug; if (p[o + Y] < lo) { p[o + Y] = lo; if (p[o + VY] < 0) p[o + VY] = 0; } }
@@ -80,7 +88,7 @@ export class Puffs {
       out[q + 8] = Math.min(62.99, K.fr[0] + (K.fr[1] - K.fr[0]) * Math.pow(u, K.fp) + p[o + FOFF]); if (K.em === 1) out[q + 8] = (p[o + SEED] * 64 + p[o + AGE] * 26) % 64; out[q + 9] = K.l; out[q + 10] = p[o + FLIP] * (1 + p[o + SUN]); out[q + 11] = K.er[0] + (K.er[1] - K.er[0]) * u + p[o + ERO]; out[q + 12] = p[o + CR]; out[q + 13] = p[o + CG]; out[q + 14] = p[o + CB]; out[q + 15] = al;
       out[q + 16] = K.em ? p[o + EM] * (K.em === 1 ? fo : (1 - u) * (1 - u)) : p[o + EM]; if (K.em === 2) out[q + 15] *= 1 - u; out[q + 17] = p[o + SD] > 0 ? p[o + SD] : Math.max(0.02, K.soft * s); out[q + 18] = p[o + SEED]; out[q + 19] = K.em === 1 ? 2 : K.axis === 1 ? 1 : 0; k++;
     }
-    if (sd >= 0) { far = k; k = 0; } this.drawn = k + far; this.B.commit(k); this.mesh.visible = k > 0; this.B2.commit(far); this.mesh2.visible = far > 0; this.tn = 0;
+    if (sd >= 0) { far = k; k = 0; } this.drawn = k + far; this.B.commit(k); this.B2.commit(far); this.tn = 0; const hf = (this.half = !!this.ctx.pipeline?.size && area > this.halfAt * (this.half ? 0.7 : 1)); this.mesh.visible = !hf && k > 0; this.mesh2.visible = !hf && far > 0; this.quads[0].visible = hf && k > 0; this.quads[1].visible = hf && far > 0;
   }
   sort(m) { // radix (2 passes of 10 bits) on log depth; stable, allocation free
     const K = this.keys, I = this.idx, T = this.tmpI, C = this.cnt, q = this.q ||= new Uint32Array(K.length), n = this.n + this.tn; for (let i = 0; i < m; i++) q[I[i] < n ? i : i] = Math.min(1048575, Math.max(0, Math.log2(Math.max(0.05, K[i]) * 20) * 65000)) | 0; const S = this.s1 ||= new Uint32Array(K.length), Q2 = this.q2 ||= new Uint32Array(K.length);
@@ -133,10 +141,18 @@ void main() {
   vec3 P = vec3(A.r, A.b, B.r), N = vec3(A.g, A.a, B.g);
   float lm = dot(vW1, P) + dot(vW2, N); lm *= 1.0 + det * (n2 - 0.6) * 0.5;
   vec3 lit = atSunCol * lm * 0.40 * (0.10 + 0.90 * vT.w) + vAmbA * (P.y * 0.8 + P.z * 0.5) + vAmbB * (P.x + N.x) + fxLightCol * (dot(vFl1, P) + dot(vFl2, N)) * 0.32;
-  vec3 col = vCol.rgb * lit; vec3 em = vec3(0.0); float e = vM.x;
+  if (vM.x < -0.5) lit = mix(vAmbA * 0.9 + vAmbB, lit, fxGroundLit()); vec3 col = vCol.rgb * lit; vec3 em = vec3(0.0); float e = vM.x;
   if (e > 0.0) {
     if (vT.y > 2.5) { float hh = B.b; em = fxFire(clamp(hh * (0.66 + 0.56 * n2) , 0.0, 1.05)) * e * (vCol.a * clamp((sz - vZ + soft) / soft, 0.0, 1.0)); al *= 0.55; float cut = smoothstep(0.0, 0.10, hh - er * 0.4); em *= cut; al *= cut; }
     else { float hh = clamp(a * (0.35 + 0.75 * B.r) * (0.55 + 0.75 * n2), 0.0, 1.2); em = fxFire(hh * min(1.25, 0.55 + 0.45 * e)) * e * vCol.a; al *= 0.5; }
   }
   gl_FragColor = vec4((col * vTr + vHz) * al + em * vTr, al);
+}`;
+
+const LOWF = FX_GLSL + /* glsl */`
+varying vec2 vUv; uniform highp sampler2D tLow; uniform vec2 uLow;
+void main() {
+  highp vec2 t = vUv * uLow - 0.5, b = floor(t), f = t - b; highp float z = fxHasDepth > 0.5 ? atmosViewZ(textureLod(fxDepth, vUv, 0.0).r) : 1.0, sw = 0.0; vec4 c = vec4(0.0);
+  for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1), float(i >> 1)); highp vec2 u = (clamp(b + o, vec2(0.0), uLow - 1.0) + 0.5) / uLow; vec2 m = mix(1.0 - f, f, o); highp float zz = fxHasDepth > 0.5 ? atmosViewZ(textureLod(fxDepth, u, 0.0).r) : 1.0; float w = m.x * m.y * exp(-min(abs(zz - z) / (0.02 * z + 0.05), 30.0)) + 1e-5; c += textureLod(tLow, u, 0.0) * w; sw += w; }
+  c /= sw; if (c.a < 0.002 && c.r < 0.002) discard; gl_FragColor = c;
 }`;

@@ -3,7 +3,7 @@ import { Rig, BONES, BONE_INDEX as BI } from './rig.js';
 import { makeStubMesh } from './stubHuman.js';
 import { loadWeapons } from './outfits/weapons.js';
 import { loadParts, Builder, strapPart, fromGeometry, surfaceMatrix, torsoW } from './outfits/geo.js';
-import { clothMaterial, skinMaterial, foliageMaterial, depthMaterial } from './outfits/materials.js';
+import { aerialMaterial, clothMaterial, skinMaterial, foliageMaterial, depthMaterial } from './outfits/materials.js';
 import { variant, makeWarp, PLAYER, COUNT } from './outfits/variants.js';
 import { growGhillie } from './outfits/ghillie.js';
 import { loadScans, scanFactory, scanPlayer, PLAYER_BASE } from './outfits/scans.js';
@@ -16,12 +16,14 @@ const onArm = (x, y, z) => (Math.abs(x) - A0.x) * D45.x + (y - A0.y) * D45.y;
 
 export default async function init(ctx) {
   const weapons = await loadWeapons(ctx).catch((e) => { console.warn('weapons failed', e); return null; }); let lib = null, tex = null;
-  try {
-    const old = ctx.params?.has('oldpeople'), t = (f, srgb, rep = false, an = 8) => ctx.assets.texture('human/' + f, { srgb, repeat: rep, aniso: an, max: old ? 0 : /foliage/.test(f) ? (ctx.settings?.phone ? 1024 : 0) : 128 });
-    const [l, n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm] = await Promise.all([loadParts(ctx), t('cloth0_normal.jpg'), t('cloth1_normal.jpg'), t('cloth0_mask.jpg'), t('cloth1_mask.jpg'), t('weave.webp', false, true), t('crumple.webp', false, true), t('camo.webp', false, true), t('check.webp', false, true), t('foliage.webp', true), t('hair.webp', false, true), t('skin_albedo.jpg', true), t('skin_normal.jpg'), t('skin_mask.jpg')]);
-    lib = l; tex = { n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm };
-  } catch (e) { console.warn('human assets missing, using stand-ins:', String(e).slice(0, 200)); }
   const all = new Set(); let person = null, hero = null; if (!ctx.params?.has('oldpeople')) try { const b = await loadScans(ctx); person = scanFactory(ctx, b); const [s] = await loadScans(ctx, PLAYER_BASE); hero = scanPlayer(ctx, s, b.find((x) => x.name === 'man3')); } catch (e) { console.warn('people missing, using the older bodies:', String(e.stack || e).slice(0, 300)); }
+  try {
+    const t = (f, srgb, rep = false, an = 8) => ctx.assets.texture('human/' + f, { srgb, repeat: rep, aniso: an });
+    if (hero) { tex = { foliage: await ctx.assets.texture('human/foliage.webp', { srgb: true, repeat: false, aniso: 8, max: ctx.settings?.phone ? 1024 : 0 }) }; lib = { parts: {}, outer: null }; } // the older bodies and their 150 MB of textures stay on the server
+    else {
+      const [l, n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm] = await Promise.all([loadParts(ctx), t('cloth0_normal.jpg'), t('cloth1_normal.jpg'), t('cloth0_mask.jpg'), t('cloth1_mask.jpg'), t('weave.webp', false, true), t('crumple.webp', false, true), t('camo.webp', false, true), t('check.webp', false, true), t('foliage.webp', true), t('hair.webp', false, true), t('skin_albedo.jpg', true), t('skin_normal.jpg'), t('skin_mask.jpg')]);
+      lib = l; tex = { n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm }; }
+  } catch (e) { console.warn('human assets missing, using stand-ins:', String(e).slice(0, 200)); }
   const make = lib ? factory(ctx, lib, tex, hero) : null;
   const humans = {
     count: COUNT, list: all, lib, weaponMaterials: weapons,
@@ -35,6 +37,8 @@ export default async function init(ctx) {
     },
   };
   ctx.humans = humans;
+  // the level of detail follows the size on the screen at the moment of drawing
+  humans.preRender = () => { const c = ctx.camera, e = c.matrixWorld.elements, k = (ctx.pipeline?.size.y || innerHeight) / (2 * Math.tan(c.fov * Math.PI / 360)) * (ctx.shed >= 2 ? .75 : 1); for (const h of all) h.pick?.(e[12], e[13], e[14], k); };
   if (ctx.params?.has('lineup')) return Object.assign(humans, await lineup(ctx, humans));
   return humans;
 }
@@ -116,10 +120,10 @@ function factory(ctx, { parts, outer }, tex, hero = null) {
   return function create(role, vi) {
     const player = role === 'player', v = player ? PLAYER : variant(vi), key = player ? 'player' : v.id, rig = new Rig(); rig.root.name = 'human-' + key;
     if (!cache.has(key)) cache.set(key, {}); const geos = cache.get(key), P = v.pal, blank = [.1, .1, .1];
-    const u = { uSway: { value: new THREE.Vector4() }, uFlut: { value: new THREE.Vector4(.01, 0, 0, 0) }, uDust: { value: new THREE.Vector4(.30, .225, .140, player ? .34 : .50) }, uWear: { value: new THREE.Vector4(v.fade, v.sweat, v.dirt, 1) }, uA: { value: [] }, uB: { value: [] }, uC: { value: [] }, uTone: { value: new THREE.Vector4(...v.tone) }, uHairC: { value: new THREE.Vector4(...v.hair, 1) }, uHairK: { value: new THREE.Vector4(v.beard === 'stubble' ? .55 : v.beard === 'moustache' ? .42 : .86, .95, 1.4, 15) }, uPaint: { value: new THREE.Vector4(v.paint || 0, 0, 0, 0) } };
+    const u = { ...(player && hero ? hero.sway : { uSway: { value: new THREE.Vector4() }, uFlut: { value: new THREE.Vector4(.01, 0, 0, 0) } }), uDust: { value: new THREE.Vector4(.30, .225, .140, player ? .34 : .50) }, uWear: { value: new THREE.Vector4(v.fade, v.sweat, v.dirt, 1) }, uA: { value: [] }, uB: { value: [] }, uC: { value: [] }, uTone: { value: new THREE.Vector4(...v.tone) }, uHairC: { value: new THREE.Vector4(...v.hair, 1) }, uHairK: { value: new THREE.Vector4(v.beard === 'stubble' ? .55 : v.beard === 'moustache' ? .42 : .86, .95, 1.4, 15) }, uPaint: { value: new THREE.Vector4(v.paint || 0, 0, 0, 0) } };
     const set = (i, p, scale, rough) => { u.uA.value[i] = row(p.a, p.m); u.uB.value[i] = row(p.b, scale); u.uC.value[i] = row(p.c, rough); }, one = (c) => ({ m: 0, a: c, b: c, c }); for (let i = 0; i < 12; i++) set(i, one(blank), 32, .9);
     set(TOP, P.top, 40, .93); set(LEGS, P.legs, 40, .94); set(HEADC, P.head, 32, .95); set(SECOND, P.second, 30, .95); set(WEB, one(P.web), 22, .92); set(LEATHER, one(P.boots), 60, .70); set(SOLE, one([.035, .032, .028]), 60, .82); set(HARD, one(player ? [.030, .030, .026] : [.20, .125, .045]), 60, player ? .55 : .42); set(LACE, one(P.boots.map((c) => c * 1.25 + .02)), 60, .92);
-    const mats = { cloth: clothMaterial(tex, u), skin: skinMaterial(tex, u), leaf: player ? foliageMaterial(tex, u) : null }, dm = { cloth: depthMaterial(tex, u, 'cloth'), skin: depthMaterial(tex, u, 'skin'), leaf: player ? depthMaterial(tex, u, 'leaf') : null };
+    const mats = { cloth: tex.n0 ? clothMaterial(tex, u) : aerialMaterial(u), skin: tex.sa ? skinMaterial(tex, u) : null, leaf: player ? foliageMaterial(tex, u) : null }, dm = { cloth: depthMaterial(tex, u, 'cloth'), skin: depthMaterial(tex, u, 'skin'), leaf: player ? depthMaterial(tex, u, 'leaf') : null };
     const lods = [null, null, null]; let cur = -1, leafMesh = null, tris = [0, 0, 0];
     const mk = (geo, kind, l) => { const m = new THREE.SkinnedMesh(geo, mats[kind]); m.name = `${key}-${kind}${l}`; m.castShadow = m.receiveShadow = true; m.frustumCulled = true; m.customDepthMaterial = dm[kind]; rig.root.add(m); m.bind(rig.skeleton, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 1.7); m.computeBoundingSphere = () => {}; rig.meshes.push(m); m.visible = false; tris[l] += geo.index.count / 3; return m; };
     const ensure = (l) => { if (lods[l]) return lods[l]; if (player && hero) return (lods[l] = heroParts(l)); let g = geos[l]; if (!g) { const cb = cloth(v, l, player); g = geos[l] = { cloth: cb.build(), skin: skin(v, l).build() }; if (player) g.leaf = ghillie(cb, l).build(); } const r = [mk(g.cloth, 'cloth', l), mk(g.skin, 'skin', l)]; if (g.leaf) { leafMesh = mk(g.leaf, 'leaf', l); r.push(leafMesh); } lods[l] = r; return r; };

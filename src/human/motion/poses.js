@@ -29,6 +29,7 @@ const defs = {
     kxL: 1, kyL: -0.75, kzL: 0, kxR: -1, kyR: -0.75, kzR: 0, elbowDown: 1, exL: 1, eyL: -0.3, ezL: 0.1, exR: -1, eyR: -0.3, ezR: 0, tilt: 1 },
   // seated: root is placed so the hips rest on the seat; feet are carried by the platform
   sit: { hy: 0.42, hz: 0, ppitch: -9, cpitch: 9, fxL: 0.17, fzL: 0.36, fyawL: 13, fxR: -0.15, fzR: 0.42, fyawR: -10, kxL: 0.25, kyL: 0.8, kxR: -0.2, kyR: 0.8, kzL: 0.6, kzR: 0.6 },
+  bench: { hy: 0.53, hz: -0.42, ppitch: -4, cpitch: 15, hpitch: 2, fxL: 0.17, fzL: 0.06, fyawL: 14, fxR: -0.16, fzR: 0.0, fyawR: -12, kxL: 0.25, kyL: 0.5, kzL: 1, kxR: -0.22, kyR: 0.5, kzR: 1 }, // on a bench or crate: feet stay on the ground in front of it
   sitOut: { hy: 0.42, hz: 0, ppitch: -6, cpitch: 7, fxL: 0.17, fzL: 0.57, fyawL: 12, fpitchL: -16, fxR: -0.15, fzR: 0.54, fyawR: -9, fpitchR: -20, kxL: 0.2, kxR: -0.15 },
   drive: { hy: 0.30, hz: 0, ppitch: -16, cpitch: -9, hpitch: 2, fxL: 0.15, fzL: 0.50, fyawL: 8, fpitchL: 24, fxR: -0.10, fzR: 0.56, fyawR: -6, fpitchR: 30, kxL: 0.3, kyL: 1, kzL: 0.3, kxR: -0.2, kyR: 1, kzR: 0.3 },
   gunner: { hy: 0.915, hz: -0.02, ppitch: 7, cpitch: 11, hpitch: 2, fxL: 0.17, fzL: 0.13, fyawL: 10, fxR: -0.18, fzR: -0.15, fyawR: -26, exL: 0.9, eyL: -0.5, exR: -0.9, eyR: -0.5 },
@@ -49,6 +50,8 @@ const SEG = {
   'crouch>stand': { dur: 0.5, path: [], feet: [[1, 0.06, 0.3, 0.04], [0, 0.2, 0.3, 0.05]] },
   'stand>kneel': { dur: 0.72, path: [[0.3, 'crouch', 0.62]], feet: [[0, 0, 0.34, 0.07], [1, 0.16, 0.34, 0.06]] },
   'kneel>stand': { dur: 0.78, path: [[0.38, 'crouch', 0.7]], feet: [[1, 0.24, 0.36, 0.06], [0, 0.5, 0.3, 0.05]] },
+  'stand>bench': { dur: 1.0, path: [[0.5, 'crouch', 0.5]], feet: [[0, 0.05, 0.34, 0.05], [1, 0.34, 0.34, 0.05]] },
+  'bench>stand': { dur: 0.9, path: [[0.42, 'crouch', 0.6]], feet: [[1, 0.36, 0.34, 0.05], [0, 0.56, 0.3, 0.05]] },
   'crouch>kneel': { dur: 0.42, path: [], feet: [[0, 0, 0.26, 0.05], [1, 0.08, 0.28, 0.05]] },
   'kneel>crouch': { dur: 0.42, path: [], feet: [[1, 0.06, 0.3, 0.05], [0, 0.14, 0.26, 0.05]] },
   'kneel>prone': { dur: 0.94, path: [[0.32, 'fours', 1], [0.64, 'low', 1]], feet: [[0, 0.12, 0.30, 0.09, 'fours'], [1, 0.02, 0.24, 0.02, 'fours'], [1, 0.36, 0.40, 0.02], [0, 0.46, 0.44, 0.02]] },
@@ -89,6 +92,7 @@ export const HOLDS = {
   rpg:    { p: [-0.135, -0.135, 0.225], r: [34, -46, 6] },     // launcher across the chest, rocket up
   sit:    { p: [-0.135, -0.315, 0.275], r: [66, -14, 6] },
   sling:  { p: [0.02, 0.02, -0.180], r: [100, 62, 90] },       // on the back, muzzle down
+  high:   { p: [-0.105, -0.150, 0.215], r: [24, -62, 6] },     // against a wall: muzzle up, gun close to the chest
   crawl:  { p: [-0.10, 0.27, 0.13], r: [38, -52, 10] },
   hand:   { p: [-0.29, -0.33, 0.13], r: [10, 26, 4] },         // one-handed, right side
 };

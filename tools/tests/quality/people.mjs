@@ -1,0 +1,6 @@
+// One man at every level of detail side by side at the same size, to compare colour and shape. node tools/shot.mjs tools/tests/quality/people.mjs --q high --w 900 --h 620 --url "?mods=world,humans&lineup=1&who=0,1,2,3,4,5"
+import { maker } from './lib.mjs';
+export default async (T) => { const { ev } = T, s = maker(T, process.env.DIR || 'people'); await ev(() => { window.stat = () => ({ prog: game.renderer.info.programs.length, tri: game.renderer.info.render.triangles }); game.advance(.2); });
+  const at = (i, d, y, fov, a = -.5) => ev(([i, d, y, fov, a]) => { const h = game.lineup[i + 1], p = h.root.position; game.freeCam = true; const c = game.camera; c.position.set(p.x + Math.sin(a) * d, p.y + y + .1, p.z + Math.cos(a) * d); c.lookAt(p.x, p.y + y, p.z); c.fov = fov; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }, [i, d, y, fov, a]);
+  for (const i of (process.env.WHO || '0,1,2,3,4,5').split(',').map(Number)) { await at(i, 3.2, .95, 36); for (const l of (process.env.LV || '0,1,2,3,4').split(',').map(Number)) await s(`p${i}_l${l}`, ([i, l]) => { const h = game.lineup[i + 1]; for (const q of game.lineup) if (q) q.root.visible = q === h; h.auto = false; h.show(l); }, [i, l], { draws: 1 }); }
+};

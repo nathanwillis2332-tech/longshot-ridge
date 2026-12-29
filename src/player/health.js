@@ -16,19 +16,19 @@ export class Health {
     for (const [part, f, y, r] of parts) { const x = p.pos.x + s * f - o.x, yy = p.pos.y + y - o.y, z = p.pos.z + c * f - o.z, b = x * d.x + yy * d.y + z * d.z; if (b < 0 || b > max + r) continue; const q = x * x + yy * yy + z * z - b * b; if (q > r * r) continue; const t = Math.max(0, b - Math.sqrt(r * r - q)); if (t <= max && (!best || t < best.t)) best = { t, part }; }
     if (!best) return null; const pt = V().copy(d).multiplyScalar(best.t).add(o); return { t: best.t, point: pt, normal: V().copy(d).negate(), surface: 'cloth', owner: this.p, part: best.part, pass: 0, onHit: (i) => { if (i.shooter === 'player') return; const e = i.shooter, k = clamp((i.speed || 700) / 700, 0.45, 1.1), b = i.bullet || {}; this.damage({ amount: (i.damage ?? b.damage ?? H[best.part] ?? H.torso) * (i.damage ?? b.damage ? 1 : k * (b.kind === 'mounted' ? H.mounted : 1)), from: b.from || e?.pos || V().copy(pt).addScaledVector(d, -50), part: best.part, dir: i.dir }); } };
   }
-  damage({ amount = H.torso, from = null, part = 'torso', dir = null }) {
-    const p = this.p, ctx = this.ctx; if (p.dead || !(amount > 0)) return; const D = dir ? V().copy(dir) : from ? V().subVectors(p.pos, from).setY(0) : V().set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).negate(); if (D.lengthSq() < 1e-6) D.set(0, 0, 1); D.normalize();
+  damage({ amount = H.torso, from = null, part = 'torso', dir = null, blast = false }) {
+    const p = this.p, ctx = this.ctx; if (p.dead || !(amount > 0)) return; amount *= ctx.settings?.rule?.hurt ?? 1; const D = dir ? V().copy(dir) : from ? V().subVectors(p.pos, from).setY(0) : V().set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).negate(); if (D.lengthSq() < 1e-6) D.set(0, 0, 1); D.normalize();
     if (!this.god) p.health = Math.max(0, p.health - amount); this.sinceHit = 0; const k = clamp(amount / 40, 0.35, 1.3), rel = Math.atan2(-(-D.x * Math.cos(p.yaw) + D.z * Math.sin(p.yaw)), -(D.x * Math.sin(p.yaw) + D.z * Math.cos(p.yaw))); // where it came from: 0 = ahead, + = right
     this.hits.push({ t: 0, k, a: rel }); if (this.hits.length > 4) this.hits.shift(); this.dull = Math.min(1, this.dull + 0.5 * k);
-    const q = p.camera.punch; q.vx += Math.sin(rel) * 0.85 * k; q.vy += (Math.cos(rel) > 0 ? 0.7 : -0.5) * k; q.vr += (Math.sin(rel) || 0.5) * 0.6 * k; p.camera.shake = Math.max(p.camera.shake, 0.34 * k); p.flinch = { t: 0, a: 0.9 * k, s: Math.sin(rel) > 0 ? -1 : 1, up: 0.9 }; p.physio.suppress = clamp(p.physio.suppress + 0.7 * k); p.controller.stagger = Math.max(p.controller.stagger, 0.42 * k); p.vel.addScaledVector(D, 0.9 * k).setY(0);
+    const q = p.camera.punch; q.vx += Math.sin(rel) * 0.9 * k; q.vy += (Math.cos(rel) > 0 ? 0.72 : -0.54) * k; q.vr += (Math.sin(rel) || 0.5) * 0.66 * k; p.camera.shake = Math.max(p.camera.shake, 0.46 * k); /* felt as its square: 0.6 of what it was */ p.flinch = { t: 0, a: 0.84 * k, s: Math.sin(rel) > 0 ? -1 : 1, up: 0.9 }; p.physio.suppress = clamp(p.physio.suppress + 0.7 * k); p.controller.stagger = Math.max(p.controller.stagger, 0.42 * k); p.vel.addScaledVector(D, 0.9 * k).setY(0);
     p.animator?.play?.('hit', { part, dir: D, force: 0.5 * k, bone: part === 'head' ? 'head' : part === 'leg' ? 'thighL' : part === 'arm' ? 'upperArmL' : 'chest' }); ctx.audio?.setMuffle?.(this.dull);
-    ctx.events.emit('player:hit', { amount, from, part, health: p.health, dir: D, angle: rel }); if (p.health <= 0) this.die(D, k, part);
+    ctx.events.emit('player:hit', { amount, from, part, health: p.health, dir: D, angle: rel }); if (p.health <= 0) this.die(D, k, part, from, blast);
   }
   /** Ears after something loud and close: dull for a few seconds. */
   deafen(k) { this.dull = Math.max(this.dull, k); this.ears = Math.max(this.ears || 0, 1.2 + 4.5 * k); this.ctx.audio?.setMuffle?.(this.dull); }
   heal(n = H.dressing) { const p = this.p; if (p.dead || p.health >= H.max) return false; p.health = Math.min(H.max, p.health + n); this.ctx.audio?.play?.('cloth', { pos: p.pos.clone(), gain: 0.7 }); this.ctx.events.emit('player:heal', { amount: n, health: p.health }); return true; }
-  die(dir, k, part) {
-    const p = this.p, ctx = this.ctx; p.dead = { t: 0 }; p.controls = false; ctx.combat?.setScope?.(false, true); ctx.events.emit('player:down', { pos: p.pos.clone() });
+  die(dir, k, part, from = null, blast = false) {
+    const p = this.p, ctx = this.ctx; p.dead = { t: 0, from: from?.clone?.() || null, blast }; p.controls = false; ctx.combat?.setScope?.(false, true); ctx.events.emit('player:down', { pos: p.pos.clone() });
     if (this.Ragdoll && p.animator) try { p.weaponDropped = p.animator.releaseWeapon?.() || null; p.animState.weapon = null; if (p.weaponDropped) ctx.combat?.props?.rifle?.(p.weaponDropped, p.vel); this.rag = new this.Ragdoll(ctx, p.human.rig, { velocity: p.vel.clone(), animator: p.animator, state: p.animState, hitBone: part === 'head' ? 'head' : 'chest', hitPoint: p.pos.clone().setY(p.pos.y + p.eyeH * 0.8), impulse: dir.clone().multiplyScalar(26 * k) }); } catch (e) { console.warn('player ragdoll', e); this.rag = null; }
     ctx.audio?.setMuffle?.(1);
   }

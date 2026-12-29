@@ -13,11 +13,26 @@ function guess() {
   } catch {}
   return 'high';
 }
+/** Small things remembered on this device (lr.*). Private windows and blocked storage simply forget. */
+export const prefs = {
+  get(k, d) { try { const v = localStorage.getItem('lr.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('lr.' + k, JSON.stringify(v)); } catch {} },
+};
+/** spread: how far hostile fire scatters. hurt: share of a hit you take. solve: aim help, the round lands on the dot and a ring shows the lead (combat/aimhelp.js). mark: ticks when a round lands. */
+export const DIFFICULTY = {
+  easy: { label: 'Easy', spread: 1.6, hurt: 0.55, solve: true, mark: true },
+  normal: { label: 'Normal', spread: 1, hurt: 1, solve: true, mark: true },
+  hard: { label: 'Hard', spread: 0.72, hurt: 1.35, solve: false, mark: false },
+};
+/** Where a mission begins. y is the ground there; yaw 0 faces +z (south). */
+export const STARTS = { ridge: { label: 'Ridge', x: 0, z: 26, yaw: Math.PI }, town: { label: 'Town', x: 14, z: -604, yaw: 0.1 } };
+export function setDifficulty(ctx, k, keep = true) { if (!DIFFICULTY[k]) k = 'normal'; const S = ctx.settings; S.difficulty = k; S.rule = DIFFICULTY[k]; if (ctx.enemies) ctx.enemies.difficulty = S.rule.spread; if (keep) { prefs.set('difficulty', k); S.aim = null; prefs.set('aim', null); } ctx.events.emit('settings:difficulty', { id: k }); }
+export function setStart(ctx, k, keep = true) { if (!STARTS[k]) k = 'ridge'; ctx.settings.start = k; if (keep) prefs.set('start', k); }
 /** Phones and tablets: a page that takes too much graphics memory is frozen or thrown out by the system, so every level has a tighter version. */
 export const PHONE = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches));
 const POCKET = { high: { maxPx: 1.7, minPx: 0.8, msaa: 2, shadowSize: 1024, texSize: 1024, particles: 0.65, grass: 0.6, lodBias: 0.8 }, medium: { maxPx: 1.25, minPx: 0.65, msaa: 2, shadowSize: 1024, texSize: 1024, particles: 0.5, grass: 0.45, lodBias: 0.65 }, low: { maxPx: 0.95, minPx: 0.55, shadowSize: 1024, texSize: 512 } };
 export function makeSettings(q) {
   let s = q; try { s ||= localStorage.getItem('lr.quality'); } catch {}
-  if (!P[s]) s = guess();
-  const phone = PHONE || /[?&]phone=1/.test(location.search); return { quality: s, ...P[s], ...(phone ? POCKET[s] : {}), phone, presets: P };
+  if (!P[s]) s = guess(); const U = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search), auto = U.get('auto') === '0' || U.get('bot') === '1', pick = (k, T, d) => { const v = U.get(k) || (auto ? d : prefs.get(k, d)); return T[v] ? v : d; };
+  const difficulty = pick('difficulty', DIFFICULTY, 'normal'); const phone = PHONE || U.get('phone') === '1'; return { quality: s, ...P[s], ...(phone ? POCKET[s] : {}), phone, presets: P, difficulty, rule: DIFFICULTY[difficulty], start: pick('start', STARTS, 'ridge'), aim: U.has('aim') ? U.get('aim') !== '0' : auto ? false : prefs.get('aim', null), aimHelp: U.has('help') ? U.get('help') !== '0' : auto || prefs.get('aimhelp', true), shake: auto ? 1 : +prefs.get('shake', 1) };
 }

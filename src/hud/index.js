@@ -5,7 +5,12 @@ import { drawReticle, drawReadouts, drawLead, drawDrops, hashStep } from './reti
 import { Overlay } from './overlay.js';
 import { GunMenu } from './gunmenu.js';
 import { Touch } from './touch.js';
+import { Compass, bearing, compassWord } from './compass.js';
+import { Marks } from './marks.js';
+import { Guide } from './guide.js';
+import { Summary } from './summary.js';
 import { HOSTILES } from '../world/layout.js';
+import { T } from '../combat/tuning.js';
 import { clamp, smoothstep } from '../core/noise.js';
 const CSS = `
 #ui{position:fixed;inset:0;pointer-events:none;font-family:${FONT};text-transform:uppercase;overflow:hidden}
@@ -23,24 +28,27 @@ const CSS = `
 #ui .end{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:max(13px,2.3vh);letter-spacing:.34em;text-indent:.34em;color:rgba(255,251,243,.92);opacity:0}
 #ui .gun{position:absolute;right:calc(clamp(20px,3.4vw,64px) + env(safe-area-inset-right));bottom:calc(max(10px,3.05vh) + env(safe-area-inset-bottom)*.6);text-align:right;font-size:max(11px,1.72vh);line-height:1;letter-spacing:.15em;white-space:pre;color:rgba(255,251,243,.9);text-shadow:0 0 .35em rgba(42,28,14,.62),0 .06em .14em rgba(30,18,8,.6);transition:opacity .3s}
 #ui .gun span{opacity:.82;margin-right:1.5em}#ui .gun em{font-style:normal;opacity:.8;margin-left:.1em}#ui .gun i{font-style:normal;margin-left:1.5em;opacity:.85}#ui .gun .g{display:inline-block;width:.42em;height:.62em;border-radius:45%;background:currentColor;margin-left:.34em;vertical-align:.02em;opacity:.9}
-@media (max-width:620px) and (orientation:portrait){#ui .gun{bottom:calc(max(10px,3.05vh) + 2.3em + env(safe-area-inset-bottom)*.6)}}
 #ui .count{position:absolute;left:0;right:0;bottom:calc(max(10px,3.05vh) + env(safe-area-inset-bottom)*.6);text-align:center;font-size:max(11.5px,1.98vh);line-height:1;letter-spacing:.185em;text-indent:.185em;color:rgba(255,251,243,.9);text-shadow:0 0 .35em rgba(42,28,14,.62),0 .06em .14em rgba(30,18,8,.6),0 0 1.4em rgba(42,28,14,.32);transition:opacity .16s linear}
+#ui .gun.dry{color:rgb(255,170,152)}
+#ui .why{position:absolute;left:0;right:0;top:calc(50% + 2.6em);text-align:center;font-size:max(12px,1.8vh);letter-spacing:.1em;text-transform:none;color:rgba(255,251,243,.8);opacity:0}
+#ui .pow{position:absolute;left:50%;top:calc(50% + 26px);width:64px;height:2px;margin-left:-32px;background:rgba(255,251,243,.28);box-shadow:0 0 3px rgba(20,14,8,.5);opacity:0}#ui .pow i{position:absolute;inset:0;background:rgba(255,251,243,.95);transform-origin:0 50%}#ui .pow.hot i{background:rgb(255,120,98)}
+@media (orientation:portrait){#ui .count{letter-spacing:.12em;text-indent:.12em}#ui .hp{bottom:calc(max(10px,3.05vh) + 26px + env(safe-area-inset-bottom)*.6)}#ui .gun{bottom:calc(max(10px,3.05vh) + 22px + env(safe-area-inset-bottom)*.6)}#ui .prompt{bottom:calc(max(10px,3.05vh) + 52px + env(safe-area-inset-bottom)*.6)}#ui.touchui .hp{bottom:calc(max(10px,3.05vh) + .62*max(11.5px,1.98vh)*.5 + env(safe-area-inset-bottom)*.6);width:78px}}
 `;
 const _w = new THREE.Vector3(), _p = new THREE.Vector3();
 export class Hud {
   constructor(ctx, combat) {
     this.ctx = ctx; this.c = combat; this.root = document.getElementById('ui') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ui' }));
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    this.eb = this.root.appendChild(Object.assign(document.createElement('div'), { className: 'eb' })); this.cv = this.root.appendChild(document.createElement('canvas')); this.g = this.cv.getContext('2d'); this.cv.style.display = 'none';
-    const mk = (c, p = this.root, t = 'div') => p.appendChild(Object.assign(document.createElement(t), { className: c })); this.smear = mk('smear'); this.hurt = mk('hurt'); this.dot = mk('dot'); this.hp = mk('hp'); this.hpB = mk('', this.hp, 'b'); this.hpI = mk('', this.hp, 'i'); this.pr = mk('prompt'); this.gun = mk('gun'); this.fadeEl = mk('fade'); this.end = mk('end'); this.end.textContent = 'Killed in action'; this.hv = 1; this.ht = 1; this.el = mk('count'); this.sig = ''; this.pending = null; this.fade = 0; this.wind = null; this.checkT = -1;
+    this.eb = this.root.appendChild(Object.assign(document.createElement('div'), { className: 'eb' })); this.cv = this.root.appendChild(document.createElement('canvas')); this.cv.className = 'ret'; this.g = this.cv.getContext('2d'); this.cv.style.display = 'none';
+    const mk = (c, p = this.root, t = 'div') => p.appendChild(Object.assign(document.createElement(t), { className: c })); this.smear = mk('smear'); this.hurt = mk('hurt'); this.dot = mk('dot'); this.hp = mk('hp'); this.hpB = mk('', this.hp, 'b'); this.hpI = mk('', this.hp, 'i'); this.pr = mk('prompt'); this.gun = mk('gun'); this.fadeEl = mk('fade'); this.end = mk('end'); this.end.textContent = 'Killed in action'; this.why = mk('why'); this.pow = mk('pow'); this.powI = mk('', this.pow, 'i'); this.hv = 1; this.ht = 1; this.el = mk('count'); this.sig = ''; this.pending = null; this.fade = 0; this.wind = null; this.checkT = -1;
     this.total = () => ctx.enemies?.list?.length || HOSTILES; this.set(ctx.enemies?.remaining ?? HOSTILES, true);
     ctx.events.on('enemies:remaining', (e) => this.set(e?.n ?? ctx.enemies?.remaining ?? 0)); ctx.events.on('mission:clear', () => this.set(0)); ctx.events.on('resize', () => { this.sig = ''; });
     this.ready = loadFont().then(() => { this.sig = ''; });
-    this.guns = new GunMenu(ctx, combat, this); this.touch = new Touch(ctx, combat, this); this.overlay = new Overlay(ctx, combat, this);
+    this.marks = new Marks(ctx, combat, this); this.compass = new Compass(ctx, combat, this); this.touch = new Touch(ctx, combat, this); this.guide = new Guide(ctx, combat, this); this.sum = new Summary(ctx, combat, this); this.guns = new GunMenu(ctx, combat, this); this.overlay = new Overlay(ctx, combat, this);
   }
   static label(n) { return n <= 0 ? 'Area clear' : n === 1 ? '1 hostile remaining' : `${n} hostiles remaining`; }
   set(n, now) { if (n === this.n && !now) return; const was = this.n; this.n = n; if (now) { this.el.textContent = Hud.label(n); this.el.style.opacity = 1; this.pending = null; } else { this.pending = Hud.label(n); this.fade = 0.16; this.el.style.opacity = 0; } if (n <= 0 && was > 0 && !this.c.cleared) { this.c.cleared = true; } }
-  reset() { this.set(this.ctx.enemies?.remaining ?? this.ctx.enemies?.list?.length ?? HOSTILES, true); this.checkT = 0.4; this.hv = this.ht = 1; this.htT = 0; }
+  reset() { this.set(this.ctx.enemies?.remaining ?? this.ctx.enemies?.list?.length ?? HOSTILES, true); this.checkT = 0.4; this.hv = this.ht = 1; this.htT = 0; for (const m of [this.marks, this.compass, this.guide, this.sum]) m?.reset(); }
   restart() { // soft reset; if a module did not come back to its starting state, reload the page with the same settings
     this.ctx.events.emit('mission:reset', {}); this.set(this.ctx.enemies?.list?.length || HOSTILES, true); this.checkT = 0.35;
   }
@@ -53,7 +61,7 @@ export class Hud {
   _gun(c, hide) {
     const w = c.weapon, A = c.arsenal; if (!w) return; const mode = w.modes.length > 1 && (c.modeT > 0 || w.mode !== w.modes[0]) ? '  ' + w.mode : '', key = `${w.def.name}${mode}|${w.rounds}|${w.reserve}|${A.grenades}`;
     if (key !== this.gkey) { this.gkey = key; const e = this.gun; e.textContent = ''; const add = (t, x) => { const o = document.createElement(t); o.textContent = x; e.appendChild(o); return o; }; add('span', w.def.name + mode); e.appendChild(document.createTextNode(String(w.rounds))); add('em', ' / ' + w.reserve); if (A.grenades > 0) { add('i', ''); for (let k = 0; k < A.grenades; k++) add('u', '').className = 'g'; } }
-    this._css(this.gun, 'opacity', hide ? '0' : '1');
+    const dry = w.rounds === 0; if (dry !== this.dry) { this.dry = dry; this.gun.classList.toggle('dry', dry); } this._css(this.gun, 'opacity', hide ? '0' : '1');
   }
   /** Health line, blows, prompt, aiming dot and the end of the road. */
   _body(dt, hide, W, H) {
@@ -67,16 +75,16 @@ export class Hud {
     const cf = g > 0.02 ? `grayscale(${(0.85 * g).toFixed(2)}) contrast(${(1 - 0.12 * g).toFixed(2)}) brightness(${(1 - 0.10 * g).toFixed(2)})` : ''; if (cf !== this.cf) { this.cf = cf; ctx.canvas.style.filter = cf; }   // colour drains from the picture itself
     // the dot is honest: it sits where the round will go, and only while the rifle is up
     const dk = hide || v.inScope || P.dead ? 0 : smoothstep(0.55, 0.95, v.shoulder) * (1 - smoothstep(0.02, 0.2, v.k)) * (1 - 0.7 * c.recoil.eyebox); css(this.dot, 'opacity', (hide || P.dead ? 0 : v.a > 0.85 && c.weapon?.def.optic === 'dot' ? (v.gun.rl > 0.08 ? 0 : 0.95) : v.a > 0.05 ? 0 : dk).toFixed(2)); css(this.dot, 'transform', v.a > 0.5 ? `translate(${(v.gun.side * -90).toFixed(1)}px,${(v.gun.up * -160).toFixed(1)}px)` : '');
-    const it = c.interact?.text, near = it && !v.inScope && !v.ads && !hide ? (this.touch.on ? 'Tap  ' : 'E  ') + it : ''; this._gun(c, hide || !!P.dead);
+    const it = c.interact?.text, near = it && !v.inScope && !v.ads && !hide ? (this.touch.on ? '' : 'E  ') + it : ''; const gr = c.grenadier, pin = !hide && gr?.state === 'pin'; css(this.pow, 'opacity', pin ? '1' : '0'); if (pin) { css(this.dot, 'opacity', '0.9'); css(this.powI, 'transform', `scaleX(${smoothstep(0, 1, clamp(gr.hold / T.frag.full)).toFixed(3)})`); const hot = gr.hold > T.frag.cook + 1.2; if (hot !== this.hot) { this.hot = hot; this.pow.classList.toggle('hot', hot); } } this._gun(c, hide || !!P.dead);
     const red = !hide && v.a > 0.85 && c.weapon?.def.optic === 'dot' ? 1 : 0; if (red !== this.red) { this.red = red; this.dot.classList.toggle('red', !!red); } if (near && this.pr.textContent !== near) this.pr.textContent = near; css(this.pr, 'opacity', near ? '1' : '0'); css(this.pr, 'pointerEvents', near && this.touch.on ? 'auto' : 'none');
-    const T0 = P.dead ? P.dead.t : -1, f = smoothstep(0.9, 3.3, T0) * 0.95; css(this.fadeEl, 'display', f > 0.001 && !hide ? 'block' : 'none'); css(this.fadeEl, 'opacity', f.toFixed(3)); css(this.end, 'opacity', (hide ? 0 : smoothstep(1.7, 2.5, T0)).toFixed(3)); this.el.style.visibility = T0 > 0.6 ? 'hidden' : ''; void W; void H;
+    const T0 = P.dead ? P.dead.t : -1, f = smoothstep(0.9, 3.3, T0) * 0.95; css(this.fadeEl, 'display', f > 0.001 && !hide ? 'block' : 'none'); css(this.fadeEl, 'opacity', f.toFixed(3)); css(this.end, 'opacity', (hide ? 0 : smoothstep(1.7, 2.5, T0)).toFixed(3)); css(this.why, 'opacity', (hide ? 0 : smoothstep(2.0, 2.8, T0)).toFixed(3)); if (P.dead && this.whyFor !== P.dead) { this.whyFor = P.dead; const f = P.dead.from; this.why.textContent = P.dead.blast ? 'Explosion' : f ? `Shot from ${Math.max(1, Math.round(f.distanceTo(P.pos)))} m, ${compassWord(bearing(f.x - P.pos.x, f.z - P.pos.z))}` : 'Fall'; } this.el.style.visibility = T0 > 0.6 ? 'hidden' : ''; void W; void H;
   }
   update(dt) {
     const { ctx, c } = this, v = c.view, I = ctx.input; if (I.hit('Enter') || I.hit('NumpadEnter')) this.restart();
     if (this.checkT > 0 && (this.checkT -= dt) <= 0) this._verify();
     if (this.pending && (this.fade -= dt) <= 0) { this.el.textContent = this.pending; this.pending = null; this.el.style.opacity = 1; }
     const hide = ctx.freeCam && !ctx.params.has('hud'), W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
-    this._body(dt, hide, W, H);
+    this._body(dt, hide, W, H); this.compass.update(dt, hide); this.marks.update(dt, hide, W, H); this.guide.update(dt, hide); this.sum.update(dt);
     // --- eyepiece shadow
     const rc = c.recoil, d = hide ? 0 : v.dark, e = v.inScope && !hide ? rc.eyebox : 0, fl = v.inScope && !hide ? c.flash || 0 : 0;
     if (d > 0.004 || e > 0.01) {
@@ -84,19 +92,14 @@ export class Hud {
       this.eb.style.background = `${fl > 0.02 ? `radial-gradient(ellipse 70% 62% at 50% 112%,rgba(255,214,150,${(fl * 0.5).toFixed(3)}),rgba(255,190,110,0)),` : ''}radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px,rgba(7,5,4,0) ${r0.toFixed(1)}px,rgba(7,5,4,${(a * 0.55).toFixed(3)}) ${((r0 + r1) / 2).toFixed(1)}px,rgba(5,4,3,${a.toFixed(3)}) ${r1.toFixed(1)}px)`; if (!this.ebOn) { this.eb.style.display = 'block'; this.ebOn = true; }
     } else if (this.ebOn) { this.eb.style.display = 'none'; this.ebOn = false; }
     // --- reticle
-    const on = v.inScope && !hide; if (on !== this.on) { this.on = on; this.cv.style.display = on ? 'block' : 'none'; this.sig = ''; } if (!on) { if (this.ts) { this.ts = ''; this.tel.style.opacity = 0; } this.touch.update(dt); return; }
+    const on = v.inScope && !hide; if (on !== this.on) { this.on = on; this.cv.style.display = on ? 'block' : 'none'; this.sig = ''; } if (!on) { this.touch.update(dt); return; }
     const r = c.range; if (ctx.wind) { ctx.wind.at(_p.copy(v.eye).lerp(c.rangeHit?.point || v.eye, 0.5), _w, 6); this.wind = this.wind || _w.clone(); this.wind.lerp(_w, 1 - Math.exp(-2.5 * dt)); }
     const w = this.wind || _w.set(0, 0, 0), sy = Math.sin(v.yaw), cy = Math.cos(v.yaw), ahead = w.x * sy + w.z * cy, right = -w.x * cy + w.z * sy, ang = Math.round(Math.atan2(right, ahead) * 40) / 40, sp = Math.hypot(w.x, w.z), al = clamp(1 - v.dark * 1.2), fovR = Math.round(v.fov * 2000) / 2000;
     const sig = `${c.weaponId},${W},${H},${dpr},${fovR},${r ? Math.round(r) : 0},${c.elevationMils},${ang},${sp.toFixed(1)},${al.toFixed(2)}${c.help.on ? 'h' : ''}${c.help.lead ? ',' + (c.help.lead.x * 1e4 | 0) + ',' + (c.help.lead.y * 1e4 | 0) : ''}`; if (sig !== this.sig) {
       this.sig = sig; const pw = Math.round(W * dpr), ph = Math.round(H * dpr); if (this.cv.width !== pw || this.cv.height !== ph) { this.cv.width = pw; this.cv.height = ph; } const g = this.g; g.clearRect(0, 0, pw, ph);
       if (al > 0.01) { this.step = drawReticle(g, pw, ph, v.fov, al, c.weaponId); if (c.help.lead) drawLead(g, pw, ph, v.fov, c.help.lead, al); if (!c.help.on) drawDrops(g, pw, ph, v.fov, c.card, c.elevationMils, al); drawReadouts(g, pw, ph, { range: r, elev: c.elevationMils, elevRange: c.card.rangeFor(c.elevationMils), zoom: c.zoom, kind: c.weaponId, step: this.step, windAngle: ang, windSpeed: sp, help: c.help.on, top: this.touch.on, dpr }, al); }
     }
-    this._tell(dt); this.touch.update(dt);
-  }
-  /** Three short lines the first few times somebody looks through the scope. */
-  _tell(dt) {
-    const { c } = this, h = c.help; if (this.tn == null) { try { this.tn = +(localStorage.getItem('lr.told') || 0); } catch { this.tn = 0; } this.tel = document.createElement('div'); this.tel.style.cssText = 'position:absolute;left:clamp(8%,(100vw - 100vh)*.6,24%);right:clamp(8%,(100vw - 100vh)*.6,24%);top:calc(17% + env(safe-area-inset-top));text-align:center;font-size:max(13px,2.1vh);line-height:1.45;letter-spacing:.06em;color:#fffdf6;text-shadow:0 0 5px rgba(12,10,8,.9),0 1px 2px rgba(12,10,8,.8);text-transform:none;transition:opacity .3s;opacity:0'; this.root.append(this.tel); }
-    const s = !h.on || c.view.k < 0.98 ? '' : h.lead ? (this.tl ??= 0) < 14 ? 'He is moving. Put the red dot on the blue ring, then fire.' : '' : this.tn < 6 ? 'Put the red dot on the target and fire. Distance, drop and wind are already set.' : ''; if (h.lead && s) this.tl += dt; if (s && !h.lead) { this.tt = (this.tt || 0) + dt; if (this.tt > 5) { this.tt = 0; this.tn++; try { localStorage.setItem('lr.told', String(this.tn)); } catch {} } } if (s !== this.ts) { this.ts = s; if (s) this.tel.textContent = s; this.tel.style.opacity = s ? 1 : 0; }
+    this.touch.update(dt);
   }
 }
 export { hashStep };

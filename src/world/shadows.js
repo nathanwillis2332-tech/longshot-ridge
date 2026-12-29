@@ -14,13 +14,17 @@ export class SunShadows {
     const r = ctx.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = true;
     // light basis: fixed, so texel snapping is stable
     this.zAxis = SUN_DIR.clone(); this.xAxis = new THREE.Vector3(0, 1, 0).cross(this.zAxis).normalize(); this.yAxis = this.zAxis.clone().cross(this.xAxis);
-    this.lights = []; this.boxes = []; this.due = [];
+    this.lights = []; this.boxes = []; this.due = []; this.limited = [];
     for (let i = 0; i < n; i++) {
       const l = new THREE.DirectionalLight(0xffffff, i ? 0 : 1); l.castShadow = true; l.name = 'sun' + i; l.shadow.mapSize.set(this.size, this.size);
       l.shadow.bias = 0; l.shadow.normalBias = 0; l.shadow.camera.layers.enable(SHADOW_LAYER0 + i);
+      const um = l.shadow.updateMatrices; l.shadow.updateMatrices = (...a) => { this._gate(i); return um.apply(l.shadow, a); }; // three calls this right before it draws the cascade
       ctx.scene.add(l, l.target); this.lights.push(l); this.boxes.push({ x: 0, y: 0, z: 0, hx: 1, hy: 1, hz: 100 });
     }
   }
+  /** Small things: cast only into the cascades up to `max`. */
+  castUpTo(m, max) { this.limited.push([m, max]); }
+  _gate(i) { if (this._gated === i || this._fitting) return; this._gated = i; for (const [m, k] of this.limited) m.castShadow = i <= k; }
   /** Fit cascade i to a light-space box given by world centre + half extents. */
   _fit(i, c, hx, hy, hz) {
     if (this.due[i] === false) return; const l = this.lights[i], q = (v) => Math.pow(1.12, Math.ceil(Math.log(Math.max(v, 0.5)) / Math.log(1.12))); hx = q(hx); hy = q(hy);
@@ -29,16 +33,17 @@ export class SunShadows {
     _p.copy(this.xAxis).multiplyScalar(x).addScaledVector(this.yAxis, y).addScaledVector(this.zAxis, z);
     l.target.position.copy(_p); l.position.copy(_p).addScaledVector(this.zAxis, hz); l.updateMatrixWorld(); l.target.updateMatrixWorld();
     const cam = l.shadow.camera; cam.left = -hx; cam.right = hx; cam.bottom = -hy; cam.top = hy; cam.near = 0; cam.far = 2 * hz; cam.updateProjectionMatrix();
-    l.shadow.updateMatrices(l); shadowUniforms.lrShadowM.value[i].copy(l.shadow.matrix);
-    shadowUniforms.lrShadowP.value[i].set(1 / this.size, Math.max(sx, sy), 1, 1);
+    this._fitting = true; l.shadow.updateMatrices(l); this._fitting = false; shadowUniforms.lrShadowM.value[i].copy(l.shadow.matrix);
+    shadowUniforms.lrShadowP.value[i].set(1 / this.size, Math.max(sx, sy), 1, 1); shadowUniforms.lrShadowQ.value[i].set(0.5 / hx, 0.5 / hy, 0.5 / hz, 0);
     const b = this.boxes[i]; b.x = x; b.y = y; b.z = z; b.hx = hx; b.hy = hy; b.hz = hz;
   }
   /** Is a world sphere inside cascade i's box? (cast distance included because boxes are deep along the light) */
   sees(i, x, y, z, r) { const b = this.boxes[i], X = this.xAxis, Y = this.yAxis; return Math.abs(x * X.x + y * X.y + z * X.z - b.x) < b.hx + r && Math.abs(x * Y.x + y * Y.y + z * Y.z - b.y) < b.hy + r; }
   /** When frames are short (ctx.shed), the wider cascades are redrawn every second or fourth frame and keep their old fit in between. */
   _due(cam) {
-    const sh = this.ctx.shed || 0, n = this.n, jump = !this._ld || cam.fov !== this._lf || _d.dot(this._ld) < 0.9992 || _c.distanceToSquared(this._lc) > 1; this._k = (this._k || 0) + 1; (this._ld ||= new THREE.Vector3()).copy(_d); (this._lc ||= new THREE.Vector3()).copy(_c); this._lf = cam.fov;
-    for (let i = 0; i < n; i++) { const every = !i || !sh ? 1 : i === n - 1 && n > 2 ? (sh > 2 ? 6 : 4) : 2, due = every === 1 || (this._k + i) % every === 0 || (cam.fov < 16 && jump) || (this._k < 4); const s = this.lights[i].shadow; s.autoUpdate = false; s.needsUpdate = due; this.due[i] = due; }
+    const sh = this.ctx.shed || 0, n = this.n, jump = !this._ld || cam.fov !== this._lf || _d.dot(this._ld) < Math.cos(Math.min(0.04, cam.fov * 0.0021)) || _c.distanceToSquared(this._lc) > 1; this._k = (this._k || 0) + 1; (this._ld ||= new THREE.Vector3()).copy(_d); (this._lc ||= new THREE.Vector3()).copy(_c); this._lf = cam.fov;
+    for (let i = 0; i < n; i++) { const every = !i || !sh ? 1 : cam.fov < 16 ? 2 : i === n - 1 && n > 2 ? (sh > 2 ? 6 : 4) : 2, // through the scope a driving truck would visibly run away from a shadow that is four frames old
+      due = every === 1 || (this._k + i) % every === 0 || (cam.fov < 16 && jump) || (this._k < 4); const s = this.lights[i].shadow; s.autoUpdate = false; s.needsUpdate = due; this.due[i] = due; }
   }
   update(cam, focus) {
     const n = this.n, t = Math.tan(cam.fov * Math.PI / 360), P = this.ctx.player, e = cam.matrixWorld.elements; _d.set(-e[8], -e[9], -e[10]); _c.set(e[12], e[13], e[14]); this._due(cam);

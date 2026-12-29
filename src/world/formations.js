@@ -1,6 +1,6 @@
 // Where the sculpted sandstone goes: ridge outcrops, the climb-around formations of layout.js, scattered cover boulders.
 // Pure layout: returns [{m: module, x,y,z, yaw, tilt:[ax,az], s:[x,y,z], gy}] plus colliders. Deterministic.
-import { ROCKS, SITES, MAP, wadiMask, wadiDist, trailAt } from './layout.js';
+import { ROCKS, SITES, MAP, SHELVES, wadiMask, wadiDist, trailAt } from './layout.js';
 import { roadDist } from './height.js';
 import { groundAt } from './ground.js';
 import { makeRng, hash2 } from '../core/noise.js';
@@ -38,6 +38,15 @@ export function layoutRocks() {
     if (fi === 0 || fi === 1 || fi === 3) { const a = lanes[0], ex = Math.cos(a), ez = Math.sin(a), k = F.r * 0.9, nx = Math.sin(a), nz = -Math.cos(a), x = F.x + ex * k + nx * off[0], z = F.z + ez * k + nz * off[0], yaw = Math.atan2(-nz, nx); drop((q) => Math.hypot(q.x - x, q.z - z) < 4.6);
       const g = Math.min(groundAt(x + nx * 2.4, z + nz * 2.4), groundAt(x - nx * 2.4, z - nz * 2.4)); const A = put(r, 5, x + nx * 2.35, z + nz * 2.35, 1.55, { y0: g - 0.35, sink: 0.03, tilt: 0.03, yaw, sx: 1.25, sz: 1.35 }), B = put(r, 2, x - nx * 2.75, z - nz * 2.75, 1.9, { y0: g - 0.35, sink: 0.05, tilt: 0.03, yaw, sy: 1.12 }); const top = Math.min(A.y + HALF[5][1] * A.s[1], B.y + HALF[2][1] * B.s[1]); put(r, 4, x, z, 2.55, { y0: top - 0.28, sink: 0.02, tilt: 0.02, yaw, sy: 1.25, sz: 0.85 }); A.arch = [x, z]; }
   });
+  // ---------- rock shelves to shoot from: a ledge stair of flat blocks up to a slab with a low lip
+  for (const Q of SHELVES) { const r = makeRng(7700 + Q.f), dx = Q.top[0] - Q.from[0], dz = Q.top[1] - Q.from[1], len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, yw = Math.atan2(ux, uz), g0 = groundAt(...Q.from), gT = groundAt(...Q.top), Y = gT + Q.h, n = Math.ceil((Y - g0) / 0.40);
+    drop((q) => { const t = Math.max(-1.2, Math.min(len + 1.5, (q.x - Q.from[0]) * ux + (q.z - Q.from[1]) * uz)), R = Math.max(q.s[0] * HALF[q.m][0], q.s[2] * HALF[q.m][2]); return Math.hypot(q.x - Q.from[0] - ux * t, q.z - Q.from[1] - uz * t) < 1.0 + R * 0.8 || Math.hypot(q.x - Q.top[0], q.z - Q.top[1]) < 2.4 + R * 0.8 || (q.y + q.s[1] * HALF[q.m][1] > Y - 0.5 && (q.x - Q.top[0]) * Math.sin(Q.yaw) + (q.z - Q.top[1]) * Math.cos(Q.yaw) > 0); });
+    const fix = (m, x, z, yaw, hx, hz, y0, y1) => { const H = HALF[m], hy = (y1 - y0) / 1.90, y = y1 - 0.90 * hy, rk = { m, x, y, z, yaw, tilt: [0, 0], s: [hx / H[0], hy / H[1], hz / H[2]], gy: groundAt(x, z) }; out.push(rk); const b = { x, z, y0, y1, c: Math.cos(yaw), s: Math.sin(yaw), yaw, hx: hx * 0.92, hz: hz * 0.92, rk }; boxes.push(b); rk.box = b; return rk; };
+    const run = len - 2.0; for (let i = 0; i < n - 1; i++) { const d = run * (i + 0.5) / (n - 1), off = (r() - 0.5) * 0.55, x = Q.from[0] + ux * d + uz * off, z = Q.from[1] + uz * d - ux * off, y1 = g0 + (Y - g0) * (i + 1) / n, g = groundAt(x, z), a = yw + r.gauss() * 0.22, hz = run / (n - 1) * 0.5 + 0.42; if (y1 - g > 1.0) fix(blocky[(i * 3) % 7], x + uz * 0.1, z, a + 0.3, 1.05 + r() * 0.35, hz * 0.95, g - 0.5, y1 - 0.42); fix(i % 3 === 1 ? 1 : 4, x, z, a, 1.25 + r() * 0.75, hz, Math.max(g - 0.35, y1 - 0.95), y1);
+      for (const sd of i % 2 ? [-1, 1] : [r() < 0.5 ? -1 : 1]) { const l = sd * r.range(2.15, 2.75) + off, w = r.range(0.75, 1.15), X = Q.from[0] + ux * d + uz * l, Z = Q.from[1] + uz * d - ux * l, h = Math.max(0.5, y1 - g + r.range(-0.9, 0.55)); fix(blocky[r.int(0, 6)], X, Z, a + r.gauss() * 0.8, w, w * r.range(0.75, 1), groundAt(X, Z) - 0.5, groundAt(X, Z) + h); } } // blocks either side, so the ledges read as a broken outcrop and not as a stair
+    const sx = Math.sin(Q.yaw), sz = Math.cos(Q.yaw), P = (a, f) => [Q.top[0] + sz * a + sx * f, Q.top[1] - sx * a + sz * f], G = (a, f) => groundAt(...P(a, f)); for (const [m, a, f, hx, hz] of [[0, -1.3, 0.1, 1.5, 1.7], [3, 1.4, -0.1, 1.45, 1.6], [1, 0.1, -1.0, 1.6, 1.1]]) fix(m, ...P(a, f), Q.yaw + r.gauss() * 0.1, hx, hz, G(a, f) - 0.6, Y - 0.38);
+    fix(4, ...Q.top, Q.yaw, 3.05, 2.05, Y - 0.95, Y); for (const [a, f, hx, h] of [[-1.95, 1.25, 0.85, 0.62], [1.9, 1.3, 0.8, 0.52], [0.15, 1.62, 0.7, 0.20]]) fix(a < 0 ? 3 : a > 1 ? 0 : 4, ...P(a, f), Q.yaw + r.gauss() * 0.15, hx, h > 0.3 ? 0.42 : 0.28, Y - 0.12, Y + h); // two blocks to hide behind and a lip to rest the rifle on
+  }
   // ---------- ridge outcrops either side of the spawn corridor (ref 2): a low broken wall and a pile on the left, a bedded ledge and a pile on the right
   { const r = makeRng(4242), P = (m, x, z, s, o) => put(r, m, x, z, s, o);
     for (const [m, x, z, s, yaw] of [[3, -15.4, 5.6, 0.72, 0.2], [0, -17.2, 5.0, 0.92, 0.05], [1, -19.4, 4.6, 0.80, -0.1], [4, -16.4, 7.6, 0.75, 0.3], [2, -14.4, 3.6, 0.42, 1.0], [0, -21.0, 6.0, 0.66, 0.4]]) P(m, x, z, s, { yaw, tilt: 0.05, sink: 0.24 });

@@ -9,34 +9,33 @@ import { SITES, GARRISON } from '../world/layout.js';
 import { Fighter } from './fighter.js';
 import { Gunfire } from './gunfire.js';
 import { Tactics } from './tactics.js';
+import { Houses } from './houses.js';
+import { Siege } from './assault.js';
+import { Squad } from './squad.js';
+import { Visibility } from './senses.js';
+import { trail, print } from './bt.js';
+import { BRAIN, PLACE } from './brain.js';
 import { WEAPONS } from '../core/ammo.js';
 const V3 = THREE.Vector3, _v = new V3(), _w = new V3();
-
-class Squad {
-  constructor(dir, id, anchor, leash) { this.dir = dir; this.id = id; this.members = []; this.anchor = anchor; this.leash = leash; this.reset(); }
-  reset() { this.known = null; this.level = 0; this.callT = -99; this.flank = null; }
-  alive() { let n = 0; for (const f of this.members) if (f.alive) n++; return n; }
-  peeking() { let n = 0; for (const f of this.members) if (f.alive && f.mode === 'peek') n++; return n; }
-  flanker(f) { if (this.flank && this.flank.alive && this.flank !== f) return false; if (this.alive() < 3 && !this.flank) return false; this.flank = f; return true; }
-  /** Somebody learned something about the player. err = radius of doubt in metres. */
-  report(pos, err, seen) {
-    const r = this.dir.rng, t = this.dir.time, k = this.known; if (k && !seen && err > k.err * 1.4 && t - k.t < 20) { k.err = Math.max(k.err * 0.82, 3); k.t = t; k.pos.lerp(pos, 0.18); this._aim(k, seen, pos); return; }
-    const n = (this.known ||= { pos: new V3(), aim: new V3(), err: 99, t: 0 }); n.err = seen ? err : k ? Math.min(err, Math.max(4, k.err * 0.72)) : err; n.t = t; n.pos.copy(pos); if (!seen) { n.pos.x += r.gauss() * n.err * 0.6; n.pos.z += r.gauss() * n.err * 0.6; n.pos.y = heightAt(n.pos.x, n.pos.z); } this._aim(n, seen, pos);
-  }
-  _aim(k, seen, pos) { const P = this.dir.ctx.player; k.aim.copy(k.pos); k.aim.y = seen && P ? pos.y + (P.stance === 'prone' ? 0.3 : 1.05) : Math.max(heightAt(k.pos.x, k.pos.z), k.pos.y) + 0.7; }
-  /** First alarm: everyone else reacts to his shout a moment later. */
-  alarm(by) { this.level = 2; for (const f of this.members) if (f !== by && f.alive) this.dir.later(0.25 + f.pos.distanceTo(by.pos) / 343 + this.dir.rng() * 0.7, () => f.alarm(0.6)); }
-  hurt(f) { for (const m of this.members) if (m !== f && m.alive && m.pos.distanceTo(f.pos) < 9) m.supp = clamp(m.supp + 0.35, 0, 1); }
-  /** Lost him for good: back to uneasy routine with sharper eyes. */
-  standDown() { this.level = 1; this.known = null; for (const f of this.members) if (f.alive && !f.seat && f.mode !== 'travel') { f.aware = 0; f._calm(); } }
-  update(dt) { const k = this.known; if (k) { const age = this.dir.time - k.t; if (age > 2) k.err = Math.min(70, k.err + dt * 0.35); } }
-}
 
 export default async function init(ctx) {
   if (ctx.params?.get('motionlab')) { const { createLab } = await import('../human/motion/lab.js'); ctx.lab = createLab(ctx); return {}; }
   const seed = (ctx.rng() * 1e6) | 0, { Rig } = await import('../human/rig.js'), { makeStubMesh } = await import('../human/stubHuman.js');
   const dir = {
-    ctx, seed, rng: makeRng(seed + 77), time: 0, list: [], squads: [], queue: [], dropped: new Set(), remaining: 0, total: 0, alarmed: false, playerDown: false, cleared: false, noGun: 0, rocketT: -6, grenadeT: -99, difficulty: 1, tac: new Tactics(ctx), gun: null, shotsHeard: 0,
+    ctx, seed, rng: makeRng(seed + 77), time: 0, list: [], squads: [], queue: [], dropped: new Set(), remaining: 0, total: 0, alarmed: false, playerDown: false, cleared: false, noGun: 0, rocketT: -6, grenadeT: -99, difficulty: 1, tac: new Tactics(ctx), gun: null, shotsHeard: 0, slots: 1, guests: 0, hazards: [], endgame: false, hintT: 0, houses: null, siege: null,
+    /** One heavy decision per frame for the whole army. */
+    slot() { if (this.slots <= 0) return false; this.slots--; return true; },
+    path(a, b) { return this.houses ? this.houses.route(a, b) : this.tac.path(a, b); },
+    /** Men on roofs and towers of a site right now. */
+    lookouts(site) { let n = 0; for (const f of this.list) if (f.alive && f.job?.post && f.job.post.site === site && (f.job.post.kind === 'roof' || f.job.post.kind === 'tower')) n++; return n; },
+    siteNear(p, r) { let b = null, bd = r; for (const s of ['town', 'hamlet']) { const q = SITES.find((x) => x.id === s), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; b = s; } } return b; },
+    /** Open places in the nearest settlement where the last men gather. */
+    squares(p) { const s = this.siteNear(p, 1e9), l = (ctx.sites?.list?.find((x) => x.id === s)?.posts || []).filter((q) => q.kind === 'patrol'); return l.length ? l : [{ x: p.x, z: p.z }]; },
+    canStep(p, x, z) { _v.set(x, p.y, z); ctx.solids?.resolve?.(_v, 0.32, 1.6); return Math.hypot(_v.x - x, _v.z - z) < 0.05 && Math.abs(this.tac.floor(x, z, p.y + 0.1) - p.y) < 0.35; },
+    /** He sees the player: men of other squads within shouting distance learn it too. */
+    share(f) { const k = f.squad.known; if (!k) return; for (const s of this.squads) { if (s === f.squad) continue; for (const m of s.members) if (m.alive && m.pos.distanceTo(f.pos) < 38) { this.later(0.5 + this.rng() * 0.5, () => s.alive() && (!s.known || s.known.err > k.err + 4 || this.time - s.known.t > 6) && s.report(k.pos, k.err + 3, false)); break; } } },
+    /** Something people should run from: {pos, r, dur} (fires in houses, gas, ...). */
+    hazard(o) { const h = { pos: new V3().copy(o.pos), r: o.r || 5, t: o.dur ?? 8 }; this.hazards.push(h); return h; },
     stub() { const rig = new Rig(); makeStubMesh(rig, 0x8a7a5c); return { rig, root: rig.root, setLod() {}, update() {}, dispose() {} }; },
     /** The arsenal model, or the nearest stand-in until it exists. */
     gunModel(arm) { const H = ctx.humans; if (!H?.weapon) return null; for (const n of [WEAPONS[arm].model, { ak: 'carbine', ar: 'carbineB', smg: 'carbineB', dmr: 'sniper', rpg: 'lmg' }[arm]]) { let w = null; try { w = n && H.weapon(n); } catch { /* not there yet */ } if (w?.children.length) { w.name = arm; w.userData.kind ||= n; w.position.set(0, 0, 0); return w; } } return null; },
@@ -46,8 +45,8 @@ export default async function init(ctx) {
     later(t, f) { this.queue.push({ t: this.time + t, f }); },
     chat(a, b, dur) { if (a.state !== 'unaware' || b.state !== 'unaware') return; a.S.look = b.eye; b.S.look = a.eye; a.animator.play('chat', { dur, noArm: a.seat?.pose === 'drive', side: 'L' }); ctx.audio?.play?.('chatter', { pos: a.eye.clone(), gain: 0.5, pitch: a.traits.pitch }); this.later(dur * 0.55, () => b.alive && b.state === 'unaware' && b.animator.play(this.rng() < 0.25 ? 'laugh' : 'nod')); this.later(dur + 0.3, () => { if (a.state === 'unaware' && !a.partner) a.S.look = null; if (b.state === 'unaware' && !b.partner) b.S.look = null; }); },
     farPeekers() { let n = 0; for (const f of this.list) if (f.alive && f.mode === 'peek' && f.dist > 250) n++; return n; },
-    partnerFor(f) { for (const m of f.squad.members) if (m !== f && m.alive && m.state === 'unaware' && !m.seat && !m.partner && m.mode !== 'travel' && !m.holds() && m.pos.distanceTo(f.pos) < 14) return m; return null; },
-    patrolPosts(f) { const s = ctx.sites?.list?.find((s) => s.id === f.o.site); let l = (s?.posts || []).filter((p) => p.kind === 'patrol' && !p.indoor); if (l.length < 2) l = f.o.route || []; return l; },
+    partnerFor(f) { for (const m of f.squad.members) if (m !== f && m.alive && m.state === 'unaware' && !m.seat && !m.partner && m.mode !== 'travel' && !m.path && m.S.stance !== 'bench' && Math.abs(m.pos.y - f.pos.y) < 1 && !m.holds() && m.pos.distanceTo(f.pos) < 14) return m; return null; },
+    patrolPosts(f) { const s = ctx.sites?.list?.find((s) => s.id === (f.lifeSite || f.o.site)); let l = (s?.posts || []).filter((p) => p.kind === 'patrol' && !p.indoor); if (l.length < 2) l = f.o.route || []; return l; },
     alarmConvoy(f) { if (this.alarmed) return; this.alarmed = true; ctx.events.emit('alarm', { pos: f.squad.known?.pos.clone() || f.pos.clone(), confidence: 0.5 }); },
     spreadAlarm(f, r) { for (const m of this.list) if (m !== f && m.alive && m.squad !== f.squad) { const d = m.pos.distanceTo(f.pos); if (d < r) { const k = f.squad.known; this.later(0.4 + d / 343 + this.rng() * 0.6, () => { if (!m.alive) return; if (k && !m.squad.known) m.squad.report(k.pos, k.err + 5, false); m.alarm(0.5); }); } } },
     // --- mounted gun
@@ -61,7 +60,7 @@ export default async function init(ctx) {
       if (this.remaining === 0 && !this.cleared) { this.cleared = true; ctx.events.emit('mission:clear', {}); }
     },
   };
-  dir.gun = new Gunfire(ctx, makeRng(seed + 5));
+  dir.gun = new Gunfire(ctx, makeRng(seed + 5)); if (ctx.sites?.plan) dir.houses = new Houses(ctx, dir.tac); dir.siege = new Siege(dir); dir.vis = new Visibility(ctx); dir.tree = () => print(BRAIN); dir.think = (f) => `#${f.id} ${f.squad.id} ${f.arm} hp ${Math.round(f.hp)}: ${trail(f)}`; void PLACE;
 
   // --- seats: real ones from TRUCKS, stand-ins while that module is unfinished
   const seatsOf = (t, i) => {
@@ -88,17 +87,31 @@ export default async function init(ctx) {
   });
   E.on('bullet:pass', (e) => { if (e.enemy?.isFighter) { const f = e.enemy; f.suppressed(e.dist); if (!f.squad.known) f.squad.report(ctx.player?.pos || e.pos, 60, false); } });
   E.on('bullet:impact', (e) => { const p = e.hit?.point || e.info?.hit?.point, by = e.info?.shooter ?? e.shooter; if (!p || (by && by !== 'player')) return; for (const f of dir.list) { if (!f.alive) continue; const d = f.pos.distanceTo(p); if (d < 26) { if (wake(f)) dir.later(d / 343 + 0.03, () => { if (!f.squad.known) f.squad.report(ctx.player?.pos || p, 75, false); f.alarm(d < 7 ? 1 : 0.6); }); else if (d < 5) f.suppressed(d); } } });
+  // explosions carry far; everybody who is not in the middle of something turns to look
+  E.on('explosion', (e) => { if (e.shooter !== 'player') return; for (const f of dir.list) { if (!f.alive) continue; const d = f.pos.distanceTo(e.pos); if (d > 420) continue; dir.later(d / 343 + 0.1, () => { if (!f.alive || !wake(f)) return; if (d < 120) { if (!f.squad.known) f.squad.report(ctx.player?.pos || e.pos, 45, false); f.alarm(0.6); } else f.suspect(e.pos, 12); }); } });
   E.on('footstep', (e) => { if (e.who !== 'player' || !ctx.player || dir.playerDown) return; const v = e.speed || 1, low = ctx.player.stance !== 'stand', r = (low ? 4 : v > 4 ? 26 : v > 2 ? 15 : 7) * (e.surface === 'gravel' || e.surface === 'metal' ? 1.4 : 1); for (const f of dir.list) if (wake(f) && f.state === 'unaware' && f.pos.distanceTo(e.pos) < r) { if (dir.tac.sees(f.eye, _v.copy(e.pos).setY(e.pos.y + 0.5)) || f.pos.distanceTo(e.pos) < r * 0.45) f.suspect(e.pos, 2.5); } });
   /* Explosions. COMBAT's explode() announces {pos, ammo}; older callers send {center, radius, strength}. Everybody in reach reacts once. */
   E.on('physics:blast', (e) => { const c = e.pos || e.center; if (!c) return; for (const f of dir.list) f.blast({ ...e, pos: c }); });
   E.on('truck:explode', ({ truck, pos }) => { const c = (pos || truck.root.position).clone(); for (const f of dir.list) if (f.truck === truck && f.seat && f.alive) { f.hp = 0; f.down('explosion', { dir: _v.subVectors(f.pos, c).setY(0).normalize().clone(), blast: { center: c, radius: 10, strength: 8.5 }, part: 'torso', bone: 'chest', ammo: 'fuel' }); } else if (f.truck === truck && f.slumped) { f.dropWeapon(new V3()); f._ragdoll(new V3(0, 2, 0), { blast: { center: c, radius: 10, strength: 8.5 } }, 'explosion'); } });
+  E.on('truck:fire', (e) => { const t = e.truck; if (!t) return; const h = dir.hazard({ pos: t.root.position, r: 8.5, dur: 24 }); h.truck = t; });
+  E.on('explosion', (e) => { if (e.kind === 'fuel' && e.size !== 1) dir.hazard({ pos: e.pos, r: 4, dur: 9 }); });
   E.on('player:down', () => { dir.playerDown = true; dir.gun.clear(); for (const f of dir.list) if (f.alive && !f.seat) { f.S.aim = 0; f.path = null; f.mode = 'stood'; } });
   E.on('mission:reset', () => dir.reset());
-  dir.reset = () => { dir.queue.length = 0; dir.time = 0; dir.alarmed = dir.playerDown = dir.cleared = false; dir.shotsHeard = 0; dir.noGun = 0; dir.rocketT = -6; dir.grenadeT = -99; dir.gun.clear(); for (const t of ctx.trucks?.list || []) { t._gunner = t._want = null; t._gunT = -99; for (const s of t.seats || []) s.occupant = null; } for (const s of dir.squads) s.reset(); for (const f of dir.list) { f.weaponGroup?.removeFromParent(); f.weaponStill = false; f.slumped = false; f.reset(); } dir.remaining = dir.total; E.emit('enemies:remaining', { n: dir.remaining }); };
+  dir.reset = () => { dir.queue.length = 0; dir.houses?.reset(); dir.siege.reset(); dir.hazards.length = 0; dir.guests = 0; dir.endgame = false; dir.hintT = 0; dir.time = 0; dir.alarmed = dir.playerDown = dir.cleared = false; dir.shotsHeard = 0; dir.noGun = 0; dir.rocketT = -6; dir.grenadeT = -99; dir.gun.clear(); for (const t of ctx.trucks?.list || []) { t._gunner = t._want = null; t._gunT = -99; for (const s of t.seats || []) s.occupant = null; } for (const s of dir.squads) s.reset(); for (const f of dir.list) { f.weaponGroup?.removeFromParent(); f.weaponStill = false; f.slumped = false; f.reset(); } dir.remaining = dir.total; E.emit('enemies:remaining', { n: dir.remaining }); };
+
+  /** Live grenades count as hazards; burning things until they burn out. */
+  function hazards(dt) {
+    const H = dir.hazards; for (const f of ctx.combat?.explosives?.frags || []) { let h = f._hz; if (!h) { h = f._hz = { pos: f.pos, r: 7.5, frag: true, t: 9, own: !!f.shooter?.isFighter, f }; } if (f.age > 0.35 && !H.includes(h)) H.push(h); h.t = f.t; } for (let i = H.length - 1; i >= 0; i--) { const h = H[i]; if (!h.frag) h.t -= dt; if (h.truck) { h.pos.copy(h.truck.root.position); if (h.truck.state === 'wreck' && h.t > 8) h.t = 8; if (h.truck.state === 'wreck') h.r = 5; } if (h.t <= 0) H.splice(i, 1); }
+  }
+  /** Three or fewer left: they stop hiding. They come for him if he is near, else they gather in the open between the houses; every so often they get a rough idea where he is. */
+  function endgame(dt) {
+    const on = dir.remaining > 0 && dir.remaining <= 3 && dir.time > 20; if (on && !dir.endgame) { dir.endgame = true; dir.hintT = 6; for (const f of dir.list) if (f.alive && !f.seat && (f.state === 'unaware' || f.state === 'suspicious')) f.alarm(0.4); } dir.endgame = on; if (!on || dir.playerDown || !ctx.player) return; if ((dir.hintT -= dt) > 0) return; dir.hintT = 14; const P = ctx.player.pos;
+    for (const f of dir.list) { if (!f.alive) continue; const d = f.pos.distanceTo(P), k = f.squad.known; if (d < 230 && (!k || dir.time - k.t > 12)) f.squad.report(P, clamp(d * 0.2, 9, 32), false); if (!f.seat && !f.sees && !f.path && ['hide', 'life', 'idle', 'post', 'open'].includes(f.mode) && dir.time - f.seenT > 10) { f.combatT = 99; if (f.spot?.post) f.spot.post.occupant = null; f.spot = null; f._endJob(); f.state = 'search'; f.mode = 'hunt'; f.huntT = 0; f.wait = 0; } }
+  }
 
   // ------------------------------------------------------------------ frame
   dir.update = (dt) => {
-    dir.time += dt; for (let i = dir.queue.length - 1; i >= 0; i--) if (dir.queue[i].t <= dir.time) { const q = dir.queue[i]; dir.queue[i] = dir.queue[dir.queue.length - 1]; dir.queue.pop(); q.f(); }
+    dir.time += dt; dir.slots = 1; dir.vis.update(dt); hazards(dt); endgame(dt); dir.siege.update(dt); for (let i = dir.queue.length - 1; i >= 0; i--) if (dir.queue[i].t <= dir.time) { const q = dir.queue[i]; dir.queue[i] = dir.queue[dir.queue.length - 1]; dir.queue.pop(); q.f(); }
     if (dir.playerDown && ctx.player && ctx.player.health > 0 && !ctx.player.dead) { dir.playerDown = false; } if (dir.star?.visible && dir.time - dir.starT > 0.05) dir.star.visible = false; for (const s of dir.squads) s.update(dt); for (const f of dir.list) f.update(dt); dir.gun.update(dt);
   };
   dir.lateUpdate = (dt) => { for (const f of dir.list) f.lateUpdate(dt); };

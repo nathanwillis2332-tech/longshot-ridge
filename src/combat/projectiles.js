@@ -35,7 +35,7 @@ export class Projectiles {
       b.hits.push({ surface: h.surface, part: h.part, point: h.point.clone(), t: b.t, range: h.point.distanceTo(b.from), owner: h.owner }); if (b.shooter === 'player') ctx.combat.lastHit = b.hits[b.hits.length - 1];
       try { h.onHit?.(info); } catch (e) { console.error(e); ctx.errors?.push(String(e.stack || e)); }
       const graze = h.normal ? -d.dot(h.normal) : 1; // sine of the angle between the path and the surface
-      ctx.fx?.impact?.({ point: h.point, normal: h.normal, dir: info.dir, surface: h.surface, energy: b.fx * (v / b.v0) ** 2, speed: v, ammo: b.ammo }); ctx.audio?.play?.(SOUND[h.surface] || 'impactSand', { pos: h.point.clone(), gain: clamp(v / 700, 0.25, 1) * clamp(0.45 + 0.55 * b.fx) });
+      ctx.fx?.impact?.({ point: h.point, normal: h.normal, dir: info.dir, surface: h.surface, energy: b.fx * (v / b.v0) ** 2, speed: v, ammo: b.ammo }); ctx.audio?.play?.(SOUND[h.surface] || 'impactSand', { pos: h.point.clone(), gain: clamp(v / 700, 0.25, 1) * clamp(0.45 + 0.55 * b.fx) * (b.shooter === 'player' ? 1 + clamp((b.pos.distanceTo(b.from) - 90) / 110, 0, 3.2) : 1) }); // the shooter listens for his own strike: far ones are lifted so the thud comes back after flight time plus sound travel
       ctx.events.emit('bullet:impact', { hit: h, info });
       const pass = this._pass(b, h, v); if (pass > 0.02) { // carries on, slower and a little deflected
         if (h.solid && h.exit > h.t) { const out = o.clone().addScaledVector(d, h.exit); b.skipSolid = h.solid; ctx.fx?.impact?.({ point: out, normal: d.clone(), dir: d.clone(), surface: h.surface, energy: 0.6 * b.fx * pass, speed: v }); }

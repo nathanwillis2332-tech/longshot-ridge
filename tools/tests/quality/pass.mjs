@@ -1,0 +1,2 @@
+// Everything in one browser: memory at boot, a picture tour, then draw statistics. PARTS=mem,tour,calls (plus the variables of those scripts)
+export default async (T) => { const p = (process.env.PARTS || 'mem,tour,calls').split(','); for (const k of p) { const t = Date.now(); try { await (await import(`./${k}.mjs`)).default(T); } catch (e) { console.log('PART FAILED', k, String(e).slice(0, 600)); } console.log(`-- ${k} ${((Date.now() - t) / 1000) | 0}s`); } };

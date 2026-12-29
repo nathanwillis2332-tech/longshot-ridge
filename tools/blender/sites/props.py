@@ -4,8 +4,8 @@ import kit, pack
 from kit import *
 import kit as K
 WD=np.array([.46,.41,.36]); DK=np.array([.27,.23,.20]); SB=np.array([.56,.47,.36]); CLAY=np.array([.66,.42,.31])
-HT=dict(barrel=.88,jarL=.8,jarM=.5,shelf=1.7,tyres=.66,cart=1.2,crateL=.7,crate=.46,bed=.5,sacks=.62,table=.76,firewood=.7,bricks=.62,laundry=2,awning=2.2,door=2,frame=2.1,cabinet=1.25,desk=.75,sandbags=.95,pump=1.45,tank=2,palm=7,palmDead=4,treeDead=2.5,carShell=1.3,ladder=3,curtain=-1.4,lantern=.2,rug=.35,shutter=.8)
-PAR=dict(door=('w','h','open','hinge','v','plank','hang','wide'),shutter=('w','h','open','side','broken'),frame=('w','h','gate'),laundry=('len',),awning=('w','d','h','v'),beamFallen=('len','lean'),ladder=('len',),curtain=('w','h'),barrierPole=('len',),bricksFallen=('n',),stakes=('well',),pole=('h',),tyre=('lean',))
+HT=dict(barrel=.88,jarL=.8,jarM=.5,shelf=1.7,tyres=.66,cart=1.2,crateL=.7,crate=.46,bed=.5,sacks=.62,table=.76,firewood=.7,bricks=.62,laundry=2,awning=2.2,door=2,frame=2.1,cabinet=1.25,desk=.75,sandbags=.95,pump=1.45,tank=2,palm=7,palmDead=4,treeDead=2.5,carShell=1.3,ladder=3,sign=.5,poster=.8,blackboard=1.1,wallRug=-1.8,coats=-.9,toolWall=.8,bulb=-.45,meter=1.4,acUnit=.5,cable=.05,roofTank=1.4,stove=1.7,dish=1,drip=1.7,engineStand=.95,axle=.7,plant=.7,curtain=-1.4,lantern=.2,rug=.35,shutter=.8)
+PAR=dict(door=('w','h','open','hinge','v','plank','hang','wide'),shutter=('w','h','open','side','broken'),frame=('w','h','gate'),laundry=('len',),awning=('w','d','h','v'),beamFallen=('len','lean'),ladder=('len',),curtain=('w','h'),barrierPole=('len',),bricksFallen=('n',),stakes=('well',),pole=('h',),tyre=('lean',),cable=('len','dy','sag'))
 def key(p):
     if p['t'] in PAR: q={k:p[k] for k in PAR[p['t']] if k in p}; return p['t']+'_'+hashlib.md5(json.dumps(q,sort_keys=True).encode()).hexdigest()[:5] if q else p['t']
     return p['t']+(str(p['v']) if p.get('v') is not None else '')
@@ -108,7 +108,7 @@ def shelf(): # rough shelf with pots and tins
             elif k<.75: L.append(box(.12,.10,.16,.004,'wood',WD*rnd(.7,1.2),at=(x,y+.05,0)))
             x+=rnd(.13,.24)
     m=join(L); m.DU=(m.N[:,1]>.8)*.5; return m
-def wallShelf(): L=[box(.9,.028,.2,.004,'wood',WD,at=(0,0,-.10+.0),grain=0,wob=.004)]+[box(.03,.16,.03,.003,'wood',WD*.8,at=(x,-.08,-.17)) for x in(-.35,.35)]+[pot_(.06,.13).at(-.25,.014,-.1),pot_(.05,.11).at(.05,.014,-.09),lathe([(0,0),(.045,0),(.045,.12),(0,.12)],10,'metal',(.4,.37,.33)).at(.27,.014,-.1)]; return join(L)
+def wallShelf(): L=[box(.9,.028,.2,.004,'wood',WD,at=(0,0,-.10+.0),grain=0,wob=.004)]+[box(.03,.16,.03,.003,'wood',WD*.8,at=(x,-.08,-.17)) for x in(-.35,.35)]+[pot_(.06,.13).at(-.25,.014,-.1),pot_(.05,.11).at(.05,.014,-.09),lathe([(0,0),(.045,0),(.045,.12),(0,.12)],10,'metal',(.4,.37,.33)).at(.27,.014,-.1)]; return join(L).at(0,0,.20)
 def bed(): # charpoy: rope strung frame with a blanket
     L=[]; 
     for x in(-.90,.90):
@@ -191,8 +191,8 @@ def rubble(): m=bricksFallen(); m.L[:]=lay('concrete',True); m.C=m.C*1.15; retur
 def trough(): 
     f=lambda X,Y,Z: np.maximum(rb(X,Y,Z,(0,.23,0),(.93,.24,.31),.04)+.012*np.sin(X*7+Y*5)*np.sin(Z*9+X*3),-rb(X,Y,Z,(0,.40,0),(.80,.24,.20),.06)); m=sdfm(f,(-.96,0,-.35),(.96,.5,.35),.035,.30*max(K.Q,.3),'concrete',(.50,.44,.37)); u,v=np.meshgrid([-.8,.8],[-.2,.2],indexing='ij'); s=grid(np.stack([u,u*0+.27,v],-1),'dirt',two=False,off=0,flip=True); s.L[:]=lay('dirt',True); s.DU[:]=1; m.DU=np.clip(.15-m.P[:,1],0,.15)*4; return join(m,s)
 # ---- soft things
-def bag(a,b,c,ly='cloth',col_=SB,flat_=0): # sewn sack lying flat: ends pinched
-    nu,nv=seg(9,5),seg(11,5); u=np.linspace(-1,1,nu); th=np.linspace(0,2*np.pi,nv+1); U,T=np.meshgrid(u,th,indexing='ij'); w=(1-np.abs(U)**4.5)**.5; e=.86+.14*(1-np.abs(U)**2); cz=np.sign(np.cos(T))*np.abs(np.cos(T))**.75; sy=np.sign(np.sin(T))*np.abs(np.sin(T))**.85; p=RNG.uniform(0,6,4); wr=1+.035*np.sin(T*3+p[0]+U*4)+.03*np.sin(U*11+p[1])*np.abs(U)+.02*np.sin(T*7+p[2]); X=U*a*(1-.02*np.cos(T*2)); Y=sy*b*np.maximum(w,.12)*wr; Z=cz*c*(.80+.20*w)*e*wr; Y=np.maximum(Y,-b*.80); m=grid(np.stack([X,Y,Z],-1),ly,col_*rnd(.8,1.15),two=False,off=0); 
+def bag(a,b,c,ly='cloth',col_=SB,small=0): # sewn sack lying flat: ends pinched
+    nu,nv=seg(6 if small else 9,5),seg(8 if small else 11,5); u=np.linspace(-1,1,nu); th=np.linspace(0,2*np.pi,nv+1); U,T=np.meshgrid(u,th,indexing='ij'); w=(1-np.abs(U)**4.5)**.5; e=.86+.14*(1-np.abs(U)**2); cz=np.sign(np.cos(T))*np.abs(np.cos(T))**.75; sy=np.sign(np.sin(T))*np.abs(np.sin(T))**.85; p=RNG.uniform(0,6,4); wr=1+.035*np.sin(T*3+p[0]+U*4)+.03*np.sin(U*11+p[1])*np.abs(U)+.02*np.sin(T*7+p[2]); X=U*a*(1-.02*np.cos(T*2)); Y=sy*b*np.maximum(w,.12)*wr; Z=cz*c*(.80+.20*w)*e*wr; Y=np.maximum(Y,-b*.80); m=grid(np.stack([X,Y,Z],-1),ly,col_*rnd(.8,1.15),two=False,off=0); 
     if (m.N*m.P).sum(1).mean()<0: m.N=-m.N; m.F=m.F[:,::-1]
     s=m.N; m.P[:,1]+=b*.8; return m
 def sack(): return bag(.33,.13,.21).dust(.12)
@@ -205,10 +205,10 @@ def sandbags():
             for i in range(4+(1 if r%2==0 else 0)-(r%2)*0): 
                 x=-.94+i*.47+o-(.0); 
                 if x>1.0 or (r==5 and rnd()<.35): continue
-                L.append(bag(.245,.094,.155,col_=np.array([.50,.41,.30])*rnd(.8,1.1)).ry(rnd(-.08,.08)).rz(rnd(-.04,.04)).at(x+rnd(-.02,.02),y,z+rnd(-.02,.02)))
+                L.append(bag(.245,.094,.155,col_=np.array([.50,.41,.30])*rnd(.8,1.1),small=1).ry(rnd(-.08,.08)).rz(rnd(-.04,.04)).at(x+rnd(-.02,.02),y,z+rnd(-.02,.02)))
     m=join(L); m.DU=np.clip((m.N[:,1]>.5)*.34+np.clip(.2-m.P[:,1],0,.2)*2,0,1); return m
 def cushion(a,b,c,col_=(.45,.24,.18)):
-    P,F=ico(3 if K.Q>.8 else 2 if K.Q>.4 else 1); s=np.sign(P)*np.abs(P)**.55; s[:,1]=P[:,1]*np.clip((1-np.abs(s[:,0])**3)*(1-np.abs(s[:,2])**3),.12,1); p=s*np.array([a,b,c]); p[:,1]+=b; N=normals(p,F); return M(P=p,N=N,F=F,L=lay('cloth'),C=np.array(col_)*rnd(.8,1.2),UV=boxuv(p,N,'cloth',0))
+    P,F=ico(2 if K.Q>.4 else 1); s=np.sign(P)*np.abs(P)**.55; s[:,1]=P[:,1]*np.clip((1-np.abs(s[:,0])**3)*(1-np.abs(s[:,2])**3),.12,1); p=s*np.array([a,b,c]); p[:,1]+=b; N=normals(p,F); return M(P=p,N=N,F=F,L=lay('cloth'),C=np.array(col_)*rnd(.8,1.2),UV=boxuv(p,N,'cloth',0))
 def cushions(): return join(cushion(.30,.075,.24,(.40,.20,.15)).ry(.1).at(-.32,0,0),cushion(.28,.07,.24,(.30,.31,.30)).ry(-.2).at(.33,0,.05),cushion(.26,.08,.22,(.50,.40,.26)).rx(-.9).at(.0,.10,-.22))
 def rug_(v):
     W,D=[(2.0,1.35),(2.2,1.3),(1.8,1.2),(1.7,1.15)][v]; u,w=np.meshgrid(np.linspace(0,1,seg(26,8)),np.linspace(0,1,seg(18,6)),indexing='ij'); p=RNG.uniform(0,6,4); y=.012+.010*np.maximum(0,np.sin(u*15+w*4+p[0]))*np.sin(w*6+p[1])**2+.03*np.maximum(0,(u-.93)/.07)*np.sin(w*4+p[2])**2; X=(u-.5)*W+.03*np.sin(w*7+p[3]); Z=(w-.5)*D+.03*np.sin(u*9+p[2]); uv=np.stack([w*.488+.006+(v%2)*.5,u*.488+.006+(v//2)*.5],-1); m=grid(np.stack([X,y,Z],-1),'rug',(.5,.5,.5),uvs=uv,two=False,off=0,flip=True); L=[m]
@@ -280,7 +280,7 @@ def carShell_(v): # stripped, burnt saloon body, wheels gone, resting on sills
         if v: do=np.maximum(np.maximum(np.maximum(.28-Y,Y-.9),np.abs(z-.22)-.40),-X+.55); o=np.maximum(o,-do)
         for zc in(1.32,-1.28): o=np.maximum(o,-(np.maximum(np.hypot(z-zc,Y-.30)-.345,.52-np.abs(X))))
         return o+.004*np.sin(X*8+z*5)*np.sin(Y*9+z*7)+.03*np.exp(-((X-.75)**2+(Y-.6)**2+(z+.6)**2)/.05)
-    m=sdfm(f,(-.85,.15,-2.1),(.85,1.36,2.1),.025,.24*max(K.Q,.22),'metal',(.40,.36,.34)); m=m.at(0,-.20,0); L=[m]; L+=[box(1.5,.10,.07,.02,'metal',(.40,.36,.33),at=(0,.28,s*2.08),wob=.02) for s in(-1,1)]
+    m=sdfm(f,(-.85,.15,-2.1),(.85,1.36,2.1),.025,.15*max(K.Q,.22),'metal',(.40,.36,.34)); m=m.at(0,-.20,0); L=[m]; L+=[box(1.5,.10,.07,.02,'metal',(.40,.36,.33),at=(0,.28,s*2.08),wob=.02) for s in(-1,1)]
     L+=[box(.86,.15,.03,.008,'metal',(.10,.095,.09),at=(0,.415,2.055))]+[box(.8,.012,.035,.002,'metal',(.36,.33,.31),at=(0,.37+i*.045,2.06),grain=0) for i in range(3)]+[lathe([(.10,0),(.10,.05),(.085,.05),(.075,.0),(0,-.03)],16,'metal',(.16,.15,.14)).rx(np.pi/2).at(s*.60,.42,2.05) for s in(-1,1)]+[box(.24,.10,.02,.006,'metal',(.16,.09,.08),at=(s*.60,.44,-2.06)) for s in(-1,1)]+[box(.42,.10,.015,.004,'metal',(.22,.21,.20),at=(0,.42,-2.065))]
     for z in(1.32,-1.28): L.append(tube([(-.7,.12,z),(.7,.12,z)],.035,8,'metal',DK)); L+=[lathe([(0,-.05),(.13,-.05),(.14,.0),(.05,.05),(0,.05)],12,'metal',DK).xf(rot(s*np.pi/2,'z')).at(s*.66,.12,z) for s in(-1,1)]
     L+=[tube([(x,.40+.0,z0),(x,.75,z0-.05)],.012,5,'metal',DK) for x in(-.35,.35) for z0 in(-.2,)]; m=join(L); m.DU=np.clip(.16-m.P[:,1],0,.2)*4+(m.N[:,1]>.75)*.42; return m
@@ -319,9 +319,9 @@ def palm_(v,dead=False):
         a=i*2.4; k=rnd(.72,.99); p=np.array([np.interp(k,t,C[:,j]) for j in range(3)]); rr=np.interp(k,t,r); d=np.array([np.cos(a),0,np.sin(a)]); L.append(pole(p+d*rr*.7,p+d*(rr+rnd(.07,.16))+np.array([0,rnd(.08,.2),0]),.035,.018,n=5,k=2,ly='bark',c=(.55,.5,.45),noise=0))
     n=(seg(30,12) if not dead else 5); 
     for i in range(n):
-        a=i*2.39996+rnd(-.2,.2); k=i/n; pitch=1.15-1.25*k+rnd(-.1,.1); f=frond(rnd(2.1,2.7)*(.75+.3*np.sin(k*np.pi)),(.215,.265,.130) if rnd()>.18 else (.42,.36,.19),.55+.75*k,int(40*max(K.Q,.3)) if K.Q>.5 else 11,.030 if K.Q>.8 else .05 if K.Q>.5 else .11); f=f.rz(pitch-.35).ry(a); L.append(f.at(*(top+np.array([0,.06-.1*k,0])))) 
+        a=i*2.39996+rnd(-.2,.2); k=i/n; pitch=1.15-1.25*k+rnd(-.1,.1); f=frond(rnd(2.1,2.7)*(.75+.3*np.sin(k*np.pi)),(.215,.265,.130) if rnd()>.18 else (.42,.36,.19),.55+.75*k,int(40*max(K.Q,.3)) if K.Q>.5 else 11,.030 if K.Q>.8 else .085 if K.Q>.5 else .13); f=f.rz(pitch-.35).ry(a); L.append(f.at(*(top+np.array([0,.06-.1*k,0])))) 
     for i in range(seg(20,6) if not dead else seg(16,6)): # dry skirt
-        a=i*2.39996+1; f=frond(rnd(1.2,2.0),np.array([.50,.40,.26])*rnd(.7,1.1),1.0,int(24*max(K.Q,.3)) if K.Q>.5 else 7,.026 if K.Q>.5 else .09,.34,1); f=f.rz(-rnd(1.0,1.42)).ry(a); f.SW*=.45; L.append(f.at(*(top+np.array([0,-.10-rnd(0,.35),0]))))
+        a=i*2.39996+1; f=frond(rnd(1.2,2.0),np.array([.50,.40,.26])*rnd(.7,1.1),1.0,int(24*max(K.Q,.3)) if K.Q>.5 else 7,.026 if K.Q>.8 else .06 if K.Q>.5 else .09,.34,1); f=f.rz(-rnd(1.0,1.42)).ry(a); f.SW*=.45; L.append(f.at(*(top+np.array([0,-.10-rnd(0,.35),0]))))
     m=join(L); m.AO=np.clip(.45+.55*np.clip(np.hypot(m.P[:,0]-top[0],m.P[:,2]-top[2])/1.1+(m.P[:,1]<H-1.4),0,1),0,1); m.DU=np.clip(.25-m.P[:,1],0,.3)*2.5; return m
 def palm0(): return palm_(0)
 def palm1(): return palm_(1)
@@ -350,6 +350,101 @@ def firepit():
     L=[rock(s:=rnd(.09,.15),s*.75,s*.9,'concrete',np.array([.34,.31,.29]),2,7,.05).ry(rnd(0,6)).at(.46*np.cos(a),s*.4,.46*np.sin(a)) for a in np.arange(11)*.571]; r=np.linspace(0,1,5)[:,None]; th=np.linspace(0,2*np.pi,17)[None]; g=grid(np.stack([.42*r*np.cos(th),.035*(1-r**2)+.01*np.sin(th*5)*r,.42*r*np.sin(th)],-1),'dirt',(.16,.155,.155),two=False,off=0); 
     if g.N[:,1].mean()<0: g.N=-g.N; g.F=g.F[:,::-1]
     L.append(g); L+=[pole((rnd(-.3,.3),.05,rnd(-.3,.3)),(rnd(-.3,.3),.10,rnd(-.3,.3)),.03,.022,n=6,k=3,c=(.10,.095,.09)) for i in range(6)]; return join(L)
+# ---- town life: signs, goods, wall things, roof things, workshop (all made up; no lettering, no emblems)
+PN=lambda c: np.clip(np.array(c,float)*1.35,0,1) # paint tone for the neutral layers
+def disc(x,y,r,c,z=.03,t=.008,n=18): return lathe([(0,t),(r,t),(r,0)],n,'concrete',PN(c)).rx(np.pi/2).at(x,y,z)
+def bar(x,y,w,h,c,a=0,z=.03,t=.008): return box(w,h,t,.002,'concrete',PN(c)).rz(a).at(x,y,z+t/2)
+def sign_(v):
+    bg=[(.13,.23,.23),(.42,.33,.19),(.52,.50,.45),(.34,.15,.11),(.17,.22,.28),(.21,.26,.18)][v]; fg=[(.66,.60,.46),(.16,.10,.06),(.10,.30,.28),(.66,.60,.48),(.68,.56,.28),(.66,.62,.50)][v]; W,Hh=1.5,.50; ink=np.array(fg)
+    L=[box(W,Hh,.022,.003,'wood',PN(np.array(bg)*1.15),at=(0,Hh/2,.02),grain=0,wob=.003)]+[box(W+.05,.045,.045,.005,'wood',WD*.8,at=(0,y,.022),grain=0,wob=.004) for y in(0,Hh)]+[box(.045,Hh,.045,.005,'wood',WD*.8,at=(s*(W/2),Hh/2,.022),grain=1) for s in(-1,1)]+[box(.03,.10,.03,.002,'metal',DK,at=(s*.55,-.03,.0)) for s in(-1,1)]
+    y=Hh/2; q=-.42
+    if v==0: L+=[disc(q,y-.04,.115,ink),bar(q,y+.09,.13,.05,ink),bar(q,y+.125,.19,.03,ink),disc(q+.27,y-.08,.07,(.60,.24,.07)),disc(q+.40,y-.08,.07,(.60,.24,.07)),disc(q+.335,y+.02,.07,(.60,.24,.07))]
+    elif v==1: L+=[disc(q,y-.02,.12,ink),bar(q,y+.11,.12,.035,ink),bar(q+.16,y+.02,.13,.035,ink,.7),bar(q-.16,y,.035,.15,ink),bar(q-.13,y+.07,.09,.03,ink),bar(q-.13,y-.07,.09,.03,ink),bar(q+.42,y-.06,.13,.10,ink),bar(q+.42,y-.13,.21,.02,ink)]+[bar(q+.38+i*.045,y+.07,.012,.09,ink,.15) for i in range(3)]
+    elif v==2: L+=[bar(q,y-.05,.22,.11,ink),bar(q,y+.02,.27,.035,ink),bar(q,y-.13,.13,.03,ink),bar(q+.09,y+.09,.03,.22,ink,-.6),*[bar(q+.36+.05*np.cos(a),y+.05*np.sin(a),.10,.05,(.16,.33,.16),a) for a in(.5,1.6,2.7)],bar(q+.36,y-.09,.018,.14,(.16,.33,.16))]
+    elif v==3: L+=[disc(q,y,.145,ink),disc(q,y,.085,np.array(bg),z=.036),disc(q,y,.04,ink,z=.042)]+[bar(q+.155*np.cos(a),y+.155*np.sin(a),.05,.05,ink,a) for a in np.arange(8)*np.pi/4]+[bar(q+.42,y,.32,.045,ink,.6),disc(q+.30,y-.085,.055,ink),disc(q+.545,y+.09,.055,ink)]
+    elif v==4: L+=[bar(q,y-.05,.36,.05,ink),bar(q-.17,y-.02,.03,.20,ink),bar(q+.17,y-.05,.03,.13,ink),bar(q-.10,y+.0,.10,.05,ink),disc(q+.45,y,.075,ink)]+[bar(q+.45+.125*np.cos(a),y+.125*np.sin(a),.05,.016,ink,a) for a in np.arange(10)*np.pi/5]
+    else: L+=[bar(q-.095,y,.19,.17,ink,.10),bar(q+.095,y,.19,.17,ink,-.10),bar(q,y-.01,.012,.18,np.array(bg)*.6,z=.04),bar(q+.42,y,.035,.26,(.60,.40,.12),-.7),bar(q+.42,y,.05,.035,(.3,.1,.05),-.7,z=.036)]
+    for i,w in enumerate((.50,.34,.42)[:2 if v%2 else 3]): L.append(bar(.36+w/2-.25,y+.11-i*.11,w,.026,ink*.92)) # painted lines, worn
+    m=join(L); m.C*=(.82+.22*np.array([np.sin(p[0]*9+v)*np.sin(p[1]*13) for p in m.P]))[:,None]; m.DU=np.clip((m.N[:,1]>.6)*.5+.10,0,1); return m
+def poster_(v): # sun-bleached paper: fields and blocks of colour, no writing
+    W,Hh=[(.62,.84),(.55,.80),(.80,.58)][v]; u,q=np.meshgrid(np.linspace(-.5,.5,seg(14,5)),np.linspace(0,1,seg(14,5)),indexing='ij'); z=.004+.010*np.sin(u*7+v)*np.sin(q*5+1)**2+.03*np.clip(q-.9,0,1)*np.clip(u-.2,0,1)*12; c=PN((.62,.57,.46)); L=[grid(np.stack([u*W,q*Hh,z],-1),'concrete',c,off=.003)]
+    pal=[[(.46,.20,.10),(.13,.26,.28),(.55,.42,.18)],[(.16,.30,.24),(.50,.16,.10),(.30,.32,.34)],[(.34,.40,.26),(.16,.30,.40),(.52,.40,.22)]][v]
+    if v==0: L+=[bar(0,Hh*.72,W*.8,Hh*.30,pal[1],z=.012,t=.003),disc(-.08,Hh*.72,.10,pal[2],z=.016,t=.003),bar(0,Hh*.40,W*.8,.03,pal[0],z=.012,t=.003)]+[bar(-.02,Hh*(.30-i*.07),W*(.70-.12*(i%2)),.014,(.25,.22,.20),z=.012,t=.003) for i in range(3)]
+    elif v==1: L+=[bar(-W*.2+i%2*W*.4,Hh*(.76-(i//2)*.24),W*.32,Hh*.18,pal[i%3],z=.012,t=.003) for i in range(6)]
+    else: L+=[bar(0,Hh*.5,W*.88,Hh*.84,pal[1],z=.012,t=.003),disc(-.16,Hh*.56,.14,pal[0],z=.016,t=.002),disc(.0,Hh*.44,.10,pal[2],z=.017,t=.002),disc(.20,Hh*.60,.11,pal[0],z=.016,t=.002),bar(.22,Hh*.36,.13,.10,pal[2],.5,z=.017,t=.002)]
+    m=join(L); m.C=m.C*.9+.05; m.DU=np.full(len(m.P),.14); return m
+def blackboard(): L=[box(2.3,1.12,.025,.003,'concrete',(.13,.17,.15),at=(0,.56,.02))]+[box(2.38,.05,.04,.004,'wood',WD*.8,at=(0,y,.025),grain=0) for y in(0,1.12)]+[box(.05,1.12,.04,.004,'wood',WD*.8,at=(s*1.17,.56,.025),grain=1) for s in(-1,1)]+[box(1.1,.02,.08,.003,'wood',WD*.8,at=(0,-.03,.06),grain=0)]+[disc(-.72,.62,.20,(.44,.45,.42),z=.028,t=.002),disc(-.72,.62,.185,(.10,.13,.115),z=.029,t=.0022),bar(-.1,.55,.42,.012,(.44,.45,.42),z=.03,t=.002),bar(-.31,.66,.012,.24,(.44,.45,.42),z=.03,t=.002),bar(-.1,.67,.48,.012,(.44,.45,.42),-.52,z=.03,t=.002)]+[bar(.62,.86-i*.13,.62-.13*(i%3),.011,(.40,.41,.39),z=.03,t=.002) for i in range(5)]; m=join(L); m.DU=np.clip(.10+.35*(m.P[:,1]<.1),0,1); return m
+def wallRug_(v): # hung from a pole: origin at the pole
+    r=rug_(v); P=r.P; y=P[:,0].copy(); x=P[:,2].copy(); d=P[:,1].copy(); w=y.max()-y.min(); r.P=np.stack([x,y-y.max(),.012+d*.9+.018*np.sin(x*6+v)*np.clip(-(y-y.max())/w,0,1)],1); r.N=np.stack([r.N[:,2],r.N[:,0],r.N[:,1]],1); r.DU*=.4; r.SW=np.clip(-r.P[:,1]/w-.2,0,1)*.10; return join(r,pole((-x.max()-.12,.01,.02),(x.max()+.12,.02,.02),.016,n=7,k=2,c=WD*.8),*[tube([(s*x.max()*.8,.02,.03),(s*x.max()*.8,.06,.0)],.006,4,'metal',DK) for s in(-1,1)])
+def coats(): # pegs with worn clothes
+    L=[box(.95,.09,.022,.004,'wood',WD*.8,at=(0,0,.012),grain=0)]+[pole((x,.0,.02),(x,.03,.09),.010,n=6,k=2,c=WD*.7) for x in(-.36,-.12,.12,.36)]
+    for x,h,w,c in((-.36,.95,.34,(.34,.36,.38)),(-.10,.55,.20,(.52,.47,.40)),(.34,1.05,.38,(.40,.27,.19))):
+        u,q=np.meshgrid(np.linspace(-1,1,seg(16,6)),np.linspace(0,1,seg(14,5)),indexing='ij'); W=w*.5*np.clip(.25+q*2.2,0,1)*(1+.10*np.sin(q*7)); L.append(grid(np.stack([x+u*W,.02-q*h*(1-.06*np.abs(u)),.035+.05*(1-u*u)*np.clip(q*3,0,1)+.016*np.sin(u*9+x*9)*q],-1),'cloth',np.array(c),off=.01,sway=.10*q**1.5))
+    return join(L)
+def toolWall(): # board with the shapes of a mechanic's tools
+    L=[box(1.35,.80,.018,.003,'wood',WD*.95,at=(0,.40,.012),grain=0)]; S=np.array([.50,.48,.45])
+    for i,x in enumerate(np.linspace(-.55,-.05,6)): h=.34-i*.035; L+=[box(.022,h,.010,.003,'metal',S,at=(x,.66-h/2,.03)),lathe([(.014,-.006),(.030,-.006),(.030,.006),(.014,.006)],10,'metal',S).rx(np.pi/2).at(x,.66,.03),lathe([(.014,-.006),(.028,-.006),(.028,.006),(.014,.006)],10,'metal',S).rx(np.pi/2).at(x,.66-h,.03)]
+    L+=[pole((.12,.30,.035),(.12,.62,.035),.014,n=7,k=2,c=(.50,.30,.16)),box(.13,.045,.035,.006,'metal',S*.8,at=(.12,.64,.035)),box(.36,.10,.006,.001,'metal',S,at=(.42,.60,.03)).rz(-.04),box(.10,.12,.022,.01,'wood',(.52,.30,.15),at=(.62,.60,.03)),*[tube([(x,.05,.04),(x,.22,.04),(x,.23,.045)],[.006,.006,.012],6,'metal',(.55,.18,.10)) for x in(.30,.36,.42)],tube([(.10*np.cos(a)+.55,.24+.10*np.sin(a),.04) for a in np.linspace(0,12.5,30)],.008,5,'cloth',(.10,.09,.085)),box(1.0,.022,.14,.003,'wood',WD*.8,at=(-.15,.02,.07),grain=0)]+[lathe([(0,0),(.04,0),(.04,.09),(0,.09)],10,'metal',c).at(x,.03,.08) for x,c in((-.5,(.44,.16,.09)),(-.38,(.22,.30,.32)),(-.2,(.5,.46,.36)))]; m=join(L); m.DU=(m.N[:,1]>.8)*.3; return m
+def bulb(): return join(tube([(0,0,0),(.004,-.18,0),(0,-.36,.003)],.005,4,'cloth',(.09,.085,.08),cap=False),lathe([(0,.0),(.03,0),(.03,-.03),(0,-.03)][::-1],8,'wood',DK),lathe([(.018,-.34),(.03,-.36),(.13,-.43),(.135,-.44),(.125,-.435),(.02,-.365)][::-1],16,'metal',(.40,.44,.40),sharp=50),lathe([(0,-.48),(.022,-.47),(.030,-.445),(.022,-.41),(.012,-.38)],10,'concrete',(.95,.92,.80)))
+def meter(): # meter box, conduit to the roof, cable
+    L=[box(.34,.44,.16,.012,'metal',(.42,.42,.38),at=(0,.22,.08)),box(.28,.36,.012,.004,'metal',(.47,.46,.41),at=(-.01,.22,.166)),box(.14,.10,.006,.002,'concrete',(.16,.18,.18),at=(0,.31,.174)),box(.02,.05,.02,.003,'metal',DK,at=(.115,.20,.176)),tube([(-.09,.44,.05),(-.09,1.0,.045),(-.085,1.55,.05)],.017,7,'metal',(.40,.38,.35)),tube([(.07,0,.05),(.07,-.5,.05),(.075,-1.15,.06)],.014,6,'metal',(.36,.34,.31))]+[box(.07,.02,.012,.002,'metal',DK,at=(-.09,y,.045)) for y in(.7,1.2)]+[tube([(-.085,1.55,.05),(-.02,1.62,.10),(.10,1.60,.10),(.22,1.72,.04)],.006,4,'cloth',(.09,.085,.08),cap=False)]; m=join(L); m.DU=(m.N[:,1]>.7)*.6; return m
+def acUnit(): # wall cooler on brackets
+    L=[box(.80,.54,.27,.02,'metal',(.60,.58,.52),at=(0,.27,.20)),box(.50,.50,.012,.004,'metal',(.40,.39,.36),at=(-.10,.27,.338)),lathe([(0,0),(.05,0),(.05,.02),(0,.02)],10,'metal',DK).rx(np.pi/2).at(-.10,.27,.345)]+[tube([(-.10+r*np.cos(a),.27+r*np.sin(a),.35) for a in np.linspace(0,2*np.pi,seg(20,8))],.004,4,'metal',(.52,.50,.46),cap=False) for r in((.07,.12,.17,.22) if K.Q>.5 else (.21,))]+[box(.012,.016,.012,.001,'metal',DK,at=(.30,y,.336)).xf(sc=(6,1,1)) if 0 else box(.14,.010,.006,.001,'metal',DK,at=(.29,y,.338)) for y in np.linspace(.10,.44,6)]+[box(.035,.035,.38,.003,'metal',DK,at=(s*.28,-.02,.19)) for s in(-1,1)]+[pole((s*.28,-.28,.02),(s*.28,-.03,.34),.012,n=5,k=2,ly='metal',c=DK) for s in(-1,1)]+[tube([(.36,.05,.08),(.40,-.10,.05),(.41,-.6,.035),(.40,-1.1,.04)],.012,5,'cloth',(.20,.19,.18))]; m=join(L); m.DU=np.clip((m.N[:,1]>.7)*.65+.06,0,1); m.MA=np.clip(.55-m.P[:,1]*3,0,.4)*(m.L==LAY['metal']); return m
+def cable(len=8.,dy=0.,sag=.5): x=np.linspace(0,len,seg(18,7)); t=x/len; y=dy*t-4*sag*t*(1-t); return join(*[tube(np.stack([x,y*(1+.04*k)-.02*k,.03*k+0*x],1),.012 if K.Q>.8 else .016,4 if K.Q>.5 else 3,'cloth',(.085,.08,.075),cap=False) for k in((0,1) if K.Q>.3 else (0,))]).ma1()
+def mat(): u,q=np.meshgrid(np.linspace(-.5,.5,seg(16,5)),np.linspace(-.5,.5,seg(10,4)),indexing='ij'); m=grid(np.stack([u*1.0+.01*np.sin(q*9),.012+.006*np.sin(u*8)*np.sin(q*5+1),q*.58],-1),'reed',(.50,.42,.32),uvs=np.stack([q*.7,u*1.2],-1),two=False,off=0,flip=True); m2=join(m,*[box(.04,.012,.60,.004,'cloth',(.30,.14,.10),at=(s*.49,.012,0)) for s in(-1,1)]); m2.DU=np.full(np.shape(m2.P)[0],.24); return m2
+def bedroll():
+    a=cushion(.92,.055,.37,(.46,.40,.33)); b=cushion(.19,.055,.27,(.50,.45,.38)).at(-.70,.09,0); h=heap(.62,.10,.44,(.24,.27,.29)).at(.28,.085,.03); return join(a,b,h)
+def bolts(): # rolls of cloth stacked on a counter
+    L=[]; cols=[(.24,.30,.30),(.42,.24,.19),(.48,.41,.29),(.30,.27,.32),(.54,.51,.45),(.28,.32,.26),(.43,.34,.26)]; k=0
+    for row,(n,y) in enumerate(((4,.065),(3,.175))):
+        for i in range(n): r=.062*rnd(.92,1.06); z=(i-(n-1)/2)*.135; L.append(lathe([(0,-.42),(r*.35,-.42),(r*.35,-.40),(r,-.40),(r*1.02,0),(r,.40),(r*.35,.40),(r*.35,.42),(0,.42)],14,'cloth',np.array(cols[k%7])*1.15).xf(rot(np.pi/2,'z')).ry(rnd(-.04,.04)).at(rnd(-.03,.03),y,z)); k+=1
+    return join(L)
+def fruit_(v): # shallow crate heaped with produce
+    a,h,b=.29,.17,.20; L=[]
+    for s in(-1,1):
+        for y in(.05,.13): L.append(box(2*a,.065,.012,.002,'wood',WD*rnd(.95,1.3),at=(0,y,s*b),grain=0,wob=.002)); L.append(box(.012,.065,2*b,.002,'wood',WD*rnd(.95,1.3),at=(s*a,y,0),grain=2,wob=.002))
+        for t in(-1,1): L.append(box(.03,h+.03,.03,.003,'wood',WD*.9,at=(s*(a-.02),(h+.03)/2,t*(b-.02))))
+    L.append(box(2*a,.012,2*b,.002,'wood',WD*.8,at=(0,.012,0),grain=0)); col,r0,n=[((.80,.43,.15),.040,46),((.62,.17,.09),.036,56),((.33,.39,.17),.074,13),((.34,.16,.07),.022,110)][v]; n=int(n*(1 if K.Q>.8 else .75)); pts=[]
+    for i in range(n*60):
+        x,z=rnd(-a+r0+.01,a-r0-.01),rnd(-b+r0+.01,b-r0-.01); y=.03+r0
+        for p in pts:
+            d=np.hypot(x-p[0],z-p[1])
+            if d<2*r0*.97: y=max(y,p[2]+np.sqrt(max(0,(2*r0*.97)**2-d*d)))
+        if y<h+.012+.05*(1-(x/a)**2)*(1-(z/b)**2)+r0*.4: pts.append((x,z,y))
+        if len(pts)>=n: break
+    P,F=ico(1 if K.Q>.8 and v!=3 else 0); 
+    for x,z,y in pts: s=np.array([1,rnd(.88,1.0),1])*r0*rnd(.92,1.06); q=np.array(col)*rnd(.72,1.15)*(1+RNG.uniform(-.08,.08,3)); L.append(M(P=P*s,N=P/np.linalg.norm(P,axis=1,keepdims=True),F=F,L=lay('concrete'),C=np.clip(q,0,1),UV=P[:,:2]*.05+rnd(0,1)).ry(rnd(0,6)).at(x,y,z))
+    m=join(L); m.DU=(m.L==LAY['wood'])*(m.N[:,1]>.8)*.3; return m
+def plant_(v): # herbs or a small shrub in an old tin or pot
+    if v: base=lathe([(0,0),(.12,0),(.125,.01),(.125,.24),(.132,.25),(.122,.25),(.115,.22),(0,.215)],16,'metal',(.30,.42,.42)); y0=.22; n=seg(70,16); R_=.24; H_=.34; c=(.26,.36,.16)
+    else: base=pot_(.17,.30,CLAY*.95,.80); y0=.25; n=seg(90,18); R_=.30; H_=.46; c=(.30,.38,.20)
+    L=[base]
+    for i in range(7): a=rnd(0,6.28); L.append(pole((rnd(-.03,.03),y0,rnd(-.03,.03)),(R_*.6*np.cos(a),y0+H_*rnd(.5,.9),R_*.6*np.sin(a)),.006,.003,n=4,k=3,bend=.02,c=(.36,.32,.22)))
+    for i in range(n): a=rnd(0,6.28); r=R_*rnd(.1,1)**.6; y=y0+.05+H_*rnd(0,1)*(1.1-r/R_*.6); p=np.array([r*np.cos(a),y,r*np.sin(a)]); d=np.array([np.cos(a)*.7,rnd(-.2,.8),np.sin(a)*.7]); m=blade(p,p+d*rnd(.06,.12),.018,c,'cloth'); m.SW=np.full(3,.12); L.append(m)
+    return join(L)
+def drip(): return join(*[pole((0,.03,0),(.24*np.cos(a),.012,.24*np.sin(a)),.012,n=5,k=2,ly='metal',c=DK) for a in np.arange(5)*1.2566],tube([(0,.02,0),(0,1.75,0)],.011,7,'metal',(.55,.54,.50)),tube([(-.12,1.70,0),(-.10,1.75,0),(.10,1.75,0),(.12,1.70,0)],.007,5,'metal',(.55,.54,.50)),box(.11,.19,.035,.014,'concrete',(.72,.74,.70),at=(.12,1.57,0)),tube([(.12,1.47,0),(.13,1.2,.02),(.06,.9,.06),(.10,.62,.03)],.004,4,'concrete',(.6,.6,.55),cap=False))
+def stove(): # sheet iron heater with its pipe through the wall
+    L=[lathe([(0,.16),(.20,.16),(.215,.18),(.215,.62),(.225,.64),(.225,.66),(0,.665)],18,'metal',(.24,.21,.19),sharp=45)]+[pole((.17*np.cos(a),.0,.17*np.sin(a)),(.14*np.cos(a),.18,.14*np.sin(a)),.016,n=6,k=2,ly='metal',c=DK) for a in(.8,2.36,3.93,5.5)]+[box(.16,.17,.02,.006,'metal',(.20,.18,.165),at=(0,.38,.215)),box(.05,.012,.03,.003,'metal',(.4,.38,.34),at=(.05,.38,.235)),tube([(0,.66,-.06),(0,1.55,-.06),(0,1.72,-.09),(0,1.78,-.34)],.052,12,'metal',(.27,.24,.215)),lathe([(0,.665),(.07,.665),(.08,.72),(.075,.78),(.05,.80),(0,.80)],12,'metal',(.30,.29,.27)).at(.09,0,.07)]; m=join(L); m.MA=np.clip((m.P[:,1]>.6)*.25,0,1); return m
+def roofTank(): # upright water tank on blocks, lid, inlet pipe
+    r=.54; pr=[(0,.20),(r-.02,.20),(r,.22)]
+    for y in(.42,.66,.90,1.12): pr+=[(r,y-.035),(r+.016,y),(r,y+.035)]
+    pr+=[(r,1.22),(r-.06,1.28),(.22,1.33),(.20,1.35),(.20,1.38),(0,1.385)]; m=lathe(pr,30,'metal',(.34,.42,.44),sharp=40); m.MA=np.clip(.35-np.abs(m.P[:,1]-.3)*1.6,0,.35); L=[m]+[box(.40,.20,.19,.01,'concrete',np.array([.5,.5,.5])*rnd(.85,1.1),at=(x,.10,z),tri=True) for x in(-.26,.26) for z in(-.27,.27)]+[tube([(r-.02,.30,0),(r+.10,.30,0),(r+.13,.26,0),(r+.13,.03,0),(r+.13,.02,.5)],.018,7,'metal',(.40,.38,.35)),tube([(-.1,1.36,.12),(-.1,1.46,.12),(-.3,1.50,.35),(-.40,1.2,.52),(-.42,.05,.56)],.014,6,'metal',(.40,.38,.35))]; o=join(L); o.DU=np.clip((o.N[:,1]>.6)*.6+np.clip(.12-o.P[:,1],0,.12)*4,0,1); return o
+def dish(): # receiver bowl on a short mast
+    t=np.linspace(0,1,seg(8,4)); pr=[(.42*q,.115*q*q) for q in t]; bowl=join(lathe(pr+[(.43,.118)],26,'metal',(.58,.56,.51),sharp=60),(lambda b:(setattr(b,'N',-b.N),setattr(b,'F',b.F[:,::-1]),b)[2])(lathe([(x,y-.008) for x,y in pr],26,'metal',(.50,.48,.44),sharp=60)),*[pole((.40*np.cos(a),.112,.40*np.sin(a)),(0,.40,.02),.007,n=5,k=2,ly='metal',c=DK) for a in(1.57,3.67,5.76)],lathe([(0,.36),(.035,.36),(.035,.44),(0,.44)],10,'metal',(.45,.43,.4)))
+    return join(bowl.rx(.75).at(0,.78,.06),tube([(0,0,0),(0,.76,0)],.026,8,'metal',(.40,.38,.35)),box(.34,.02,.34,.004,'metal',DK,at=(0,.012,0)),blockS().xf(sc=.8).at(.0,.02,0) if K.Q>.5 else None)
+def gear(r,w,n=10): m=lathe([(0,0),(r,0),(r,w),(0,w)],seg(n*2,8),'metal',(.42,.40,.37),sharp=40); return m
+def engineStand(): # small four-cylinder block bolted to a trestle, head off
+    I=np.array([.34,.31,.285]); L=[box(.56,.30,.30,.018,'metal',I,at=(0,.72,0)),box(.60,.10,.24,.02,'metal',I*.85,at=(0,.53,0)),box(.50,.10,.20,.03,'metal',I*.75,at=(0,.45,0)),box(.58,.05,.32,.008,'metal',(.42,.40,.37),at=(0,.89,0))]+[lathe([(.052,.002),(.052,-.10)],14,'metal',DK*.6).at(x,.917,0) for x in(-.2,-.067,.067,.2)]+[lathe([(.040,.0),(.060,.0),(.060,.004),(.040,.004)],14,'metal',(.58,.56,.52)).at(x,.915,0) for x in(-.2,-.067,.067,.2)]+[lathe([(.0,0),(.12,0),(.12,.035),(.09,.04),(.09,.05),(0,.05)],20,'metal',(.40,.37,.33),sharp=45).xf(rot(-np.pi/2,'z')).at(.29,.60,0),lathe([(.0,0),(.055,0),(.055,.04),(0,.04)],14,'metal',(.40,.37,.33)).xf(rot(-np.pi/2,'z')).at(.29,.78,.08),tube([(-.26,.70,.17),(-.10,.68,.23),(.10,.68,.23),(.22,.60,.21),(.24,.40,.20)],.032,9,'metal',(.36,.20,.13))]+[tube([(x,.74,.15),(x+.01,.71,.22)],.022,7,'metal',(.36,.20,.13)) for x in(-.2,-.067,.067,.2)]+[lathe([(0,0),(.045,0),(.045,.11),(0,.11)],12,'metal',(.55,.33,.12)).rx(-np.pi/2).at(-.12,.60,-.15)]
+    for x in(-.33,.33): L+=[box(.06,.04,.66,.004,'metal',(.46,.22,.10),at=(x,.02,0)),box(.05,.62,.05,.004,'metal',(.46,.22,.10),at=(x,.34,-.16)),box(.05,.62,.05,.004,'metal',(.46,.22,.10),at=(x,.34,.16)),box(.05,.05,.38,.004,'metal',(.46,.22,.10),at=(x,.63,0))]
+    L.append(box(.66,.04,.05,.004,'metal',(.46,.22,.10),at=(0,.12,0))); m=join(L); m.DU=np.clip((m.N[:,1]>.75)*.32+np.clip(.1-m.P[:,1],0,.1)*4,0,1); return m
+def axle(): # rear axle with one wheel still on it, resting on two blocks
+    I=np.array([.36,.28,.23]); L=[tube([(-.66,.31,0),(-.18,.31,0)],.040,10,'metal',I),tube([(.18,.31,0),(.62,.31,0)],.040,10,'metal',I)]; P,F=ico(3 if K.Q>.8 else 2); s=np.array([.17,.16,.15]); L.append(M(P=P*s+np.array([0,.31,0]),N=P/s/np.linalg.norm(P/s,axis=1,keepdims=True),F=F,L=lay('metal'),C=I,UV=P[:,:2]*.2+.5)); L+=[lathe([(0,0),(.10,0),(.10,.03),(0,.03)],16,'metal',I*1.1).rx(np.pi/2).at(0,.31,.13),lathe([(0,0),(.145,0),(.15,.02),(.13,.05),(.05,.06),(.05,.09),(0,.09)],20,'metal',(.42,.36,.30),sharp=45).xf(rot(np.pi/2,'z')).at(-.63,.31,0)]
+    t=tyre().at(0,-.105,0).xf(rot(-np.pi/2,'z')).at(.68,.36,0); L+=[t,lathe([(0,-.05),(.09,-.05),(.18,-.02),(.205,-.07),(.205,.07),(.18,.02)],20,'metal',(.46,.43,.38),sharp=45).xf(rot(-np.pi/2,'z')).at(.68,.36,0),box(.20,.27,.24,.012,'wood',WD*.8,at=(-.40,.135,0))]; m=join(L); m.DU=np.clip(m.DU+(m.N[:,1]>.8)*.25,0,1); return m
+def jack(): return join(box(.46,.05,.16,.01,'metal',(.50,.15,.08),at=(0,.07,0)),*[lathe([(0,-.02),(.045,-.02),(.045,.02),(0,.02)],12,'metal',DK).rx(np.pi/2).at(x,.045,z) for x in(-.19,.19) for z in(-.09,.09)],box(.26,.04,.07,.006,'metal',(.50,.15,.08),at=(.08,.15,0)).rz(.5),lathe([(0,0),(.05,0),(.05,.02),(0,.02)],12,'metal',(.45,.42,.38)).at(.19,.21,0),pole((-.2,.09,0),(-.75,.62,0),.014,n=7,k=2,ly='metal',c=(.50,.15,.08)))
+def _mkv():
+    for n,f,k in(('sign',sign_,6),('poster',poster_,3),('wallRug',wallRug_,4),('fruit',fruit_,4),('plant',plant_,2)):
+        for v in range(k): globals()[f'{n}{v}']=(lambda f=f,v=v: f(v))
+_mkv()
 FN={**globals()}; FN['pole']=pole_
 def bake_all(plan,only=None):
     ex={}
@@ -368,7 +463,7 @@ def bake_all(plan,only=None):
         if p['t'] in TINY: L[2]=M()
         elif L[2].tris()>1500: import shells; L[2]=thin(L[2],1500 if p['t']!='palm' else 3400)
         pack.save(f'/tmp/sites/p_{k}.npz',L); print(k,[m.tris() for m in L],round(time.time()-t,1),flush=True)
-TINY={'bowls','potS','potBroken','kettle','lantern','straw','jerrycan','cushions','rope','saddle','firepit','stool','bucket','wallShelf','hoe','blanketHeap','basket','sack','chairBroken','pouch','stones','frondFallen','tyre','rugRolled','bundle','jarM','shutter'}
+TINY={'poster','bulb','mat','plant','drip','jack','dish','bolts','coats','bowls','potS','potBroken','kettle','lantern','straw','jerrycan','cushions','rope','saddle','firepit','stool','bucket','wallShelf','hoe','blanketHeap','basket','sack','chairBroken','pouch','stones','frondFallen','tyre','rugRolled','bundle','jarM','shutter'}
 def thin(m,n): # drop a share of the disconnected bits
     import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components as cc
     g=sp.coo_matrix((np.ones(len(m.F)*2),(np.r_[m.F[:,0],m.F[:,1]],np.r_[m.F[:,1],m.F[:,2]])),(len(m.P),)*2); k,l=cc(g,False); sz=np.bincount(l[m.F[:,0]],minlength=k); r=RNG.random(k); keep=r<n/len(m.F); keep|=sz>120; m.F=m.F[keep[l[m.F[:,0]]]]; return prune(m)

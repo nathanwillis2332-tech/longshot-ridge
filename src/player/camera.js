@@ -32,11 +32,11 @@ export class PlayerCamera {
     this.lagYaw = clamp(damp(this.lagYaw + dy, 0, 15, dt), -0.2, 0.2); this.lagPitch = clamp(damp(this.lagPitch + dp, 0, 18, dt), -0.15, 0.15); const lag = 1 - sh;
     // --- jog bob, hand-held drift, blows
     this.amp = damp(this.amp, clamp(p.speed / 3.4, 0, 1.6) * (p.stance === 'prone' ? 0.15 : 1) * (1 - 0.7 * sh) * (p.grounded === false || p.vaulting ? 0.2 : 1), 5, dt); this.bob += dt * (p.speed > 0.2 ? 1.05 + 0.13 * p.speed : 0) * Math.PI * 2;
-    const st = p.animator?.phase != null && p.speed > 0.3 ? p.animator.phase * Math.PI * 2 : this.bob, up2 = Math.abs(Math.sin(st)), A = this.amp, t = this.t, P = this.punch; this.shake = Math.max(0, this.shake - dt / 0.38); const q = this.shake * this.shake;
+    const st = p.animator?.phase != null && p.speed > 0.3 ? p.animator.phase * Math.PI * 2 : this.bob, up2 = Math.abs(Math.sin(st)), A = this.amp, t = this.t, P = this.punch; this.shake = Math.max(0, this.shake - dt / 0.38); const sk = ctx.settings?.shake ?? 1, q = this.shake * this.shake * sk;
     for (const [x, v] of [['x', 'vx'], ['y', 'vy'], ['r', 'vr']]) { P[v] += (-P[x] * 190 - 13 * P[v]) * Math.min(dt, 0.033); P[x] += P[v] * Math.min(dt, 0.033); }
-    const yaw = p.yaw - this.lagYaw * 0.55 * lag + (0.0042 * noise2(t * 0.35, 1.1, 41) + 0.0022 * noise2(t * 1.1, 4.1, 42)) * (1 + A * 0.8) * lag + 0.0024 * A * Math.sin(st) + q * 0.016 * Math.sin(t * 71 + 1) + P.x + (view?.shYaw || 0);
-    const pitch = p.pitch - this.lagPitch * 0.5 * lag + (0.0035 * noise2(t * 0.4, 7.7, 43) + 0.0018 * noise2(t * 1.3, 2.7, 44)) * (1 + A) * lag - 0.0035 * A * (up2 - 0.6) + q * 0.026 * Math.sin(t * 83) + P.y + (view ? view.tpKick + (view.shPitch || 0) : 0);
-    this.lean = damp(this.lean, clamp(-dy / Math.max(dt, 1e-3) * 0.010, -0.03, 0.03) * lag, 5, dt); const roll = this.lean + 0.0028 * noise2(t * 0.3, 9.1, 45) + 0.0045 * A * Math.sin(st) + q * 0.010 * Math.sin(t * 59 + 2) + P.r;
+    const yaw = p.yaw - this.lagYaw * 0.55 * lag + (0.0042 * noise2(t * 0.35, 1.1, 41) + 0.0022 * noise2(t * 1.1, 4.1, 42)) * (1 + A * 0.8) * lag + 0.0024 * A * Math.sin(st) + q * 0.016 * Math.sin(t * 71 + 1) + P.x * sk + (view?.shYaw || 0);
+    const pitch = p.pitch - this.lagPitch * 0.5 * lag + (0.0035 * noise2(t * 0.4, 7.7, 43) + 0.0018 * noise2(t * 1.3, 2.7, 44)) * (1 + A) * lag - 0.0035 * A * (up2 - 0.6) + q * 0.026 * Math.sin(t * 83) + P.y * sk + (view ? view.tpKick + (view.shPitch || 0) : 0);
+    this.lean = damp(this.lean, clamp(-dy / Math.max(dt, 1e-3) * 0.010, -0.03, 0.03) * lag, 5, dt); const roll = this.lean + 0.0028 * noise2(t * 0.3, 9.1, 45) + 0.0045 * A * Math.sin(st) + q * 0.010 * Math.sin(t * 59 + 2) + P.r * sk;
     viewQuat(yaw, pitch, roll, this.quat);
     // --- head -> over the shoulder -> back along the view, each leg stopped by walls
     const cy = Math.cos(yaw), sy = Math.sin(yaw), S = ctx.solids, roof = S ? S.ceilingAt(this.pivot.x, this.pivot.z, p.pos.y) - p.pos.y - 0.24 : 9; this.roof = roof < this.roof ? roof : damp(this.roof, Math.min(roof, 9), 3, dt);

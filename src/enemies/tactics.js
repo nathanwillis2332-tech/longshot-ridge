@@ -17,7 +17,15 @@ export class Tactics {
       m0.copy(t.root.matrixWorld).invert(); a0.copy(a).applyMatrix4(m0); b0.copy(b).applyMatrix4(m0); const D = this.dims(t); if (seg(a0, b0, -D.hx, 0.32, D.z0, D.hx, D.belt, D.z1) || seg(a0, b0, -D.hx * 0.9, D.belt, D.cab[1], D.hx * 0.9, D.top, D.cab[0])) return t; }
     return null;
   }
-  sees(a, b, skip) { return (this.ctx.solids?.clear ? this.ctx.solids.clear(a, b) : terrainClear(a, b)) && !this.truckBlocks(a, b, skip); }
+  sees(a, b, skip) { return this.clear(a, b) && !this.truckBlocks(a, b, skip); }
+  /** Same answer as solids.clear(), but walks the grid from a to b, stops at the first wall and allocates nothing. */
+  clear(a, b) {
+    const S = this.ctx.solids; if (!S?.grid) return terrainClear(a, b); const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); if (l < 0.01) return true; const T1 = 1 - 0.05 / l, st = ++S.stamp, C = 8; let i = Math.floor(a.x / C), j = Math.floor(a.z / C); const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1, tdx = dx ? Math.abs(C / dx) : 1e9, tdz = dz ? Math.abs(C / dz) : 1e9; let tx = dx ? ((dx > 0 ? (i + 1) * C : i * C) - a.x) / dx : 1e9, tz = dz ? ((dz > 0 ? (j + 1) * C : j * C) - a.z) / dz : 1e9, t = 0;
+    for (let g = 0; g < 400 && t <= 1; g++) { const arr = S.grid.get(i * 73856093 ^ j * 19349663); if (arr) for (let q = 0; q < arr.length; q++) { const s = arr[q]; if (s.st === st || !s.enabled || s.kind === 'ramp' || !s.los) continue; s.st = st; if (blocks(s, a, dx, dy, dz, T1)) return false; } if (tx < tz) { t = tx; tx += tdx; i += si; } else { t = tz; tz += tdz; j += sj; } }
+    const n = Math.min(60, Math.ceil(l / 6)); for (let k = 1; k < n; k++) { const u = k / n, x = a.x + dx * u, z = a.z + dz * u, y = a.y + dy * u, h = this.rough(x, z); if (y > h + 1.2) continue; if (y < h - 1.2 || y < heightAt(x, z)) return false; } return true;
+  }
+  /** Ground height from a 2 m table that fills itself. */
+  rough(x, z) { const W = 480, G = (this.rg ||= new Float32Array(W * W).fill(NaN)), u = (x + 480) / 2, v = (z + 860) / 2, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i > W - 2 || j > W - 2) return heightAt(x, z); const at = (p, q) => { const k = q * W + p; let h = G[k]; if (h !== h) h = G[k] = heightAt(p * 2 - 480, q * 2 - 860); return h; }; const fx = u - i, fz = v - j, a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz; }
   /** Keep a walker out of parked trucks. */
   pushOut(p, r = 0.38) { for (const t of this.ctx.trucks?.list || []) { const q = t.root.position; if ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 > 16) continue; const D = this.dims(t); m0.copy(t.root.matrixWorld).invert(); a0.copy(p).applyMatrix4(m0); if (a0.y > 1.2 || a0.x < -D.hx - r || a0.x > D.hx + r || a0.z < D.z0 - r || a0.z > D.z1 + r) continue; const dx = D.hx + r - Math.abs(a0.x), dz0 = a0.z - (D.z0 - r), dz1 = D.z1 + r - a0.z; if (dx < dz0 && dx < dz1) a0.x += Math.sign(a0.x || 1) * dx; else if (dz0 < dz1) a0.z = D.z0 - r; else a0.z = D.z1 + r; const y = p.y; p.copy(a0).applyMatrix4(t.root.matrixWorld); p.y = y; } }
   /** Path as a list of {x,z}: nav grid for buildings and rocks, then corners around trucks. */
@@ -40,10 +48,18 @@ export class Tactics {
       if (s.kind === 'cyl') push(s.x + dx * (s.r + 0.45), s.z + dz * (s.r + 0.45), top - g0 > 1.5 ? 'high' : 'low'); else { const lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c, fx = Math.abs(lx) * s.hz > Math.abs(lz) * s.hx; const L = fx ? s.hz : s.hx, n = L > 1.6 ? [-1, 1] : [0]; for (const k of n) { const ex = fx ? Math.sign(lx) * (s.hx + 0.45) : k * (L - 0.45), ez = fx ? k * (L - 0.45) : Math.sign(lz) * (s.hz + 0.45); push(s.x + ex * s.c + ez * s.s, s.z - ex * s.s + ez * s.c, top - g0 > 1.5 ? 'high' : 'low'); } } if (out.length > 70) break; }
     return out;
   }
-  /** Best spot for fighter f against threat point: covers him crouched and offers a way to look and shoot from it. */
+  /**
+   * Best cover for fighter f against a threat point. Every candidate gets one number (metres of extra walk it is worth), lowest wins:
+   *   way there + too near / too far from him + leaving the place just given up + friends already there or in the same corner,
+   *   then for the dozen best: open to him on the way (samples along the path), open when he moves 4 m aside (thin protection), no way to shoot back = out.
+   * f.why keeps the parts for the debug view. o: {min, max, toward, around, avoid, hold}
+   */
   cover(f, threat, r, o = {}) {
-    const c = this.candidates(o.around || f.pos, r, threat, this._c ||= []), eye = a0b.set(threat.x, threat.y, threat.z); for (const k of c) { const dt = k.pos.distanceTo(threat); let s = k.pos.distanceTo(f.pos) * 1.0; s += Math.max(0, (o.min ?? 0) - dt) * 1.5 + Math.max(0, dt - (o.max ?? 1e9)) * 0.8; if (o.toward) s += dt * o.toward; if (o.avoid && k.pos.distanceTo(o.avoid) < 3) s += 14; for (const e of f.mates) if (e !== f && e.alive) { const p = e.spot?.pos || e.pos, d = p.distanceTo(k.pos); if (d < 1.3) s += 60; else if (d < 2.6) s += 5; } if (k.truck && k.truck.state === 'burning') s += 100; k.s = s + f.rng() * 3; }
-    c.sort((x, y) => x.s - y.s); let n = 0; for (const k of c) { if (n++ > 14 || k.s > 90) break; const spot = this.evaluate(k, eye, o.hold); if (spot) return spot; } return null;
+    const C = this.candidates(o.around || f.pos, r, threat, this._c ||= []), eye = a0b.copy(threat), men = f.dir?.list || f.mates;
+    for (const k of C) { const dt = k.pos.distanceTo(threat), way = k.pos.distanceTo(f.pos); let crowd = 0; for (const e of men) { if (e === f || !e.alive || e.seat) continue; const p = e.spot?.pos || e.pos, d = Math.hypot(p.x - k.pos.x, p.z - k.pos.z); if (d < 1.3) crowd += 60; else if (d < 2.6) crowd += 5; } k.way = way; k.crowd = crowd; k.s = way + Math.max(0, (o.min ?? 0) - dt) * 1.5 + Math.max(0, dt - (o.max ?? 1e9)) * 0.8 + (o.toward ? dt * o.toward : 0) + (o.avoid && k.pos.distanceTo(o.avoid) < 3 ? 14 : 0) + crowd + (k.truck && k.truck.state === 'burning' ? 100 : 0) + f.rng() * 3; }
+    C.sort((x, y) => x.s - y.s); let best = null, bs = 1e9, n = 0, good = 0; const l = Math.hypot(threat.x - f.pos.x, threat.z - f.pos.z) || 1, sx = -(threat.z - f.pos.z) / l * 4, sz = (threat.x - f.pos.x) / l * 4;
+    for (const k of C) { if (n++ > 13 || k.s > 90 || k.s > bs || good > 4) break; const spot = this.evaluate(k, eye, o.hold); if (!spot) continue; good++; let open = 0; const m = Math.min(5, Math.ceil(k.way / 4)); for (let i = 1; i < m; i++) { const u = i / m; p2.set(f.pos.x + (k.pos.x - f.pos.x) * u, 0, f.pos.z + (k.pos.z - f.pos.z) * u); p2.y = this.height(p2.x, p2.z) + 1.2; if (this.sees(p2, eye)) open += k.way / m; } let thin = 0; for (const g of [1, -1]) { p3.set(threat.x + sx * g, threat.y, threat.z + sz * g); p2.set(k.pos.x, k.pos.y + 0.72, k.pos.z); if (this.sees(p2, p3)) thin++; } const s = k.s + open * 0.7 + thin * 5 + (spot.over ? 0 : 1.5); if (s < bs) { bs = s; best = spot; f.why = { way: k.way, open, thin, crowd: k.crowd, score: s }; } }
+    return best;
   }
   evaluate(k, eye, any) {
     const p = k.pos; p2.set(p.x, p.y + 0.72, p.z); if (this.sees(p2, eye)) return null; // crouched he must be hidden
@@ -53,6 +69,12 @@ export class Tactics {
     return any ? spot : null;
   }
 }
-const p2 = new V3(), a0b = new V3();
+/** Does the segment a + t d, 0 < t < T, enter solid s from outside? */
+function blocks(s, a, dx, dy, dz, T) {
+  const ox = a.x - s.x, oz = a.z - s.z; let t0 = 0, t1 = T; const y0 = s.kind === 'box' ? s.y - s.hy : s.y, y1 = s.kind === 'box' ? s.y + s.hy : s.y + s.h; if (Math.abs(dy) < 1e-9) { if (a.y < y0 || a.y > y1) return false; } else { let u = (y0 - a.y) / dy, v = (y1 - a.y) / dy; if (u > v) { const w = u; u = v; v = w; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) return false; }
+  if (s.kind === 'cyl') { const A = dx * dx + dz * dz; if (A < 1e-9) return false; const B = ox * dx + oz * dz, q = B * B - A * (ox * ox + oz * oz - s.r * s.r); if (q < 0) return false; const r = Math.sqrt(q), u = (-B - r) / A, v = (-B + r) / A; if (u > t0) t0 = u; if (v < t1) t1 = v; return t0 <= t1 && t0 > 0; }
+  const lx = ox * s.c - oz * s.s, lz = ox * s.s + oz * s.c, vx = dx * s.c - dz * s.s, vz = dx * s.s + dz * s.c; for (let k = 0; k < 2; k++) { const p = k ? lz : lx, v0 = k ? vz : vx, h = k ? s.hz : s.hx; if (Math.abs(v0) < 1e-9) { if (Math.abs(p) > h) return false; continue; } let u = (-h - p) / v0, v = (h - p) / v0; if (u > v) { const w = u; u = v; v = w; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) return false; } return t0 > 0;
+}
+const p3 = new V3(), p2 = new V3(), a0b = new V3();
 function seg(a, b, x0, y0, z0, x1, y1, z1) { let t0 = 0, t1 = 1; const f = (p, d, lo, hi) => { if (Math.abs(d) < 1e-9) return p >= lo && p <= hi; let u = (lo - p) / d, v = (hi - p) / d; if (u > v) { const w = u; u = v; v = w; } if (u > t0) t0 = u; if (v < t1) t1 = v; return t0 <= t1; }; return f(a.x, b.x - a.x, x0, x1) && f(a.y, b.y - a.y, y0, y1) && f(a.z, b.z - a.z, z0, z1); }
 function terrainClear(a, b) { const n = 24; for (let i = 1; i < n; i++) { const t = i / n; if (a.y + (b.y - a.y) * t < heightAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return false; } return true; }

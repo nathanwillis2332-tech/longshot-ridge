@@ -17,16 +17,23 @@ export const ROCKS = [ // big climb-around rock formations / boulder fields used
   { x: 232, z: -232, r: 34, h: 13 }, { x: -196, z: -196, r: 30, h: 11 }, { x: 40, z: -312, r: 17, h: 5 }, { x: -20, z: -634, r: 30, h: 12 },
   { x: 330, z: -470, r: 26, h: 9 }, { x: -300, z: -560, r: 32, h: 14 }, { x: -86, z: -330, r: 12, h: 4 }, { x: 118, z: -470, r: 11, h: 3.5 }, { x: -200, z: -690, r: 24, h: 9 }, { x: 170, z: -700, r: 28, h: 12 },
 ];
+/** Rock shelves a marksman can walk up to: broken ledges climbing from `from` to a flat top at `top`, looking along `yaw`. f = index in ROCKS. Built in formations.js. */
+export const SHELVES = [
+  { f: 2, from: [24.5, -314], top: [32.5, -326.5], h: 3.1, yaw: Math.PI },   // 115 m from the road: convoy stop and the length of the town's main street
+  { f: 3, from: [2, -628], top: [-9, -612], h: 4.4, yaw: 0.18 },            // behind the town: school, back yards and the road beyond
+];
 export const KNOLL = { x: -285, z: -318, r: 78, h: 15 };
 /** Dry river bed: x of the centre line for a given z. Runs from the ridge foot through a road ford to the far dunes. */
 export const wadiX = (z) => 80 + 45 * Math.sin(z * 0.013 + 1) + 18 * Math.sin(z * 0.031);
 const wadiD = (z) => 45 * 0.013 * Math.cos(z * 0.013 + 1) + 18 * 0.031 * Math.cos(z * 0.031);
 export const wadiDist = (x, z) => (x - wadiX(z)) / Math.sqrt(1 + wadiD(z) ** 2);
+/** Places where goats and people have trodden the banks down: gentle ramps on both sides (elsewhere the bank is too steep to climb). z of each crossing. */
+export const CROSSINGS = [-224, -286, -340, -388, -478, -560, -648, -742];
 /** 0..1 how deep inside the wadi (1 = bed) */
 export function wadiMask(x, z) {
-  if (z > -140 || z < -860) return 0; const d = Math.abs(wadiDist(x, z)); if (d > 16) return 0;
-  const w = 5.2 + 1.6 * noise2(z * 0.03, 1.1, 81) + 0.7 * noise2(x * 0.2, z * 0.2, 82);
-  return (1 - smoothstep(w, w + 5.5 + 2 * noise2(z * 0.05, 5.5, 83), d)) * smoothstep(-140, -185, z) * smoothstep(-860, -780, z);
+  if (z > -140 || z < -860) return 0; const d = Math.abs(wadiDist(x, z)); if (d > 25) return 0; let k = 0; for (const c of CROSSINGS) { const e = Math.abs(z - c); if (e < 13) k = Math.max(k, 1 - smoothstep(4, 13, e)); } if (d > 16 && k === 0) return 0;
+  const w = (5.2 + 1.6 * noise2(z * 0.03, 1.1, 81) + 0.7 * noise2(x * 0.2, z * 0.2, 82)) * (1 - 0.45 * k), b = (5.5 + 2 * noise2(z * 0.05, 5.5, 83)) * (1 - k) + 14 * k;
+  return (1 - smoothstep(w, w + b, d)) * smoothstep(-140, -185, z) * smoothstep(-860, -780, z);
 }
 /** Footpath from the spawn plateau down the ridge face to the valley. [x, z, y] */
 export const TRAIL = [[-24, 10, 54.0], [-34, -4, 51.5], [-54, -24, 42.5], [-73, -52, 30.5], [-53, -88, 17.0], [-32, -122, 7.6], [-46, -168, 1.0], [-42, -200, 0.4]];

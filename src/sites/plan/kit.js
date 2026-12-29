@@ -23,6 +23,9 @@ export const PROPS = {
   tank: { small: 1 }, barrierPole: { small: 1 }, cabinet: { b: [0.40, 1.25, 0.22], s: 'metal' }, desk: { b: [0.70, 0.75, 0.36], s: 'wood' }, sheet: { small: 1 }, signFrame: { small: 1 }, cableDrum: { b: [0.33, 1.1, 0.55], s: 'wood' }, lampPost: { c: [0.06, 5], s: 'metal' }, gutterPipe: { small: 1 },
   firepit: { small: 1 }, bundle: { b: [0.42, 0.34, 0.26], s: 'cloth', small: 1 }, saddle: { small: 1 }, kettle: { small: 1 }, palm: { c: [0.20, 6], s: 'wood' }, palmDead: { c: [0.18, 4], s: 'wood' }, palmLog: { b: [2.2, 0.36, 0.18], s: 'wood' }, frondFallen: { small: 1 }, treeDead: { c: [0.16, 2.2], s: 'wood' }, brush: { small: 1 },
   engine: { b: [0.7, 1.0, 0.6], s: 'metal' }, prop: { small: 1 }, seatRow: { b: [0.24, 0.8, 0.5], s: 'metal' }, panelScrap: { small: 1 }, cargoCrate: { b: [0.55, 0.62, 0.45], s: 'wood' }, pouch: { small: 1 },
+  // town life: hung on walls (origin on the wall, front +z), on counters, on roofs, in the workshop
+  sign: { small: 1 }, poster: { small: 1 }, blackboard: { small: 1 }, wallRug: { small: 1 }, coats: { small: 1 }, toolWall: { small: 1 }, bulb: { small: 1 }, meter: { small: 1 }, acUnit: { small: 1 }, cable: { small: 1 }, mat: { small: 1 }, bedroll: { small: 1 }, bolts: { small: 1 }, plant: { small: 1 }, drip: { small: 1 },
+  fruit: { b: [0.30, 0.26, 0.21], s: 'wood', small: 1 }, stove: { c: [0.24, 0.72], s: 'metal' }, roofTank: { c: [0.56, 1.34], s: 'metal' }, dish: { c: [0.10, 0.9], s: 'metal', small: 1 }, engineStand: { b: [0.42, 1.05, 0.36], s: 'metal' }, axle: { b: [0.78, 0.62, 0.32], s: 'metal' }, jack: { small: 1 },
 };
 
 export class Chunk {
@@ -67,7 +70,7 @@ export class Chunk {
   steps(x, z, yaw, w, y0, y1, o = {}) {
     const run = o.run ?? (y1 - y0) / Math.tan((o.deg ?? 34) * Math.PI / 180), n = Math.max(2, Math.round((y1 - y0) / 0.19)); this.prims.push({ k: 'steps', x, z, yaw, w, y0, y1, run, n, mat: 'adobe', solidBase: true, ...o });
     this.ramp(x, z, yaw, w / 2, run, y0, y1); const m = Math.max(1, Math.round((y1 - y0) / 0.34)), s = Math.sin(yaw), c = Math.cos(yaw); // blockers below the walking surface, so the flank of the stair is a wall
-    if (o.solidBase !== false) for (let i = 1; i < m; i++) { const l0 = run * i / m, l1 = i === m - 1 ? run : run * (i + 1) / m, mid = (l0 + l1) / 2; this.boxC(x + s * mid, z + c * mid, w / 2, (l1 - l0) / 2, -0.4, y0 + (y1 - y0) * i / m - 0.02, yaw, o.surface || 'rock', { part: 'stair' }); }
+    if (o.solidBase !== false) for (let i = 1; i < m; i++) { const l0 = run * i / m, l1 = i === m - 1 ? run : run * (i + 1) / m, mid = (l0 + l1) / 2; this.boxC(x + s * mid, z + c * mid, w / 2, (l1 - l0) / 2, o.base ?? -0.4, y0 + (y1 - y0) * i / m - 0.02, yaw, o.surface || 'rock', { part: 'stair' }); }
     return { run, ex: x + s * run, ez: z + c * run };
   }
   prim(k, o) { this.prims.push({ k, ...o }); }

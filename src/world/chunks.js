@@ -1,5 +1,5 @@
-// Global shader patches. After patchChunks() every built-in three material automatically gets: cascaded sun shadows with a smooth
-// 5x5 filter, terrain (dune) shadow, and aerial haze. Uniforms are injected through a prototype accessor, so materials that set
+// Global shader patches. After patchChunks() every built-in three material automatically gets: cascaded sun shadows whose edge widens with
+// the distance to whatever casts them (sharp at the foot, soft far out), terrain (dune) shadow, and aerial haze. Uniforms are injected through a prototype accessor, so materials that set
 // their own onBeforeCompile (chained or not) keep working.
 import * as THREE from 'three';
 import { atmosUniforms, ATMOS_GLSL } from './atmos.js';
@@ -7,12 +7,16 @@ import { atmosUniforms, ATMOS_GLSL } from './atmos.js';
 export const shadowUniforms = {
   lrShadowM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
   lrShadowP: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, // 1/size, world metres per texel, softness multiplier, enabled
+  lrShadowQ: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, // map uv per metre (x, y), map depth per metre
 };
 export const sunMapUniforms = { lrSunMap: { value: null }, lrSunMapR: { value: new THREE.Vector4(0, 0, 1, 1) } }; // baked terrain shadow, read in the vertex stage
-export const shared = { ...atmosUniforms, ...shadowUniforms, ...sunMapUniforms };
+/* The nearest rooms, as turned boxes. Sky light does not reach into them, so people, guns, props and drifted sand inside must lose most of it (buildings have theirs baked). */
+export const ROOMS = 6;
+export const roomUniforms = { lrRoomA: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4(0, -1e4, 0, 0)) }, lrRoomB: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4(1, 0, 0, 0)) } }; // A: centre, half height   B: cos, sin, half x, half z
+export const shared = { ...atmosUniforms, ...shadowUniforms, ...sunMapUniforms, ...roomUniforms };
 
 const SHADOW_GLSL = /* glsl */`
-uniform highp mat4 lrShadowM[3]; uniform highp vec4 lrShadowP[3];
+uniform highp mat4 lrShadowM[3]; uniform highp vec4 lrShadowP[3]; uniform highp vec4 lrShadowQ[3];
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 float lrPcf(highp sampler2DShadow m, highp vec3 c, highp float ts) {
   highp vec2 uv = c.xy / ts; highp vec2 b = floor(uv + 0.5); highp vec2 st = uv + 0.5 - b; b = (b - 0.5) * ts;
@@ -24,25 +28,41 @@ float lrPcf(highp sampler2DShadow m, highp vec3 c, highp float ts) {
   s += w0.x * w2.y * textureLod(m, vec3(b + vec2(o0.x, o2.y), z), 0.0) + w1 * w2.y * textureLod(m, vec3(b + vec2(o1.x, o2.y), z), 0.0) + w2.x * w2.y * textureLod(m, vec3(b + o2, z), 0.0);
   return s / 144.0;
 }
+/* Penumbra. The map only answers "is anything in front of this depth?", so ask it twice with the depth moved 1 m and 6 m toward the sun: a yes means the
+   caster is at least that far away and its edge must be blurred over a wider disc. */
+float lrSoft(highp sampler2DShadow m, highp vec3 c, highp float ts, highp vec3 q, float slope) {
+  float a = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec2 r = vec2(cos(a), sin(a));
+  #if LR_SOFT == 0
+    float f = 0.0; for (int i = 0; i < 3; i++) { r = vec2(-0.5 * r.x - 0.866 * r.y, 0.866 * r.x - 0.5 * r.y); f += 1.0 - textureLod(m, vec3(c.xy + r * q.xy * 0.09, c.z - q.z), 0.0); }
+    return f > 2.99 ? 0.0 : lrPcf(m, c, ts * (1.0 + 1.1 * smoothstep(0.0, 1.6, f)));
+  #else
+    float f = 0.0, g = 0.0; for (int i = 0; i < 5; i++) { r = vec2(0.309017 * r.x - 0.951057 * r.y, 0.951057 * r.x + 0.309017 * r.y); f += 1.0 - textureLod(m, vec3(c.xy + r * q.xy * 0.12, c.z - q.z), 0.0); g += 1.0 - textureLod(m, vec3(c.xy + (r + r.yx * vec2(0.35, -0.35)) * q.xy * 0.32, c.z - 6.0 * q.z), 0.0); }
+    if (f > 4.99) return 0.0; float w = 0.012 + 0.055 * smoothstep(0.0, 1.8, f) + 0.115 * smoothstep(0.0, 1.8, g);                   // metres; the search reaches well past the blur, so no pixel at the rim misses the caster
+    w = mix(w, 0.022, clamp(vLrIn * 1.5, 0.0, 1.0)); // in a room a wide blur would look past the thin roof and let the sun in along the ceiling
+    highp vec2 e = w * q.xy; if (max(e.x, e.y) < 1.6 * ts) return lrPcf(m, c, ts);
+    highp float z = c.z - q.z * min(w * slope, 0.08); float s = 0.0; for (int i = 0; i < LR_SOFT; i++) { float k = float(i) + 0.5; r = vec2(-0.7373688 * r.x - 0.6754903 * r.y, 0.6754903 * r.x - 0.7373688 * r.y); s += textureLod(m, vec3(c.xy + r * sqrt(k / float(LR_SOFT)) * e, z), 0.0); }
+    return s / float(LR_SOFT);
+  #endif
+}
 float lrEdge(highp vec3 c) { highp vec2 e = abs(c.xy - 0.5); float k = max(e.x, e.y); return c.z > 0.0 && c.z < 1.0 ? 1.0 - smoothstep(0.455, 0.492, k) : 0.0; }
 // wp: world position, n: geometric world normal
 float lrSunShadow(highp vec3 wp, vec3 n) {
   float s = 1.0, left = 1.0, nl = clamp(dot(n, atSunDir), 0.0, 1.0); 
   #ifdef LR_SHADOW_NO_OFFSET
-    vec3 off = vec3(0.0); // the ground casts nothing into the cascades, so contact stays exact
+    float sl = 0.0; vec3 off = vec3(0.0); // the ground casts nothing into the cascades, so contact stays exact
   #else
-    vec3 off = n * (1.0 + 1.6 * (1.0 - nl));
+    float sl = 1.3 * sqrt(1.0 - nl * nl) / max(nl, 0.25); vec3 off = n * (1.0 + 1.6 * (1.0 - nl));
   #endif
   highp vec3 c; float w;
   c = (lrShadowM[0] * vec4(wp + off * lrShadowP[0].y, 1.0)).xyz; w = lrEdge(c) * lrShadowP[0].w;
-  if (w > 0.0) { s -= w * (1.0 - lrPcf(directionalShadowMap[0], c, lrShadowP[0].x)); left -= w; }
+  if (w > 0.0) { s -= w * (1.0 - lrSoft(directionalShadowMap[0], c, lrShadowP[0].x, lrShadowQ[0].xyz, sl)); left -= w; }
   #if NUM_DIR_LIGHT_SHADOWS > 1
   if (left > 0.002) { c = (lrShadowM[1] * vec4(wp + off * lrShadowP[1].y, 1.0)).xyz; w = lrEdge(c) * left * lrShadowP[1].w;
-    if (w > 0.0) { s -= w * (1.0 - lrPcf(directionalShadowMap[1], c, lrShadowP[1].x)); left -= w; } }
+    if (w > 0.0) { s -= w * (1.0 - lrSoft(directionalShadowMap[1], c, lrShadowP[1].x, lrShadowQ[1].xyz, sl)); left -= w; } }
   #endif
   #if NUM_DIR_LIGHT_SHADOWS > 2
   if (left > 0.002) { c = (lrShadowM[2] * vec4(wp + off * lrShadowP[2].y, 1.0)).xyz; w = lrEdge(c) * left * lrShadowP[2].w;
-    if (w > 0.0) { s -= w * (1.0 - lrPcf(directionalShadowMap[2], c, lrShadowP[2].x)); } }
+    if (w > 0.0) { s -= w * (1.0 - lrSoft(directionalShadowMap[2], c, lrShadowP[2].x, lrShadowQ[2].xyz, sl)); } }
   #endif
   return clamp(s, 0.0, 1.0);
 }
@@ -62,17 +82,26 @@ const DIR_LOOP = /* glsl */`
 #endif
 `;
 let done = false;
-export function patchChunks() {
+export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = the cheap version
   if (done) return; done = true;
   const C = THREE.ShaderChunk;
   const must = (name, re, to) => { const a = C[name], b = a.replace(re, to); if (a === b) console.error('chunk patch failed: ' + name); C[name] = b; };
-  C.fog_pars_vertex = `varying highp vec3 vLrWp; varying highp float vLrSun; uniform highp mat4 atCamWorld; uniform highp sampler2D lrSunMap; uniform highp vec4 lrSunMapR;`;
-  C.fog_vertex = `vLrWp = ( atCamWorld * mvPosition ).xyz; vLrSun = 1.0;
+  C.fog_pars_vertex = `uniform highp vec4 lrRoomA[${ROOMS}], lrRoomB[${ROOMS}]; varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun; uniform highp mat4 atCamWorld; uniform highp sampler2D lrSunMap; uniform highp vec4 lrSunMapR;`;
+  C.fog_vertex = `vLrWp = ( atCamWorld * mvPosition ).xyz; vLrSun = 1.0; vLrIn = 0.0;
+#if defined( STANDARD ) || defined( LAMBERT )
+  for ( int i = 0; i < ${ROOMS}; i ++ ) { highp vec3 q = vLrWp - lrRoomA[ i ].xyz; vec4 b = lrRoomB[ i ]; vec3 e = vec3( b.z, lrRoomA[ i ].w, b.w ) - abs( vec3( q.x * b.x - q.z * b.y, q.y, q.x * b.y + q.z * b.x ) ); 
+    #ifdef LR_SITE
+    vLrIn = max( vLrIn, smoothstep( -0.16, -0.06, min( e.x, min( e.y, e.z ) ) ) ); // the inner faces of the walls count as inside
+    #else
+    vLrIn = max( vLrIn, smoothstep( -0.05, 0.45, min( e.x, min( e.y + 0.4, e.z ) ) ) );
+    #endif
+  }
+#endif
 #if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) || defined( TOON )
   { highp vec2 lru = ( vLrWp.xz - lrSunMapR.xy ) * lrSunMapR.zw;
     if ( all( greaterThan( lru, vec2( 0.0 ) ) ) && all( lessThan( lru, vec2( 1.0 ) ) ) ) vLrSun = textureLod( lrSunMap, lru, 0.0 ).r; }
 #endif`;
-  C.fog_pars_fragment = `varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL;
+  C.fog_pars_fragment = `varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL;
   C.fog_fragment = `
 #ifndef LR_NO_HAZE
   #ifdef LR_HAZE_MUL
@@ -81,11 +110,12 @@ export function patchChunks() {
     gl_FragColor.rgb = atmosHaze( min( gl_FragColor.rgb, vec3( 60.0 ) ), vLrWp );
   #endif
 #endif`;
+  C.lights_fragment_end += '\n#if ( defined( STANDARD ) || defined( LAMBERT ) ) && ! defined( LR_SITE )\n{ vec3 lrI = mix( vec3( 1.0 ), vec3( 0.52, 0.43, 0.34 ), vLrIn ); reflectedLight.indirectDiffuse *= lrI; reflectedLight.indirectSpecular *= lrI * mix( 1.0, 0.5, vLrIn ); }\n#endif\n';
   must('shadowmap_pars_vertex', /#if NUM_DIR_LIGHT_SHADOWS > 0/, '#if 0');
   must('shadowmap_vertex', /(#if NUM_DIR_LIGHT_SHADOWS > 0)(\s+#pragma)/, '#if 0$2');
   must('shadowmap_pars_fragment', /varying vec4 vDirectionalShadowCoord\[ NUM_DIR_LIGHT_SHADOWS \];/, '');
   must('shadowmap_pars_fragment', /uniform sampler2DShadow directionalShadowMap/, 'uniform highp sampler2DShadow directionalShadowMap');
-  C.shadowmap_pars_fragment += SHADOW_GLSL;
+  C.shadowmap_pars_fragment += `\n#define LR_SOFT ${soft}\n` + SHADOW_GLSL;
   must('shadowmask_pars_fragment', /#if NUM_DIR_LIGHT_SHADOWS > 0/, '#if 0');
   must('lights_fragment_begin', /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, DIR_LOOP);
   C.normal_fragment_begin += '\n#define LR_GEO_NORMAL nonPerturbedNormal\n';
@@ -94,7 +124,7 @@ export function patchChunks() {
   // ---- uniform injection for every material
   const P = THREE.Material.prototype, inject = (m, s) => {
     for (const k in shared) s.uniforms[k] = shared[k];
-    if (m.isShaderMaterial) return; let d = '';
+    if (m.isShaderMaterial) return; let d = ''; if (m.name === 'site') { d += '#define LR_SITE\n'; if (!s.vertexShader.startsWith('#define LR_')) s.vertexShader = '#define LR_SITE\n' + s.vertexShader; }
     if (m.fog === false) d += '#define LR_NO_HAZE\n'; if (m.blending === THREE.AdditiveBlending) d += '#define LR_HAZE_MUL\n';
     if (d && !s.fragmentShader.startsWith('#define LR_')) s.fragmentShader = d + s.fragmentShader;
   };

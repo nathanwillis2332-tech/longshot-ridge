@@ -37,7 +37,7 @@ class Vol:
         if s.mat=='adobe':
             top=s.st.get('top',3.); d=np.clip((top-P[:,1])/1.5,0,1); wet=np.clip(st2*1.5+.15-d*.9,0,1)*(np.abs(N[:,1])<.6)*(P[:,1]<top+.4); c*=(1-.24*wet)[:,None]*np.array([1,.97,.93])**(wet[:,None]*2); lowd=np.clip(1-P[:,1]/.55,0,1)*np.clip(.6+st2,0,1); c*=(1-.20*lowd)[:,None]; m.DU=np.clip(np.clip(N[:,1]-.55,0,1)*1.7+np.clip(1-P[:,1]/.28,0,1)*.55+.10*np.clip(mac,0,1),0,1)
             for b in inside: # smoke-darkened, limewashed long ago
-                q=(P[:,0]>b[0]-.14)&(P[:,0]<b[3]+.14)&(P[:,2]>b[2]-.14)&(P[:,2]<b[5]+.14)&(P[:,1]>b[1])&(P[:,1]<b[4]+.12); y=(P[:,1]-b[1])/(b[4]-b[1]); lim=s.st.get('lime',.5); soot=np.clip(y*1.5-.75+.35*mac,0,1); wash=np.clip(lim*1.4+.8*mac-.3,0,1)*np.clip(1-m.MA*2,0,1)*(y>.30+.05*st2); c[q]=(c*(1-.42*soot)[:,None]*(1+np.array([.18,.26,.40])*wash[:,None]))[q]; m.DU[q]*=.6
+                q=(P[:,0]>b[0]-.14)&(P[:,0]<b[3]+.14)&(P[:,2]>b[2]-.14)&(P[:,2]<b[5]+.14)&(P[:,1]>b[1])&(P[:,1]<b[4]+.12); y=(P[:,1]-b[1])/(b[4]-b[1]); lim=s.st.get('lime',.5); soot=np.clip(y*1.5-.75+.35*mac,0,1); wash=np.clip(lim*1.4+.8*mac-.3,0,1)*np.clip(1-m.MA*2,0,1)*(y>.30+.05*st2); c[q]=(c*(1-.42*soot)[:,None]*(1+np.array([.18,.26,.40])*wash[:,None]))[q]; m.DU[q]*=.6; up=(N[:,1]>.55)&(P[:,1]>b[1]-.15)&(P[:,1]<b[1]+.2)&(P[:,0]>b[0]-.14)&(P[:,0]<b[3]+.14)&(P[:,2]>b[2]-.14)&(P[:,2]<b[5]+.14)&(b[1]>1); m.DU[up]=np.clip(.16+.20*mac[up],.02,.4); c[up]=np.array([.47,.45,.42])*(1+.12*mac[up])[:,None]
         elif s.mat=='stone': m.DU=np.clip(np.clip(N[:,1]-.6,0,1)*1.3+np.clip(1-P[:,1]/.3,0,1)*.6,0,1)
         else: lowd=np.clip(1-P[:,1]/.5,0,1); c*=(1-.18*lowd-.10*np.clip(st2,0,1))[:,None]; m.DU=np.clip(np.clip(N[:,1]-.6,0,1)*1.3+lowd*.5,0,1)
         m.C=np.clip(c,0,1)
@@ -48,9 +48,19 @@ def envao(v,pts):
     for n in((0,1,0),(.9,.3,0),(-.9,.3,0),(0,.3,.9),(0,.3,-.9)): N=np.broadcast_to(np.array(n,float)/np.linalg.norm(n),pts.shape).copy(); r+=sdf.ao(v.D,v.o,v.h,pts,N,40,7.,rm)
     return .05+.95*r/5
 def floor(q,g,sd,mat,vol=None,step=.3):
-    x=np.linspace(q['x0'],q['x1'],int((q['x1']-q['x0'])/step)+2); z=np.linspace(q['z0'],q['z1'],int((q['z1']-q['z0'])/step)+2); X,Z=np.meshgrid(x,z,indexing='ij'); e=np.minimum(np.minimum(X-q['x0'],q['x1']-X),np.minimum(Z-q['z0'],q['z1']-Z)); n=fbm2(X*.8,Z*.8,sd); y=q['y']+(.014*n+.035*np.clip(1-e/.8,0,1)*np.clip(.5+n,0,1) if mat=='dirt' else .003*n); P=np.stack([X,y,Z],-1); m=grid(P,mat,(.5,.5,.5),two=False,off=0,flip=True); m.L[:]=lay(mat,True); a=(X*0).ravel(); m.DU=np.clip(.55*np.clip(1-e/1.0,0,1)+.35*np.clip(n,0,1)+(.25 if mat=='concrete' else 0),0,1).ravel(); 
+    x=np.linspace(q['x0'],q['x1'],int((q['x1']-q['x0'])/step)+2); z=np.linspace(q['z0'],q['z1'],int((q['z1']-q['z0'])/step)+2); X,Z=np.meshgrid(x,z,indexing='ij'); e=np.minimum(np.minimum(X-q['x0'],q['x1']-X),np.minimum(Z-q['z0'],q['z1']-Z)); n=fbm2(X*.8,Z*.8,sd); y=q['y']+(.014*n+.035*np.clip(1-e/.8,0,1)*np.clip(.5+n,0,1) if mat=='dirt' else .003*n); P=np.stack([X,y,Z],-1); m=grid(P,mat,(.5,.5,.5),two=False,off=0,flip=True); m.L[:]=lay(mat,True); a=(X*0).ravel(); m.DU=np.clip(.55*np.clip(1-e/1.0,0,1)+.35*np.clip(n,0,1),0,1).ravel(); con=mat=='concrete'
+    if mat=='dirt' and vol: m.C[:]=(np.array([.56,.505,.44])*(1+.05*n.ravel())[:,None]); m.DU*=.75
+    if con: n2=fbm2(X*2.3,Z*2.3,sd+9); walk=np.clip(e/1.6,0,1); m.C[:]=np.stack([(.66+.07*n+.03*n2)*(1-.05*walk),(.575+.06*n+.03*n2)*(1-.05*walk),(.475+.05*n+.02*n2)*(1-.04*walk)],-1).reshape(-1,3); m.DU=np.clip(.40+.15*n+.10*n2+.13*np.clip(1-e/1.4,0,1)-.10*walk*np.clip(.4-n,0,1),.12,.72).ravel()
+
     if vol: rm=sdf.roofmap(vol.D,vol.o,vol.h); m.AO=.05+.95*sdf.ao(vol.D,vol.o,vol.h,m.P+np.array([0,.05,0]),np.broadcast_to(np.array([0.,1,0]),m.P.shape).copy(),48,7.,np.zeros_like(rm))
+    if vol: m.AO*=.72 if con else .70
     return m
+def track(p,g,l,sd): # wheel ruts pressed into the sand of a street
+    a=np.array(p['pts'],float); d=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(a,axis=0).T))]); n=max(4,int(d[-1]/(.35,.7,1.4)[l])); t=np.linspace(0,d[-1],n); from_=lambda k: np.interp(t,d,a[:,k]); X0,Z0=from_(0),from_(1)
+    for _ in range(int(3/(d[-1]/n))+1): X0[1:-1]=(X0[:-2]+2*X0[1:-1]+X0[2:])/4; Z0[1:-1]=(Z0[:-2]+2*Z0[1:-1]+Z0[2:])/4
+    tx,tz=np.gradient(X0),np.gradient(Z0); q=np.hypot(tx,tz)+1e-9; k=np.array([-1.5,-1.0,-.55,0,.55,1.0,1.5])*p['w']/2; nz=fbm2(X0*.7,Z0*.7,sd); w=k[None]*(1+.18*nz[:,None]); X=X0[:,None]-tz[:,None]/q[:,None]*w; Z=Z0[:,None]+tx[:,None]/q[:,None]*w; y=g(X,Z)+np.array([.004,.030,.024,.019,.024,.030,.004]); m=grid(np.stack([X,y,Z],-1),'dirt',(.40,.385,.365),two=False,off=0)
+    if m.N[:,1].mean()<0: m.N=-m.N; m.F=m.F[:,::-1]
+    fade=np.clip(1.3*np.sin(np.pi*t/d[-1])*2,0,1)[:,None]; m.L[:]=lay('dirt',True); m.MA=np.clip(1-(1-np.array([1.,.42,.10,.0,.10,.42,1.]))*fade*np.clip(.72+.9*nz[:,None],.1,1),0,1).ravel(); m.DU=np.tile([.6,.55,.16,.06,.16,.55,.6],n); m.AO=np.tile([1,1,.86,.80,.86,1,1.],n); return m
 def apron(x0,z0,x1,z1,g,sd,out=1.15,hgt=.085): # wind-laid sand against the foot of a wall ring
     per=2*(x1-x0+z1-z0); n=int(per/.35); s=np.arange(n+1)/n*per; a=x1-x0; b=z1-z0; P=[];D=[]
     for t in s:
@@ -65,9 +75,10 @@ def apron(x0,z0,x1,z1,g,sd,out=1.15,hgt=.085): # wind-laid sand against the foot
     if m.N[:,1].mean()<0: m.N=-m.N; m.F=m.F[:,::-1]
     m.L[:]=lay('dirt',True); m.DU[:]=1; m.AO=np.tile([.45,.55,.75,.9,1,1.],n+1); m.MA=np.tile([0,0,0,.30,.80,1.],n+1); return m
 def ceiling(q,seedv,vol,vig):
-    kit.seed(seedv); L=[]; hs=q.get('holes',[]); ins=lambda x,z,k=1.: any(((x-h['x'])/h['rx'])**2+((z-h['z'])/h['rz'])**2<k for h in hs); x0,x1,z0,z1=q['x0'],q['x1'],q['z0'],q['z1']; nx=int((x1-x0)/.22)+2; nz=int((z1-z0)/.22)+2; X,Z=np.meshgrid(np.linspace(x0,x1,nx),np.linspace(z0,z1,nz),indexing='ij'); sg=.05*np.maximum(0,1-((X-(x0+x1)/2)/((x1-x0)/2))**2)*np.maximum(0,1-((Z-(z0+z1)/2)/((z1-z0)/2))**2); alongz=vig in('S','N') if vig else (z1-z0)<=(x1-x0)
+    kit.seed(seedv); L=[]; hs=q.get('holes',[]); rs=q.get('rects',[]); ins=lambda x,z,k=1.: any(((x-h['x'])/h['rx'])**2+((z-h['z'])/h['rz'])**2<k for h in hs) or any(r['x0']-.03<x<r['x1']+.03 and r['z0']-.03<z<r['z1']+.03 for r in rs); x0,x1,z0,z1=q['x0'],q['x1'],q['z0'],q['z1']; nx=int((x1-x0)/.22)+2; nz=int((z1-z0)/.22)+2; X,Z=np.meshgrid(np.linspace(x0,x1,nx),np.linspace(z0,z1,nz),indexing='ij'); sg=.05*np.maximum(0,1-((X-(x0+x1)/2)/((x1-x0)/2))**2)*np.maximum(0,1-((Z-(z0+z1)/2)/((z1-z0)/2))**2); alongz=vig in('S','N') if vig else (z1-z0)<=(x1-x0)
     n=fbm2(X*1.4,Z*1.4,seedv); inh=np.zeros(X.shape); 
     for h in hs: r=np.sqrt(((X-h['x'])/h['rx'])**2+((Z-h['z'])/h['rz'])**2); inh=np.maximum(inh,np.clip((1.12-r)*6,0,1.5)*(1+.5*n))
+    for r in rs: inh=np.maximum(inh,1.*((X>r['x0']-.02)&(X<r['x1']+.02)&(Z>r['z0']-.02)&(Z<r['z1']+.02)))
     y=q['y0']-.035-sg-.10*np.clip(inh,0,1)+.012*n; ok=(inh[:-1,:-1]<.75)&(inh[1:,1:]<.75)&(inh[1:,:-1]<.75)&(inh[:-1,1:]<.75); uv=np.stack([X/.8,Z/.8] if not alongz else [Z/.8,X/.8],-1); m=grid(np.stack([X,y,Z],-1),'reed',(.36,.33,.30),uvs=uv,two=False,off=0,mask=ok); 
     if m.N[:,1].mean()>0: m.N=-m.N; m.F=m.F[:,::-1]
     L.append(m); a0,a1,b0,b1=(x0,x1,z0,z1) if alongz else (z0,z1,x0,x1); nb=int((a1-a0-.3)/.56)
@@ -78,7 +89,7 @@ def ceiling(q,seedv,vol,vig):
             i0=np.argmax(bad); i1=39-np.argmax(bad[::-1]); 
             for s0,s1,sg_ in((0,i0,1),(39,i1,-1)):
                 if abs(s1-s0)<3: continue
-                ext=rnd(0,.7)*sg_; ln=abs(t[s1]-t[s0])+abs(ext); dr=0 if rnd()<.65 else rnd(.15,.5)*ln; L.append(pole(pt(t[s0],yb[20]+.01),pt(t[s1]+ext,yb[20]-dr),r,r*.8,**kw))
+                ext=(0 if rs else rnd(0,.7))*sg_; ln=abs(t[s1]-t[s0])+abs(ext); dr=0 if rs or rnd()<.65 else rnd(.15,.5)*ln; L.append(pole(pt(t[s0],yb[20]+.01),pt(t[s1]+ext,yb[20]-dr),r,r*.8,**kw))
     o=join(L); o.AO=envlike(vol,o); return o
 def envlike(vol,m,K=20):
     if vol is None: return m.AO
@@ -105,7 +116,17 @@ def mound(p,g,sd,inr):
     n=14; k=int(20); r=np.linspace(0,1,n)[:,None]; th=np.linspace(0,2*np.pi,k*2+1)[None,:]; X=p['x']+r*p['r']*np.cos(th)*1.15; Z=p['z']+r*p['r']*np.sin(th); q=fbm2(X*1.5,Z*1.5,sd); y=p['h']*np.clip(1-r**2,0,1)**1.4*(1+.45*q)+.03*q; base=np.where(inr(X,Z),.115,g(X,Z)-.02); m=grid(np.stack([X,base+y-.03*r,Z],-1),'dirt',(.5,.47,.44),two=False,off=0); 
     if m.N[:,1].mean()<0: m.N=-m.N; m.F=m.F[:,::-1]
     m.L[:]=lay('dirt',True); m.MA=np.clip(.2+.8*q,0,1).ravel()[:len(m.P)]*0; m.DU=np.clip(.35+.6*q,0,1).ravel()[:len(m.P)]; return m
-TINT={'h1':((.445,.447,.452),.35,.20),'h2':((.405,.396,.378),.7,.23),'h3':((.372,.352,.330),.2,.29),'h4':((.462,.470,.480),.8,.16),'h5':((.432,.412,.384),.55,.20),'h6':((.355,.340,.322),.0,.25),'h7':((.428,.430,.436),.6,.21),'h8':((.380,.366,.350),.1,.28),'rh':((.418,.400,.370),.45,.24)}
+TINT={'h1':((.445,.447,.452),.35,.20),'h2':((.405,.396,.378),.7,.23),'h3':((.372,.352,.330),.2,.29),'h4':((.462,.470,.480),.8,.16),'h5':((.432,.412,.384),.55,.20),'h6':((.355,.340,.322),.0,.25),'h7':((.428,.430,.436),.6,.21),'h8':((.380,.366,.350),.1,.28),'rh':((.418,.400,.370),.45,.24),
+ 'w1':((.55,.52,.46),.6,-.5),'w2':((.52,.48,.42),.7,.13),'w3':((.57,.57,.55),.8,-.5),'e1':((.50,.48,.45),.3,-.62),'e2':((.58,.475,.345),.6,.13),'e3':((.51,.515,.49),.6,.15),'nn':((.56,.51,.44),.7,-.50),
+ 'bw':((.435,.410,.375),.5,.23),'bs':((.36,.335,.305),.1,.29),'be':((.55,.54,.51),.8,.15),'bh':((.385,.365,.340),.1,.28),'f1':((.44,.425,.395),.5,.22),'f2':((.60,.54,.44),.7,.19)}
+# painted walls: (outside, inside). 1 whitewash over a blue-green band, 2 cream over a red-ochre band, 3 one coat of lime, 0 bare. Drawn in src/sites/material.js from the height above the floor
+PAINT={'w1':(3,2),'w2':(2,1),'w3':(1,1),'e1':(0,2),'e2':(3,1),'e3':(1,2),'nn':(2,1),'bw':(0,3),'be':(3,2),'f1':(0,2),'f2':(3,1),'h5':(0,3),'rh':(0,3)}
+def paint(m,c):
+    e,i=PAINT.get(c['id'],(0,0)); Q=m.P+m.N*.12; ins=np.zeros(len(m.P),bool)
+    for b in c['interiors']: ins|=(Q[:,0]>b[0]-.05)&(Q[:,0]<b[3]+.05)&(Q[:,2]>b[2]-.05)&(Q[:,2]<b[5]+.05)&(Q[:,1]>b[1]-.05)&(Q[:,1]<b[4]+.12)
+    side=np.abs(m.N[:,1])<.62; k=np.where(ins,i*(m.N[:,1]<.62),e*side).astype(int); m.L=m.L+16*ins+64*k
+    if e or i: z=k==0; m.C[z]=(m.C[z].mean(1,keepdims=True)*np.array([.90,.875,.84])).clip(0,1)
+    return m
 R0,R1,R2=.080,.024,.006
 def building(c,mat='adobe'):
     g=Ground(c['ground']); pr=c['prims']; T=lambda k:[p for p in pr if p['k']==k]; walls=T('wall'); slabs=[s for s in T('slab') if s['mat']==mat]; sd=sum(ord(x)*(i+3) for i,x in enumerate(c['id']))%997; kit.seed(sd)
@@ -129,10 +150,10 @@ def building(c,mat='adobe'):
     for s in T('steps'):
         if s['mat']==mat: h=s['run']/2; v.box(s['x']+np.sin(s['yaw'])*h,s['z']+np.cos(s['yaw'])*h,s['yaw'],s['w']/2,h,s['y0'],s['y1'],rnd=.03,n=s['n'])
     for p in T('oven'): sdf.dome(v.D,v.B,v.o,v.h,p['x'],p['z'],p['r'],p['h'],sd)
-    bu=(R0,R1,R2) if mat=='adobe' else (.13,.03,.008); sh=v.mesh(bu,c['interiors']); out=[]
+    bu=(R0*.85,R1,R2) if mat=='adobe' else (.082,.026,.008); sh=v.mesh(bu,c['interiors']); out=[]
     fl=T('floor'); inr=lambda X,Z: np.any([(X>f['x0'])&(X<f['x1'])&(Z>f['z0'])&(Z<f['z1']) for f in fl],0) if fl else np.zeros(np.shape(X),bool); vig=T('vigas'); vs=vig[0]['side'] if vig else None
     for l in range(3):
-        setq((1,.6,.35)[l]); kit.seed(sd+5); L=[sh[l]]
+        setq((1,.6,.35)[l]); kit.seed(sd+5); L=[paint(sh[l],c)]
         for f in fl: L.append(floor(f,g,sd,f['mat'],v,(.3,.6,1.5)[l]))
         if mat=='adobe':
             for i,s in enumerate(slabs):
@@ -146,6 +167,8 @@ def building(c,mat='adobe'):
     return out,v
 def yard(c): # free standing walls and ovens, each in its own small volume
     g=Ground(c['ground']); sd=sum(ord(x)*(i+3) for i,x in enumerate(c['id']))%997; out=[[],[],[]]; vols=[]
+    for p in c['prims']:
+        if p['k']=='track': [out[l].append(track(p,g,l,sd)) for l in range(3)]
     for i,w in enumerate(c['prims']):
         if w['k'] not in('wall','oven') or w.get('mat')=='stone': continue
         if w['k']=='wall':

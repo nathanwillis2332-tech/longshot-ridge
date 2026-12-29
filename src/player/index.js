@@ -7,9 +7,10 @@ import { Physio } from './physio.js';
 import { Controller, groundTilt, angDiff } from './controller.js';
 import { PlayerCamera, viewQuat } from './camera.js';
 import { Health } from './health.js';
+import { STARTS } from '../core/settings.js';
 import { fallbackHuman, fallbackRifle } from './fallback.js';
 const lazy = import.meta.glob('../human/animator.js');   // tolerates the file not existing yet
-const START = { x: 0, z: 26, yaw: Math.PI, pitch: T.cam.pitch * Math.PI / 180 };
+const START = { x: 0, z: 26, yaw: Math.PI, pitch: T.cam.pitch * Math.PI / 180 };   // the ridge; other places to begin are in core/settings.js
 
 export default async function init(ctx) {
   const rng = makeRng((+(ctx.params?.get('seed') || 0) || Date.now()) ^ 0x51f1);
@@ -46,19 +47,19 @@ export default async function init(ctx) {
   ctx.events.on('player:suppress', (e = {}) => { const d = e.dist ?? 2, a = clamp(e.amount ?? 1 - d / 8, 0.15, 1); phys.suppress = clamp(phys.suppress + 0.55 * a); cam.shake = Math.max(cam.shake, 0.33 * a); player.flinch = { t: 0, a, s: rng() < 0.5 ? -1 : 1, up: rng.range(-0.3, 1) }; player.animator?.play?.('flinch', { amount: 0.5 * a }); if (d < 4 && !e.impacted) { const an = player.yaw + rng.range(-1, 1), r = rng.range(1.2, 2.6), x = player.pos.x + Math.sin(an) * r, z = player.pos.z + Math.cos(an) * r; ctx.fx?.dust?.({ pos: new THREE.Vector3(x, heightAt(x, z) + 0.05, z), vel: new THREE.Vector3(0, 1.1, 0), size: 0.5, amount: 0.5 * a }); } });
 
   const axis = { x: 0, z: 0, sprint: false, scope: false, shoulder: false, jump: false }, touch = (player.touchMove = { x: 0, z: 0, sprint: false });
-  player.resetState = () => { const drop = player.weaponDropped; player.weaponDropped = null; health.reset(); player.controls = true; player.vaulting = null; player.stamina = 1; H.root.visible = true; if (drop) { drop.removeFromParent?.(); }  player.pos.set(START.x, heightAt(START.x, START.z), START.z); player.vel.set(0, 0, 0); player.yaw = START.yaw; player.pitch = START.pitch; player.bodyYaw = START.yaw; player.stance = 'stand'; player.eyeH = T.eye.stand; player.aim = 0; player.fatigue = 0; player.flinch = null; phys.reset(); phys.breath = player.breath; ctl.reset(); cam.reset(); bip = 0; ST.yaw = player.bodyYaw; ST.stance = 'stand'; ST.aim = 0; ST.weapon = player.rifle; player.animator?.teleport?.(ST); };
+  player.resetState = () => { const s0 = STARTS[ctx.settings?.start] || STARTS.ridge, q0 = s0 === STARTS.ridge ? s0 : ctx.nav?.nearestFree?.(s0.x, s0.z, 10) || s0; START.x = q0.x; START.z = q0.z; START.yaw = s0.yaw; const drop = player.weaponDropped; player.weaponDropped = null; health.reset(); player.controls = true; player.vaulting = null; player.stamina = 1; H.root.visible = true; if (drop) { drop.removeFromParent?.(); }  player.pos.set(START.x, heightAt(START.x, START.z), START.z); player.vel.set(0, 0, 0); player.yaw = START.yaw; player.pitch = START.pitch; player.bodyYaw = START.yaw; player.stance = 'stand'; player.eyeH = T.eye.stand; player.aim = 0; player.fatigue = 0; player.flinch = null; phys.reset(); phys.breath = player.breath; ctl.reset(); cam.reset(); bip = 0; ST.yaw = player.bodyYaw; ST.stance = 'stand'; ST.aim = 0; ST.weapon = player.rifle; player.animator?.teleport?.(ST); };
   player.debugSet = (o) => { // test hook: {x,z,yaw,pitch,stance,fatigue,hr}
     if (o.x != null) player.pos.x = o.x; if (o.z != null) player.pos.z = o.z; player.pos.y = o.y ?? heightAt(player.pos.x, player.pos.z); player.vel.set(0, 0, 0); ctl.vault = player.vaulting = null; ctl.grounded = true; ctl.vy = 0; if (o.health != null) player.health = o.health; if (o.yaw != null) { player.yaw = player.bodyYaw = ctl.bodyYaw = o.yaw; } if (o.pitch != null) player.pitch = o.pitch;
     if (o.stance) { player.stance = ctl.want = o.stance; ctl.lock = 0; ctl.autoKnelt = false; player.eyeH = T.eye[o.stance]; } if (o.fatigue != null) phys.fatigue = o.fatigue; if (o.hr != null) phys.hr = o.hr; ST.yaw = player.bodyYaw; ST.stance = player.stance; player.animator?.teleport?.(ST); cam.reset(); return player;
   };
   let bip = 0; const _t = new THREE.Vector3(), _q = new THREE.Quaternion(); player.resetState();
-  player.hands = { lookScale: 1 };
+  player.hands = { lookScale: 1, scopeScale: 1 };
 
   function update(dt) {
     ctx.combat?.bot?.tick(dt); const I = ctx.input, on = player.controls && !ctx.freeCam, C = ctx.combat;
     // --- look
     if (on) {
-      const s = T.lookScale * player.hands.lookScale * (C?.lookScale ?? 1), lim = player.stance === 'prone' ? [-0.62, 0.32] : [-1.05, 0.75];
+      const s = T.lookScale * player.hands.lookScale * (C?.lookScale ?? 1) * (C?.scoped > 0.5 ? player.hands.scopeScale : 1), lim = player.stance === 'prone' ? [-0.62, 0.32] : [-1.05, 0.75];
       let dx = I.dx * s; if (player.stance === 'prone') dx = clamp(dx, -2.4 * dt, 2.4 * dt);
       player.yaw -= dx; player.pitch = clamp(player.pitch - I.dy * s * (player.hands.invert ? -1 : 1), lim[0], lim[1]);
       if (I.hit('KeyC')) ctl.toggleProne(); if (I.hit('KeyX')) ctl.toggleCrouch();
@@ -108,8 +109,8 @@ export default async function init(ctx) {
     r.updateMatrixWorld(true); void _q;
   }
   ctx.events.on('player:stance', ({ to }) => { A(to === 'prone' ? 'proneDown' : 'cloth', { pos: player.pos.clone(), gain: 0.6 }); });
-  player.onLand = (h) => { if (h > 0.25) { const a = clamp(h / 2.2, 0.15, 1); cam.punch.vy -= 0.5 * a; cam.shake = Math.max(cam.shake, 0.3 * a); A(surfaceAt(player.pos.x, player.pos.z) === 'sand' ? 'stepSand' : 'stepGravel', { pos: player.pos.clone(), gain: 0.5 + 0.5 * a }); ctx.fx?.footPuff?.({ pos: player.pos.clone(), speed: 2 + 4 * a, surface: surfaceAt(player.pos.x, player.pos.z) }); } if (h > T.fallSafe) player.damage({ amount: (h - T.fallSafe) * T.fallHurt, part: 'leg', dir: new THREE.Vector3(0, -1, 0) }); };
-  player.onVault = () => A('cloth', { pos: player.pos.clone(), gain: 0.8 });
+  player.onLand = (h) => { if (h > 0.25) { const a = clamp(h / 2.2, 0.15, 1); cam.punch.vy -= 0.5 * a; cam.shake = Math.max(cam.shake, 0.3 * a); ctx.fx?.footPuff?.({ pos: player.pos.clone(), speed: 2 + 4 * a, surface: surfaceAt(player.pos.x, player.pos.z) }); } if (h > T.fallSafe) player.damage({ amount: (h - T.fallSafe) * T.fallHurt, part: 'leg', dir: new THREE.Vector3(0, -1, 0) }); };
+  player.onVault = () => { A('vaultGrab', { pos: player.pos.clone() }); A('cloth', { pos: player.pos.clone(), gain: 0.8 }); };
   const timers = []; function setTimeoutSim(t, f) { timers.push({ t, f }); } player.after = setTimeoutSim;
   ctx.events.on('mission:reset', () => { timers.length = 0; player.resetState(); });
   return Object.assign(player, { update: (dt) => { for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].f(); update(dt); }, lateUpdate, reset: player.resetState, viewQuat, angDiff });
