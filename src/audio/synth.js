@@ -68,7 +68,13 @@ const heartbeat = (r) => { const o = buf(0.6), th = (f, tau) => { const q = osc(
 
 // --- footsteps and cloth
 const grainOf = (lo, hi, tau) => (q) => ({ b: modal(0.03, [[q.range(lo, hi), tau * q.range(0.5, 1.6), 1], [q.range(lo, hi) * 1.7, tau * 0.7, 0.5]], q, { tick: 0.0004 }), g: q() ** 3 * 0.9 + 0.05 });
-function stepSand(r) { const o = buf(0.5), a = r.range(0.09, 0.13); const hiss = (c, w, g, f) => mix(o, env(bp(white(0.5, r), f, 0.7), bell(c, w)), 0, g); hiss(0.045, 0.026, 0.55, 1500 * r.range(0.85, 1.15)); hiss(a + 0.05, 0.05, 0.42, 2300 * r.range(0.85, 1.2)); mix(o, grains(0.36, r, (t) => 900 * bell(0.05, 0.04)(t) + 1100 * bell(a + 0.05, 0.06)(t), grainOf(1800, 6200, 0.0011)), 0, 0.22); mix(o, env(lp(brown(0.3, r), 170), ad(0.006, 0.035)), 0.012, 1.0); return fin(o, 0.7, 0.1); }
+/** Dry sand: the heel sinks in with a dull thump, the grains give way under it at once, a little more under the toes. No swelling hiss: that was heard as wading through water. */
+function stepSand(r) {
+  const o = buf(0.34), a = r.range(0.085, 0.12), k = r.range(0.85, 1.15), crunch = buf(0.3), give = (at, tau, n, g) => { mix(crunch, grains(0.16, r, (t) => n * E(-t / tau) + 6, grainOf(480, 1900, 0.0016)), at, g); mix(crunch, grains(0.12, r, (t) => 0.3 * n * E(-t / (tau * 0.6)) + 4, grainOf(1900, 3600, 0.0008)), at, 0.4 * g); };
+  give(0.002, 0.030, 5200, 1); give(a, 0.024, 3000, 0.55);
+  mix(o, norm(crunch, 1), 0, 0.72); mix(o, norm(env(hp(lp(brown(0.3, r), 150 * k), 55), ad(0.003, 0.030)), 1), 0, 0.30); mix(o, norm(env(hp(lp(brown(0.2, r), 190 * k), 60), ad(0.003, 0.018)), 1), a, 0.10);
+  return fin(lp(o, 3000), 0.7, 0.05);
+}
 function stepGravel(r) { const o = buf(0.55), a = r.range(0.09, 0.13); mix(o, grains(0.42, r, (t) => 2600 * bell(0.035, 0.026)(t) + 2200 * bell(a + 0.055, 0.05)(t) + 90 * E(-t / 0.15), grainOf(900, 5200, 0.0022)), 0, 0.6); mix(o, env(bp(white(0.4, r), 2600, 0.5), (t) => 0.10 * (bell(0.04, 0.03)(t) + bell(a + 0.05, 0.05)(t)))); mix(o, grains(0.4, r, (t) => 130 * bell(0.04, 0.03)(t) + 110 * bell(a + 0.05, 0.05)(t), (q) => ({ b: modal(0.05, [[q.range(620, 1700), 0.006, 1], [q.range(2000, 3600), 0.004, 0.7]], q, { tick: 0.001 }), g: q.range(0.3, 1) })), 0, 0.8); mix(o, env(lp(brown(0.3, r), 210), ad(0.004, 0.03)), 0.01, 0.9); return fin(o, 0.78, 0.1); }
 const cloth = (r) => { const D = 0.45, w = wander(r, 34, 0, 1), o = env(bp(pink(D, r), (t) => 1100 + 1500 * S(t * 9) ** 2, 0.6), (t) => bell(0.18, 0.13)(t) * (0.25 + w(t) ** 2)); return fin(o, 0.4, 0.05); };
 function proneDown(r) { const o = buf(1.1); mix(o, cloth(r)[0], 0, 0.7); mix(o, stepSand(r)[0], 0.12, 0.7); mix(o, env(lp(brown(0.6, r), 150), ad(0.008, 0.07)), 0.30, 1.3); mix(o, stepGravel(r)[0], 0.31, 0.6); mix(o, cloth(r)[0], 0.42, 0.9); mix(o, clack(r, 0.8, 0.5, 0.8), 0.40, 0.14); mix(o, env(lp(brown(0.4, r), 190), ad(0.006, 0.05)), 0.55, 0.8); mix(o, stepSand(r)[0], 0.56, 0.6); return fin(o, 0.8, 0.2); }
