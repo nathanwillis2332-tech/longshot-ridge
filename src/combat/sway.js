@@ -3,14 +3,14 @@ import { T } from './tuning.js';
 import { noise2, clamp, damp, lerp } from '../core/noise.js';
 export class Sway {
   constructor() { this.x = this.y = this.roll = 0; this.a = { ...T.sway.kneel }; this.t = 0; this.move = 0; this.gain = 1; }
-  update(dt, stance, ph, moving = 0, brace = 0, scale = 1) {
+  update(dt, stance, ph, moving = 0, brace = 0, scale = 1, easy = false) {
     this.t += dt; const t = this.t, S = T.sway[stance] || T.sway.stand, a = this.a;
     for (const k in S) a[k] = damp(a[k], S[k], 4, dt);
     this.move = damp(this.move, clamp(moving), 5, dt);
     const load = clamp((ph.hr - T.restHr) / (T.maxHr - T.restHr)), g = ph.gasp > 0 ? 1 + (T.hold.gaspSway - 1) * Math.min(1, ph.gasp / (T.hold.recover * 0.7)) : 1 + 0.6 * ph.debt * (ph.holding ? 0 : 1);
     const st = ph.steady, q = lerp(1, T.hold.floor, st);
     this.gain = damp(this.gain, (1 + T.swayFatigue * Math.max(ph.fatigue, load * 0.8)) * g * (1 + T.swayMove * this.move) * (1 + T.swaySuppress * ph.suppress) * lerp(1, T.braceSway, brace), 6, dt);
-    const G = this.gain;
+    const G = easy ? Math.min(1.5, 1 + (this.gain - 1) * 0.3) : this.gain; // with aim help on, being tired or shot at shows but never throws the picture about
     // breathing: a slow rise on the in-breath, quicker fall, short pause at the bottom; half-rate sideways drift closes the figure eight
     const p = ph.phase, up = 0.5 - 0.5 * Math.cos(p), by = Math.pow(up, 1.35) * 2 - 0.86, bx = 0.34 * Math.sin(p * 0.5 + 0.6) + 0.10 * Math.sin(p);
     // heartbeat: a sharp nudge that rings out in a fifth of a second
