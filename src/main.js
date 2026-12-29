@@ -36,6 +36,11 @@ const MODULES = [
   ['combat', () => import('./combat/index.js')],   // scope, ballistics, weapon state, HUD (ctx.combat)
 ];
 
+// Safari ignores user-scalable=no: two thumbs on the glass would zoom the page, cut the controls off and swallow their touches.
+{ const stop = (e) => { if (e.cancelable) e.preventDefault(); }, o = { passive: false, capture: true }; for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, stop, o); document.addEventListener('touchmove', stop2, o); let last = 0; document.addEventListener('touchend', (e) => { const ui = e.target?.closest?.('button,input,select,a,.sheet,.guns'); if (!ui && e.timeStamp - last < 400) stop(e); last = e.timeStamp; }, o); // already zoomed (a tab restored that way): asking for a fixed scale brings the page back
+  const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]'), base = meta?.content; let busy = 0; const unzoom = () => { if (!vv || !meta || vv.scale < 1.02 || performance.now() < busy) return; busy = performance.now() + 700; meta.content = base + ',maximum-scale=1,minimum-scale=1'; setTimeout(() => { meta.content = base; scrollTo(0, 0); dispatchEvent(new Event('resize')); }, 320); }; vv?.addEventListener('resize', unzoom); vv?.addEventListener('scroll', unzoom); setInterval(unzoom, 1500);
+  function stop2(e) { if (e.touches.length > 1 || !e.target?.closest?.('input,.sheet,.guns')) stop(e); } }
+
 async function boot() {
   ctx.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   ctx.assets = new Assets(ctx.renderer); const bar = document.querySelector('#load i'), prog = (k) => { if (bar) bar.style.transform = `scaleX(${k})`; };
