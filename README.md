@@ -28,6 +28,20 @@ Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks, 4 riders o
 
 Hold out for ten waves: 15 hostiles in the first, 40 in the last, some in trucks and some on foot. Each wave aims better, reacts faster and comes looking for you sooner, and the men on foot come from other places every time. There are 30 seconds between waves, with health and ammunition filled, unless you killed civilians. If you die you can try the same wave again or start from wave 1.
 
+## How the soldiers fight (Mission and Waves)
+
+The level you choose changes what they do, not how many they are. On every level the first rounds of a fight go wide until they have found the range; on Easy that takes them longest.
+
+| Level | They |
+|---|---|
+| Easy | fight every man for himself, react slowly, soon stop shooting at a place they no longer see you in |
+| Normal | work in teams of two to four: one pair fires while the other runs, then they change. One group at a time goes round you. Sit still long enough and a grenade comes; reload near them and somebody may rush you |
+| Hard | the same, quicker and overlapping: groups go round both sides, they rush you when you reload or keep your head down, grenades come early, and when it goes quiet somebody fires just over your cover to keep your head down |
+
+They shout before they do something, and every shout has its own shape: two short syllables, a pair is about to run; one long shout and a quiet answer, somebody goes round you; two sharp ones close together, they are coming at you; one long high call, a grenade; two long loud calls, the next team is on its way; one low call, their leader is down, and for a few seconds nobody gives orders. When half of a team is down the rest falls back to the next one.
+
+Rounds that pass close make you start; in a hail of them the edges of the picture darken a little, the world sounds duller and the sights wander more, but you can always move, aim and shoot.
+
 ## Zombies
 
 Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, and after that it never ends. A few are always close when the night begins. A shot, a sprint or your torch brings them. Between waves there are 20 seconds; a part of your ammunition comes back, crates have more, and you choose one of three upgrades to keep. After the tenth wave you have held the night: keep going without end, or finish there and take the run as won. If you fall you can try the same wave again or start from wave 1.
@@ -35,15 +49,15 @@ Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, 
 | Kind | What to know |
 |---|---|
 | Walkers | Slow, many. The head ends them, anything else takes several rounds |
-| Runners | Fast, weak, loud |
-| Leapers | Jump at you from a distance |
-| Screamers | Call the others. Kill them first |
+| Runners | Fast, weak, loud. On Normal and Hard some of them make for where you are running to |
+| Leapers | Jump at you from a distance; from wave 3 on Normal, and always on Hard, in twos from two sides |
+| Screamers | Call the others, on harder levels from several sides. Kill them first |
 | Spitters | Their bile burns. Keep moving |
 | Bloaters | Take a lot, then burst. Do not stand next to one |
 | Armoured | Vest and helmet: shoot the helmet off or go for the legs |
 | Brute | From wave 5. Walks through walls. Empty everything into its head |
 
-Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap or click fast to tear loose. In every wave a flare goes up: there in time means supplies, too late and they all go wild. Buildings break: grenades and rockets blow holes, heavy rounds chew through walls, and when too much of the ground floor is gone the house comes down on whoever is inside. You are Mara or Dex.
+Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap or click fast to tear loose. In every wave a flare goes up: there in time means supplies, too late and they all go wild. The harder the level and the later the wave, the more sides they come from at once; on Hard, and later on Normal, they gather round the corner for a few seconds and then all come together. Buildings break: grenades and rockets blow holes, heavy rounds chew through walls, and when too much of the ground floor is gone the house comes down on whoever is inside. You are Mara or Dex.
 
 ## The places
 

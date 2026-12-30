@@ -19,8 +19,8 @@ export class Houses {
   at(p, m = 0) {
     for (const h of this.list) { if (h.gone || (p.x - h.pos.x) ** 2 + (p.z - h.pos.z) ** 2 > (h.r + 1) ** 2) continue; if (!h.inside(p.x, p.z, m)) continue; const y = p.y - h.c.y; let lv = 0; h.st.forEach((s, i) => { if (y > s.y - 0.45) lv = i; }); if (lv === 0 && y > 2.2) continue; if (!h.c.interiors.length && lv === 0) continue; return { h, lv }; } return null;
   }
-  route(from, to, strict) { // strict: null when there is no way, instead of the straight line
-    const m = this.ctx.nav?.path?.(from, to); if (!m) return strict ? null : this.tac.path(from, to); if (!this.ctx.trucks?.list?.length) return m; const out = []; let c = from; for (const p of m) { if (!p.in && !c.in) for (let g = 0; g < 4; g++) { const k = this.tac._corner(c, p); if (!k) break; k.n = 0; out.push(k); c = k; } out.push(p); c = p; } return out;
+  route(from, to, strict, m = this.ctx.nav?.path?.(from, to)) { // strict: null when there is no way, instead of the straight line. m: the way on the mesh if somebody has asked for it already
+    if (!m) return strict ? null : this.tac.path(from, to); if (!this.ctx.trucks?.list?.length) return m; const out = []; let c = from; for (const p of m) { if (!p.in && !c.in) for (let g = 0; g < 4; g++) { const k = this.tac._corner(c, p); if (!k) break; k.n = 0; out.push(k); c = k; } out.push(p); c = p; } return out;
   }
   /** Standing in a doorway? -> the opening {x, z, nx, nz} */
   inDoor(p, r = 0.62) { for (const h of this.list) { if (h.gone || (p.x - h.pos.x) ** 2 + (p.z - h.pos.z) ** 2 > (h.r + 1) ** 2) continue; for (const l of [h.doors, h.inner]) for (const d of l) if (Math.abs((d.y ?? p.y) - p.y) < 1.6 && Math.hypot(d.x - p.x, d.z - p.z) < r) return d; } return null; }

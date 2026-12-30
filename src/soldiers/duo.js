@@ -12,6 +12,7 @@ import { strip, full, v3, un3, wrap, PX, ZO, PY, PA, PV, i16 } from '../net/wire
 import { AMMO, GUN_ORDER } from '../core/ammo.js';
 import { setDifficulty } from '../core/settings.js';
 import { Visibility } from './senses.js';
+import { cry } from './calls.js';
 import { DuoBase } from '../net/duo.js';
 import { ROLES } from './roles.js';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, _a = new V3(), _b = new V3(), _q = new Q4(), _p = new Q4(), GHOST = { ghost: true }, HOSTILE = { isFighter: true, ghost: true, pos: null };
@@ -72,7 +73,7 @@ export class SoldierDuo extends DuoBase {
     switch (m[0]) {
       case 'R': return this._anew(m[1]); case 'W': return this._clock(m[1]);
       case 'd': if (!g?.alive) return; if (!g.seat) { g.pos.set(...m[4]); g.S.yaw = m[5]; } { const k = full(m[3]); k.dir ||= new V3(0, 0, -1); if (g.rising) { g.rising = null; } g.by = m[6] === 1 ? 'player' : m[6] === 2 ? 'friend' : null; g.down(m[2], k); } return;
-      case 'p': if (g?.alive && !g.rising) { g.animator.play(m[2], full(m[3])); if (m[2] === 'shout' || m[2] === 'point') ctx.audio?.play?.('shout', { pos: g.eye.clone(), gain: 0.9, pitch: g.traits.pitch }); } return;
+      case 'p': if (g?.alive && !g.rising) { g.animator.play(m[2], full(m[3])); if (m[2] === 'shout' || m[2] === 'point') cry(ctx, g, m[3]?.call); } return;
       case 'q': if (g?.alive) g.animator.stop(m[2]); return; case 'n': if (g?.alive && !g.rising) { g.seat = null; g.S.seat = null; g._knockdown(full(m[2]), full(m[3])); } return; case 'u': if (g?.alive && g.weapon) { g.dropWeapon(new V3()); g.unarmed = true; } return;
       case 's': if (g?.alive) { const o = un3(m[2]), d = un3(m[3]), kind = KIND[m[5]]; ctx.enemies.gun.launch(g, o, d, { ammo: AMS[m[4]], kind, tracer: !!m[6], r: m[7], harmless: true }); if (kind === 'mounted') { const G = g.truck?.gun; if (G) { G.rv += 1.6; G.shots++; } } else g.animator.play('recoil', { amount: 0.22 + (g.W?.recoil || 0.3) * 0.9 }); } return;
       case 'T': { const t = this.trucks.find((q) => q.id === m[1]); if (!t) return; const a = m[3].map((v) => (v && v._v ? un3(v._v) : v && typeof v === 'object' ? full(v) : v)); if (m[2] === 'popTyre' && !a[1]) a[1] = null; t.killer = m[4] === 2 ? 'player' : m[4] === 1 ? 'friend' : null; t.net = true; try { t[m[2]](...a); } finally { t.net = false; } return; }

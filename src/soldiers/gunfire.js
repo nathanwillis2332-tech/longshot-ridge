@@ -20,7 +20,7 @@ export class Gunfire {
   }
   /** The round itself, once its way is settled. o.harmless: only seen and heard (the other player's machine decides). */
   launch(f, muzzle, dir, o = {}) {
-    const ctx = this.ctx, rng = this.rng, r = o.r ?? 100, stop = this._stop(f, muzzle, dir, r + 90);
+    const ctx = this.ctx, rng = this.rng, r = o.r ?? 100, stop = this._stop(f, muzzle, dir, r + 90); { const P = ctx.player, D = ctx.enemies; f.shotT = D?.time ?? 0; if (P?.eye && D?.command) { r0.subVectors(P.eye, muzzle); const t = r0.dot(dir); if (t > 0 && t < (stop ? stop.t + 2.5 : 1e9)) D.command.passed(P, Math.sqrt(Math.max(0, r0.lengthSq() - t * t))); } }   // how much lead goes by his ears: a man who cannot lift his head is rushed
     const A = AMMO[o.ammo || '7.62x39'], v = A.v * clamp(1 - r / (A.v * (A.bc > 0.2 ? 5 : 3.4)), 0.5, 1); /* mean speed over the path */ const b = { ammo: o.ammo || '7.62x39', v, from: muzzle.clone(), dir, max: stop ? stop.t : r + 90, stop, t: 0, f, pos: muzzle.clone(), near: false, trail: null, dmg: o.damage ?? 1, tracer: !!o.tracer, P: ctx.player, harmless: !!o.harmless }; if (o.tracer) { b.trail = ctx.fx?.trail?.(b, { tracer: true }) || null; } this.live.push(b); this.stats.shots++;
     const kind = o.kind || 'rifle'; ctx.fx?.muzzle?.({ pos: muzzle.clone(), dir, kind }); ctx.audio?.play?.(kind === 'mounted' ? 'mountedGun' : A.sound || 'enemyRifle', { pos: muzzle.clone(), gain: 1, pitch: 0.95 + 0.1 * rng() }); ctx.events.emit('weapon:fired', { pos: muzzle.clone(), dir, shooter: f, kind, ammo: b.ammo });
   }

@@ -22,7 +22,7 @@ Mode and map are chosen when the page loads; choosing another one on the start s
 | `src/player`, `src/combat`, `src/hud`, `src/weapons` | the player, shooting and explosions, everything on the glass, crates and guns lying about |
 | `src/trucks` | the five pick-ups and the convoy |
 | `src/enemies` | what all enemies use: the pool of places on the map (`places.js`), finding ways round (`tactics.js`), houses, hit volumes, bursting bodies |
-| `src/soldiers` | soldiers, who stands where this time (`deploy.js`), their squads and trades, civilians, camels and donkeys: Mission and Waves |
+| `src/soldiers` | soldiers, who stands where this time (`deploy.js`), their squads, fire teams (`teams.js`, `command.js`) and trades, civilians, camels and donkeys: Mission and Waves |
 | `src/waves` | clock, card, keys and result page of modes with waves: Waves and Zombies |
 | `src/net` | two players, see "Two players" below: connection (`link.js`), packing (`wire.js`), what may come over the line (`rules.js`), what the host believes (`judge.js`), what the two do for each other (`team.js`), what both kinds of game share (`duo.js`), the friend's body (`mate.js`). The rest is in `soldiers/duo.js` and `modes/zombies/duo.js`, the picture in `hud/team.js` and `hud/duo.js` |
 | `src/modes` | one folder per mode, see `src/modes/README.md` |
@@ -226,6 +226,20 @@ One number, `ctx.world.day.k`, runs from 0 (start of a game) to 1 (its end). Eve
 - Skies of city and jungle: photographs without their sun (`tools/blender/world/skies.py`); the shader puts the glow where the sun is and drifts the clouds.
 - Two players: the host says `day.k` with every heartbeat of the line (`beat`, every 1.5 s; `net/rules.js` lets a number from 0 to 1 through, and only from the host), the guest's day follows it; between two of them, and before the first, it uses its own clock.
 - Checks: `world/day`, `sites/light`; `world/light_views` makes pictures of the same places at any time of the day.
+
+## How they fight together
+
+**By level.** `src/soldiers/doctrine.js` is one table for Easy, Normal and Hard: size of a team, reaction, pauses, groups going round, grenades, rushes, calls. Numbers of men, hit points and damage are not in it. `f._how()` gives a man his column. The same for the dead is `src/modes/zombies/enemies/pack.js`, which also grows with the wave: sides they come from (`least`, `side`), a way round (`via`), where a runner can meet him (`meet`, `on`: along the free way ahead of him, `player.flow` is how he has been moving), waiting out of his sight for the others (`waits`, six seconds at most), leapers in twos (`twin`).
+
+**Teams.** `teams.js`: a squad is split into teams of two to four with a leader and two pairs. A team is `set`, then `cover` (the other pair opens fire), then `move` (one pair runs, each man one move), then `set` again. `team.may(f, now)`: may he leave his place; if not, his pair is next. When the leader falls the team gets no orders for `lost` seconds. On Easy a team is one man and nothing of this applies.
+
+**Orders.** `command.js` (`dir.command`) looks at all teams that know where a player is four times a second: `_up` move up by pairs, `_round` one group round him while the others fix him (`ops`, also `squad.op`; `role` is `flank` on the way and `there` while they fire from the side), `_rush`, `_flush` (grenade), `_help` (the next team comes), `fell`/`_join` (fall back, join the next squad; `dir.reset` puts everybody back into his own). Whatever needs paths or lines of sight is a generator in `jobs` and does one piece per frame, only when no man has used that frame for his own thinking. What a man does with an order is in `orders.js` and in the tree of `brain.js`. Who covers (`f._covers()`) comes up sooner, fires longer and wider (`wide`). `command.ranging(k)` makes the first rounds of a fight go wide (`range`), `command.hush(k)` lets them fire over his cover after some seconds without a shot (`hush`).
+
+**Two players.** Only the host gives orders. `squad.known` may be about either player; `command._who(k)` says which. A shout goes over the line as the movement `shout` with `{call}`; `calls.js` makes its sound on both sides. Event `enemy:call {enemy, kind}`.
+
+**Under fire.** `src/player/pressure.js`: the first round that passes makes the player start, each further one in a hail counts a fifth of that; `player.pressure.k` (0..1) darkens the edges (one element, only its opacity changes) and dulls the sound a little. `command.passed(P, dist)` is what the soldiers can tell about it.
+
+**Cost.** `tac.clear` asks a 1 m table of the ground, `nav.path` answers at once when two places are not connected (`_isle`), a search for cover is spread over three frames. `tools/tests/enemies/budget` prints milliseconds of work.
 
 ## Against standstills
 
