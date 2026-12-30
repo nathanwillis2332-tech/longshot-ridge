@@ -26,7 +26,8 @@ export default async ({ ev, log, page, shot }) => {
   // the rest fall without this player's doing, then the run ends
   await ev(() => { const g = game, E = g.enemies; for (let i = 0; i < E.list.length; i++) E.kill(i); g.advance(5); });
   if (await ev(() => game.waves && !Number.isFinite(game.waves.total))) await ev(() => { const v = game.combat.hud.victory; if (v?.open) v.finish(); else { game.player.healthSys.god = false; game.player.healthSys.die(new game.THREE.Vector3(0, 0, 1), 1, 'torso'); } game.advance(5); });
-  await page.waitForTimeout(700);
+  // the page fades in by the clock on the wall: wait until it stands, however slow the machine is
+  await page.waitForFunction(() => { let o = 1; for (let x = document.querySelector('#ui .sum .rank'); x && x.id !== 'ui'; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o > 0.99 && !document.querySelector('#ui .sum').getAnimations({ subtree: true }).some((a) => a.playState === 'running'); }, null, { timeout: 20000, polling: 100 }).catch(() => {});
   const got = await ev(() => { const s = document.querySelector('#ui .sum'), rows = {}; for (const r of s.querySelectorAll('table tr')) { const c = [...r.children].map((x) => x.textContent); if (c[0]) rows[c[0].replace(/,.*/, '')] = c[1]; } return { open: game.combat.hud.sum.open, rows, best: s.querySelector('.best b')?.textContent, bestSub: s.querySelector('.best span')?.textContent, guns: [...s.querySelectorAll('.arms li')].map((l) => [l.children[0].textContent, +l.children[1].textContent]), rank: s.querySelector('.rank small')?.textContent, points: Math.round(game.score.points), text: s.innerText.length }; });
   log(JSON.stringify(got)); ok('the page is there', got.open);
   const acc = Math.round(mine.struck / mine.shots * 100); ok('accuracy', got.rows.Accuracy === acc + ' %', [got.rows.Accuracy, `${mine.struck} of ${mine.shots} = ${acc} %`]);

@@ -1,6 +1,6 @@
 # How to work on this repository
 
-One game, three modes: Mission, Waves and Zombies. For people and for AI agents alike. `ARCHITECTURE.md` explains the parts, `src/modes/README.md` what a mode may bring along.
+One game, three modes: Mission, Waves and Zombies. For people and for AI agents alike. `STATUS.md` says where the work stands, `ARCHITECTURE.md` explains the parts, `src/modes/README.md` what a mode may bring along.
 
 ## Which mode is meant
 
@@ -19,6 +19,12 @@ One game, three modes: Mission, Waves and Zombies. For people and for AI agents 
 - `src/soldiers/` belongs to Mission and Waves together, `src/waves/` to Waves and Zombies together.
 - Shared code never asks which mode is played. It reads a value or calls a hook of `mode` (`src/core/mode.js`). A new difference is a new value or hook with a sensible standard, described in `src/modes/README.md`.
 - Use a branch for new work and open a pull request into `main`. Do not push to `main`: every push there goes live.
+
+## Hand-over
+
+- `STATUS.md` says where the work stands: what is live, which branch holds what, what is open, what the owner decided. Read it before you start.
+- Keep it true. Every commit that starts, finishes or changes a piece of work updates it, and so does every finding that the next person needs (a failed check, a cause found, something left out).
+- Unfinished work must not live on one machine only: save it as a snapshot on a branch `wip/<piece>` at least at the end of each working session, with `[skip ci]` in the message.
 
 ## Proof
 
