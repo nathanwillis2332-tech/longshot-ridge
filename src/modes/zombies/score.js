@@ -18,6 +18,8 @@ export class Score {
     E.on('enemy:down', (e) => this.kill(e)); E.on('player:hit', () => { const m = this.mult; if (m > 1) { this.streak = STEP[m - 2]; this.left = Math.max(this.left, 1.2); } });
     E.on('wave:clear', (e) => this.add(250 * e.n, `Wave ${e.n} clear`)); E.on('player:down', () => this.keep());
   }
+  /** Two players: what both have together (net/team.js fills in the friend's). */
+  get total() { return this.points + (this.friend || 0); }
   get key() { return 'best.' + (this.ctx.settings.difficulty || 'normal'); }
   get mult() { let m = 1; while (m < STEP.length && this.streak >= STEP[m]) m++; return m; }
   get window() { return WINDOW * (this.ctx.perks?.v.combo || 1); }

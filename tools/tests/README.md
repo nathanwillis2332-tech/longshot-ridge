@@ -13,13 +13,16 @@
 
 **A new check** is a file with `export default async ({ page, ev, shot, log, root }) => {}`; `ev(f, x)` runs in the page, where `game` is. Say `ok ...` or `FAIL ...` with `log`; a line that starts with FAIL or BAD, an exception or an entry in `game.errors` makes it fail. Chance (`Math.random`) runs the same way every time. A check of one mode adds `export const mode = 'waves'`. To make `npm test` run it, add a line in `run.mjs`.
 
+**A check with two players** is a program of its own: `import { pair } from '../lib/pair.mjs'` and an entry with `own: 1` in `run.mjs`. It opens two pages in one browser (one place in the queue), joins them through `lib/broker.mjs`, a small stand-in for the PeerJS service that needs no package, and moves both by one clock (`run(seconds)`), so that a slow machine changes nothing. By hand: `node tools/tests/net/share.mjs waves --base http://127.0.0.1:8080/ [--url "&map=city"]`; `node tools/tests/lib/broker.mjs 9100` alone starts the stand-in for `?broker=127.0.0.1:9100`.
+
 ## In `npm test`
 
-Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post of the desert can be walked), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not).
+Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post of the desert can be walked), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not), `net/rules.test` (two players: what is let through and what the host makes of the guest's shots, throws and steps).
 
 | Mode | Checks |
 |---|---|
 | every mode | `start`, `enemies/first` (who is there when the first game begins, and how near), `touch/layout`, `fx/freeze` (an explosion must not stop the game) |
+| two players | `net/revive` (helping up, letting go, a hit, bleeding out, both down; Mission, Zombies), `net/share` (ammunition, marks, points of both; Waves), `net/hostile` (one hostile message for every rule of the host, nonsense, a third player; Mission, Zombies), `net/honest` (what a scripted guest hits is what counts at the host; Waves with 150 ms on the line, Zombies) |
 | mission | `animals/all`, `enemies/rocketview` (a rocket man whose cover hides you looks for a better place), `civilians/town`, `sites/route`, `weapons/crate`, `weapons/heavy`, `audio/cover`, `audio/mix`, `audio/noworker`, `combat/aim`, `guns`, `items`, `recoil`, `pc`, `scope`, `touch`, `trucks/unit`, `trucks/bump` |
 | waves | `waves/edge`, `waves/civil`, `waves/stops` |
 | zombies | `z/hard`, `z/guns`, `z/waves_edge` |
@@ -27,6 +30,8 @@ Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.
 What each one looks at stands in its first lines. In `weapons/heavy` a line that says "weak" is left to chance (launchers past 150 m, rounds per truck) and does not count; `ALL=1` makes it count. The mission checks cover the shared game: guns, trucks, sound, controls.
 
 ## Not in `npm test`
+
+`net/pics` (two players on a phone: `node tools/tests/net/pics.mjs mission --w 844 --h 390 --base ...`, also `--w 393 --h 760`) is started like the other checks in `net/`.
 
 These make pictures or print numbers for a person to judge. Run them with
 

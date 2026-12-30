@@ -47,6 +47,15 @@ Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap
 
 In all modes you choose the difficulty (on Easy and Normal aim help is on, on Hard it is off), and behind Settings sound, aim help, blood, look and scope speed, camera shake and graphics. The choices are remembered. Play with a friend makes a link for a second player.
 
+### With a friend
+
+One of you taps Play with a friend and sends the link (or reads out the ten letters; the other one picks the same mode and taps I have a code). You begin together as soon as both have tapped. Only the friend's own device gets back in when the line was lost; another one needs a new link.
+
+- **Help him up.** Whoever falls bleeds for about half a minute. Go to him and hold E, on a phone the blue button beside Reload, for four seconds. Letting go or being hit starts it over. If nobody comes he is back after 20 more seconds, or when the wave ends. If you both lie there it is lost.
+- **Give ammunition.** Beside a friend whose gun is running low, H or the blue button hands him a magazine or two from your own.
+- **Mark enemies.** With one in your sight, V or the blue button shows him to your friend for some seconds, with the distance. Whoever hits him gets a bonus, and so do you.
+- Points, kills and the goal count for both. The page at the end shows what each of you did. The one who made the link starts a new round and can cut a break short; the other one can ask for it.
+
 ## Controls
 
 | Key | Action |
@@ -64,12 +73,13 @@ In all modes you choose the difficulty (on Easy and Normal aim help is on, on Ha
 | G | Grenade, hold for distance |
 | E | Pick up, refill ammo, use a field dressing |
 | F | Shoulder the gun without the sight |
+| E held, H, V | With a friend: help him up, give him ammunition, mark an enemy for him |
 | L | Torch on, off (Zombies) |
 | Enter / Esc | Restart the mission, or start the next wave now / pause |
 
 ## On a phone
 
-The left thumb walks wherever it lands (push all the way up or tap Run to sprint), also while aiming; the right side looks. The bullet fires: one on each side, and either can be dragged to keep aiming. The crosshair aims. Around the right one sit reload, jump, crouch, prone, run and grenade; behind a scope plus and minus zoom and Hold calms the crosshair. The two guns you carry are at the bottom, All guns opens the picker, and a button appears when ammunition or a dressing is within reach. Sideways is best; upright works too. On an iPhone, Share, Add to Home Screen gives the whole screen.
+The left thumb walks wherever it lands (push all the way up or tap Run to sprint), also while aiming; the right side looks. The bullet fires: one on each side, and either can be dragged to keep aiming. The crosshair aims. Around the right one sit reload, jump, crouch, prone, run and grenade; behind a scope plus and minus zoom and Hold calms the crosshair. The two guns you carry are at the bottom, All guns opens the picker, and a button appears when ammunition or a dressing is within reach. With a friend one more, blue, comes up beside Reload when you can do something for him. Sideways is best; upright works too. On an iPhone, Share, Add to Home Screen gives the whole screen.
 
 ## On the screen
 

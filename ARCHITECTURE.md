@@ -24,7 +24,7 @@ Mode and map are chosen when the page loads; choosing another one on the start s
 | `src/enemies` | what all enemies use: finding ways round (`tactics.js`), houses, hit volumes, bursting bodies |
 | `src/soldiers` | soldiers, their squads and trades, civilians, camels and donkeys: Mission and Waves |
 | `src/waves` | clock, card, keys and result page of modes with waves: Waves and Zombies |
-| `src/net` | two players: connection (`link.js`), packing (`wire.js`), what both kinds of game share (`duo.js`), the friend's body (`mate.js`). The rest is in `soldiers/duo.js` and `modes/zombies/duo.js` |
+| `src/net` | two players, see "Two players" below: connection (`link.js`), packing (`wire.js`), what may come over the line (`rules.js`), what the host believes (`judge.js`), what the two do for each other (`team.js`), what both kinds of game share (`duo.js`), the friend's body (`mate.js`). The rest is in `soldiers/duo.js` and `modes/zombies/duo.js`, the picture in `hud/team.js` and `hud/duo.js` |
 | `src/modes` | one folder per mode, see `src/modes/README.md` |
 | `public/assets` | shared art; `public/assets/modes/<mode>`: art of one mode |
 | `tools/blender`, `tools/city`, `tools/jungle`, `tools/textures` | scripts that make the art |
@@ -108,7 +108,41 @@ weapon:fired {pos,dir,shooter} | bullet:impact {hit,info} | bullet:pass {pos,dis
 - The player owns all eleven guns from the start (`arsenal.pool`, `own(id)`, `choose(id)`, `combat.chooseGun(id)`, order GUN_ORDER). Guns on the ground give ammunition.
 - Resolution: `pipeline.resize` renders at the screen's density up to `settings.maxPx`; `dynres.js` sheds hidden costs (`ctx.shed` 0..3) before resolution and never goes under `minPx`.
 - Who fights is settled once the player stands where he begins (`boot:progress` of `player`), on every `mission:reset` and `wave:start`. A soldier's `trade` (heavy, grenadier, radio) is what he is and changes only in a new muster; `role` is what he does for his squad at the moment (`flank`, `there`).
-- Two players: the host runs the game, the guest sends his steps and hits. A guest's game never decides who comes or when a wave ends.
+- Two players: the host runs the game, the guest sends his steps and hits. A guest's game never decides who comes or when a wave ends ("Two players").
+
+## Two players
+
+One machine is the host: it runs the hostiles, trucks and waves. The other shows them as puppets. Each machine moves its own player, flies his rounds and decides what a blast or a bullet does to him. Two WebRTC channels: `say` (JSON lists, always arrive, in order) and `blurt` (Int16 packets, 12 to 15 a second, may be lost).
+
+**What they do for each other** (`net/team.js`, `hud/team.js`; the same in every mode). Helping up: who falls while the other stands bleeds for 40, 30 or 22 seconds (easy, normal, hard; `rules.bleed`), the other kneels within 2.2 m and holds E or the blue button for 4 s. The machine of the one who is down counts, so both rings show the same; letting go, a hit or 1.4 s without a word sets it back to nothing. He stands up where he lies with half his health. Nobody came: out for 20 s (`rules.out`), then back beside the friend; the end of a wave brings him back at once. Both down = lost, as alone. Ammunition: H or the button gives a magazine or 15 % of the full reserve of the gun the other one holds, offered when he has under 45 % and stands within 2.8 m; what does not fit comes back. Marks: V or the button while a hostile is under the crosshair, 8 s, five at most; the first hit pays the shooter 50 and the spotter 30. Points: each machine counts its own player's; `score.total` is both together and is what the picture shows. A kill counts for the one who made it (`f.by`).
+
+**The code** has a room of 6 letters (what the PeerJS service knows) and a key of 12 (behind the `#` of the link, never sent to a server). The guest shows the key over the finished, encrypted line; before that nothing he sends is looked at. By hand one types the room and the first 4 letters of the key: 10 letters instead of 18, about 900,000 possibilities, and after 5 wrong tries the host only takes the whole key. The first one in is the friend: his device has a name (`lr.friend` in localStorage), and only it gets back in after a lost line. Another device needs a new link.
+
+**What the host believes.** Every message goes through `Gate` (`net/rules.js`): kind, number and type of the parts, ranges, length, how many a second. What does not fit is dropped and counted (`duo.gate.no`), never an error; about 3,000 of those in a short time and the host cuts the line for good. Then the host weighs it (`duo._weigh`, `net/judge.js`, counted in `duo.judge.no`). From guest to host:
+
+| Kind | What it is | What the host does with it |
+|---|---|---|
+| `hi` `in` `beat` | greeting with map and body, "I have tapped begin", still here | taken; a body only by a known name |
+| `a` name, bag | a gesture | known gestures only, none that moves the body; what is called a direction must be one, a bone a bone |
+| `gun` name | another gun in his hands | noted; at most 4 a second |
+| `b` pos dir speed ammo first gun | a round leaves his gun | the gun must be in his hands (or was, 2.5 s ago), the round must be the gun's, the muzzle within 4.5 m of where he is or was in the last 24 packets (1.6 s), no faster than the gun fires (1.2 times, short bursts after a pause); speed from the table |
+| `k` kind pos way who cooked | rocket, 40 mm, hand grenade | same: gun, place, rate, speed of the throw. The host's copy does no damage |
+| `x` pos ammo ... | it goes off | once per launch, no farther than it can have flown, a hand grenade not before its fuse; size, owner and truck are the host's. `ammobox` only at a crate that he has just shot at |
+| `f` man ammo speed energy dir part bone pos force | a hit | needs one of his rounds of this kind whose path (with its fall) passes the place, not older than its flight and 2 s; a round counts for five hits at most, two on the same man; the man must have been shown within 1.5 m (5 m on a truck) in the last 1.7 s; the part comes from the bone, a head not from under the chest; speed no higher than the table gives after that distance. Damage = `damageAt(ammo, speed, part)`, worked out here |
+| `t` truck ... | a hit on a truck | a round that passes within 3.5 m, or a splinter of an explosion of the last 2.5 s nearby |
+| `br` pos | a fuel drum goes up | only after one of his rounds or an explosion close to it |
+| `up` 0/1, `thx`, `am` gun n, `back` gun n, `sp` man, `sh` man, `my` numbers | helping up, thanks, take these, no room, a mark, your mark was hit, my results | near enough, alive, no more than a handful, five marks at most, paid once and only after a hit the host has allowed; kills not above what fell, points not above what so many kills can bring |
+| `ask` again/skip | a wish | shown to the host's player, nothing else |
+| `g` `G` `Q` `H` `o` (Zombies) | burst head tears others, tears himself loose, power picked up, still choosing, no longer held | after a real head shot nearby; only when held or once a wave; only if it lies there; 45 s a break |
+| `h` `over` `c` `again` `skip` `R` `W` `d` ... | damage to the other player, the end, a falling house, a new game, the next wave, who is there | not in the guest's list: dropped |
+
+Places of the guest (20 numbers): stance, gun and so on must exist; steps longer than a sprint allows (10.5 m/s, in Zombies 12 because of the perk; after a gap in the line what he can have run meanwhile, up to 4 s) are shortened, never outside the map; he can only jump to a start after a new game and to the host's side when he is back. Who is down stays down for the host until he was helped, his time is over or a wave has ended; until then his shots do not count. His health and his ammunition are his own machine's: the host cannot check them. His perks are believed up to what he can have picked by this wave.
+
+The guest checks the host's messages in the same way (`fromHost`): types, tables, ranges, lengths, no names of its own events, lists that are as long as they say. He does trust their meaning: the host runs the game.
+
+**A new message** needs a line in `net/rules.js` (`fromGuest`, `fromHost` or both), or the other side drops it without a word (`game.duo.gate.no` counts them); if the guest sends it, also a case in `_weigh` that says what the host believes of it. The events a host may start at the guest are listed there too (rule `e`).
+
+Not possible here: two real phones in two networks. The checks run two pages of one browser on one machine with a stand-in for the service (`tools/tests/lib/broker.mjs`); a direct line that a router forbids is not tested, there is no relay server.
 
 ## Against standstills
 

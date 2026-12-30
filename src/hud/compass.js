@@ -43,6 +43,7 @@ export class Compass {
     // what the middle of the strip points at gets its name: the job first, then places
     let label = null, near = 0.13; const put = (p, f) => { const b = bearing(p.x - P.x, p.z - P.z); if (!seen(b)) return null; const x = at(b); f(x, fade(x)); return Math.abs(wrap(b - h)); };
     for (const s of SITES) { if (s.id === this.goal?.id) continue; const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < s.r * 0.8) continue; const a = put(s, (x, f) => { g.fillStyle = ink(0.6 * f); g.beginPath(); g.arc(x, 25, 1.3, 0, 7); g.fill(); }); if (a != null && a < near) { near = a; label = `${PLACE[s.id]}  ${Math.round(d / 10) * 10} m`; } }
+    for (const s of this.hud.team?.shown || []) put(s.f.pos, (x, f) => { g.strokeStyle = `rgba(150,215,255,${Math.max(0.55, f)})`; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x, 20.5); g.lineTo(x + 4.2, 25); g.lineTo(x, 29.5); g.lineTo(x - 4.2, 25); g.closePath(); g.stroke(); g.lineWidth = 1; });   // what the friend has marked
     if (this.ammo) put(this.ammo, (x, f) => { g.strokeStyle = ink(0.95 * f); g.strokeRect(x - 3, 22, 6, 5); g.beginPath(); g.moveTo(x - 3, 24); g.lineTo(x + 3, 24); g.stroke(); });
     if (this.aid) put(this.aid, (x, f) => { g.strokeStyle = ink(f); g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 3.2, 24.6); g.lineTo(x + 3.2, 24.6); g.moveTo(x, 21.4); g.lineTo(x, 27.8); g.stroke(); g.lineWidth = 1; });
     for (const m of marks) put(m.pos, (x, f) => { g.fillStyle = `rgba(255,150,132,${0.95 * f * m.a})`; g.beginPath(); g.arc(x, 24.8, 2, 0, 7); g.fill(); });

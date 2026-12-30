@@ -8,8 +8,8 @@
    One browser at a time. CHECK_SLOW=2 doubles every time limit (slow machines). What each check looks at stands at the top of its file; README.md lists the rest, which only makes pictures or prints numbers. */
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { serve } from './lib/serve.mjs';
 const HERE = import.meta.dirname, ROOT = path.resolve(HERE, '../..'), a = process.argv.slice(2), opt = (k) => { const i = a.indexOf('--' + k); return i >= 0 ? a[i + 1] : null; }, SLOW = +(process.env.CHECK_SLOW || 1);
-const NODE = ['combat/arsenal.test', 'combat/ballistics.test', 'combat/hits.test', 'combat/pure.test', 'core/dynres.test', 'sites/check', 'motion/sway', 'motion/deaths', 'motion/treads'].map((f) => ({ f, limit: 120 }));
-// f: file, m: modes it is played in, u: address, w h dpr: screen, q: quality, touch: a touch screen, limit: seconds, tries: 2 = measured while the clock runs, so a busy machine may spoil it once
+const NODE = ['combat/arsenal.test', 'combat/ballistics.test', 'combat/hits.test', 'combat/pure.test', 'core/dynres.test', 'net/rules.test', 'sites/check', 'motion/sway', 'motion/deaths', 'motion/treads'].map((f) => ({ f, limit: 120 }));
+// f: file, m: modes it is played in, own: a program that opens its own pages (two players: lib/pair.mjs), args: what it is told, u: address, w h dpr: screen, q: quality, touch: a touch screen, limit: seconds, tries: 2 = measured while the clock runs, so a busy machine may spoil it once
 const M = ['mission'], W = ['waves'], Z = ['zombies'], ALL = ['mission', 'waves', 'zombies'], G = '?god=1&seed=5';
 const PAGE = [
   { f: 'start', m: ALL, limit: 300 }, { f: 'enemies/first', m: ALL }, { f: 'enemies/first', m: Z, u: '?map=city&seed=1' }, { f: 'enemies/first', m: Z, u: '?map=jungle&seed=1' },
@@ -20,6 +20,7 @@ const PAGE = [
   { f: 'fx/freeze', m: ALL, q: 'high', u: '?phone=1&seed=3', w: 393, h: 760, touch: true },
   { f: 'trucks/unit', m: M }, { f: 'trucks/bump', m: M },
   { f: 'waves/edge', m: W }, { f: 'waves/civil', m: W }, { f: 'waves/stops', m: W },
+  { f: 'net/revive', m: ['mission', 'zombies'], own: 1, limit: 900 }, { f: 'net/share', m: W, own: 1, limit: 900 }, { f: 'net/hostile', m: ['mission', 'zombies'], own: 1, limit: 900 }, { f: 'net/honest', m: W, own: 1, limit: 900, args: ['--lag', '150'] }, { f: 'net/honest', m: Z, own: 1, limit: 900 },
   { f: 'z/hard', m: Z }, { f: 'z/guns', m: Z }, { f: 'z/waves_edge', m: Z },
 ].flatMap((c) => c.m.map((mode) => ({ w: 480, h: 270, limit: 420, q: 'low', u: '?seed=7', ...c, mode })));
 const words = opt('only')?.split(','), want = (c) => !words || words.some((q) => c.f.includes(q) || c.mode === q);
@@ -32,7 +33,7 @@ const run = (args, limit, wait) => new Promise((done) => {
 }); let live = null; for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { live?.('SIGTERM'); process.exit(130); });
 const WRONG = /^\s*(FAIL|BAD|FAILED|BOOT ERRORS|RUNTIME ERRORS)\b|^\[pageerror\]|^\s*TOTAL [1-9]\d* /, BROWSER = /Unable to capture screenshot|Target (page|crashed)|browser has been closed|Page crashed/; let bad = 0; const t0 = Date.now();
 for (const c of all) {
-  const limit = c.limit * SLOW, file = path.join(HERE, c.f + '.mjs'), at = base?.replace('{mode}', c.mode), args = !c.mode ? [file] : c.f === 'start' ? [file, c.mode, '--base', at] : [path.join(ROOT, 'tools/shot.mjs'), file, '--base', at, '--mode', c.mode, '--q', c.q, '--w', c.w, '--h', c.h, '--dpr', c.dpr || 1, '--url', c.u, ...(c.touch ? ['--touch'] : [])].map(String);
+  const limit = c.limit * SLOW, file = path.join(HERE, c.f + '.mjs'), at = base?.replace('{mode}', c.mode), args = !c.mode ? [file] : c.f === 'start' || c.own ? [file, c.mode, '--base', at, ...(c.args || [])] : [path.join(ROOT, 'tools/shot.mjs'), file, '--base', at, '--mode', c.mode, '--q', c.q, '--w', c.w, '--h', c.h, '--dpr', c.dpr || 1, '--url', c.u, ...(c.touch ? ['--touch'] : [])].map(String);
   let r = await run(args, limit, limit), again = ''; const spoilt = r.code && c.tries > 1; if (spoilt || (!r.late && r.code && !r.out.split('\n').some((l) => /^\s*(FAIL|BAD)\b|^\s*TOTAL [1-9]/.test(l)) && BROWSER.test(r.out))) { again = spoilt ? '  second try' : '  second try, the browser itself gave up at first'; r = await run(args, limit, limit); }
   const lines = r.out.split('\n'), wrong = lines.filter((l) => WRONG.test(l)), ok = r.code === 0 && !wrong.length && !r.late; if (!ok) bad++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${(c.mode || 'node').padEnd(8)} ${c.f.padEnd(24)} ${String(r.s).padStart(4)} s${again}${r.late ? '  stopped: longer than ' + limit + ' s' : ''}`); if (!ok) for (const l of (wrong.length ? wrong : lines.filter(Boolean).slice(-6)).slice(0, 12)) console.log('       ' + l.trim().slice(0, 500));

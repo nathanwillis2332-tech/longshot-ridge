@@ -19,10 +19,12 @@ export class Score {
     E.on('enemy:hit', (e) => { if (e.shooter === 'player' && !e.dud) hit.set(e.enemy, { part: e.part, t: ctx.time, ammo: e.ammo, moving: e.enemy.vel ? Math.hypot(e.enemy.vel.x, e.enemy.vel.z) > 1.6 : false, gun: ctx.combat?.weaponId }); });
     E.on('explosion', (e) => { if (e.shooter === 'player') this.boom = { t: ctx.time, ammo: e.ammo, n: 0 }; }); E.on('enemy:down', (e) => this.kill(e, hit.get(e.enemy)));
     E.on('player:hit', () => { this.clean = 0; const m = this.mult; if (m > 1) { this.streak = STEP[m - 2]; this.left = Math.max(this.left, 3); } });
-    E.on('truck:explode', (e) => { if (e.shooter && e.shooter !== 'player') return; if (ctx.time < 1) return; this.add(250, 'Truck destroyed', true); C.count('truck'); }); E.on('site:collapse', () => { this.add(150, 'Building down'); C.count('house'); });
+    E.on('truck:explode', (e) => { if (e.shooter && e.shooter !== 'player') return; if (ctx.time < 1 || e.truck?.killer === 'friend') return; this.add(250, 'Truck destroyed', true); C.count('truck'); }); E.on('site:collapse', () => { this.add(150, 'Building down'); C.count('house'); });
     E.on('civilian:down', (e) => { if (!e.byPlayer) return; this.streak = 0; this.left = 0; this.points = Math.max(0, this.points - 500); this.civ++; E.emit('score:lost', { n: 500, why: 'Civilian killed' }); });
     E.on('wave:clear', (e) => this.add(400 + 100 * (e.n || 1), `Wave ${e.n} clear`, true)); E.on('mission:clear', () => { this.add(this.civ ? 1000 : 2500, this.civ ? 'Area clear' : 'Area clear, no civilian harmed', true); this.keep(); }); E.on('player:down', () => this.keep());
   }
+  /** Two players: what both have together (net/team.js fills in the friend's). */
+  get total() { return this.points + (this.friend || 0); }
   get key() { return 'points.' + (this.ctx.settings.difficulty || 'normal'); }
   get mult() { let m = 1; while (m < STEP.length && this.streak >= STEP[m]) m++; return m; }
   reset() { this.points = 0; this.streak = 0; this.left = 0; this.kills = 0; this.heads = 0; this.top = 0; this.clean = 0; this.civ = 0; this.beaten = false; this.boom = null; this.best = prefs.get(this.key, 0); }
