@@ -75,7 +75,7 @@ export function groundMaterial(ctx, tex) {
         if (g > 0.05 || road > 0.0)
         #endif
         {
-          highp vec2 q = vec2(p.x, -p.y), qx = vec2(dx.x, -dx.y), qy = vec2(dy.x, -dy.y); float gg = mix(g, 0.40, road);
+          highp vec2 q = vec2(p.x, -p.y) + (n3.rb - 0.5) * 0.8 + (n2.ga - 0.5) * 2.0, qx = vec2(dx.x, -dx.y), qy = vec2(dy.x, -dy.y); float gg = mix(g, 0.40, road); /* pulled this way and that: the same stones do not lie in rows */
           #ifndef GROUND_LOW
           if (foot < 0.004) { vec3 v = normalize(atCamPos - wp); float h = textureGrad(tGC, q / 2.4, qx / 2.4, qy / 2.4).a - 0.3; q += vec2(v.x, -v.z) / max(v.y, 0.35) * h * 0.040 * smoothstep(0.004, 0.0015, foot); }
           #endif
