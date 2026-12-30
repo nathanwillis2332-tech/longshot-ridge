@@ -15,7 +15,7 @@ export class HitVolumes {
     const B = this.rig.bones, s = this.scale, r0 = this.rig.root; c.copy(B.hips.position).multiplyScalar(r0.scale.x).applyQuaternion(r0.quaternion).add(r0.position); // cheap reject around the hips
     u.subVectors(c, o); const tc = u.dot(d); if (tc < -1.4 || tc > max + 1.4 || u.lengthSq() - tc * tc > 1.75) return null; this.sync(frame);
     let best = null, bt = max; for (let i = 0; i < this.caps.length; i++) {
-      const k = this.caps[i], m = B[k[1]].matrixWorld; a.copy(this.off[i][0]).applyMatrix4(m); if (this.off[i][1]) b.copy(this.off[i][1]).applyMatrix4(m); else b.setFromMatrixPosition(B[k[3]].matrixWorld); const r = k[4] * s + grow;
+      const k = this.caps[i]; if (this.gone?.has(k[1])) continue; const m = B[k[1]].matrixWorld; a.copy(this.off[i][0]).applyMatrix4(m); if (this.off[i][1]) b.copy(this.off[i][1]).applyMatrix4(m); else b.setFromMatrixPosition(B[k[3]].matrixWorld); const r = k[4] * s + grow;
       u.subVectors(b, a); w.subVectors(o, a); const A = u.dot(u), du = d.dot(u), wu = w.dot(u), dw = d.dot(w), den = A - du * du; let sc = den > 1e-8 ? (wu - dw * du) / den : 0; sc = sc < 0 ? 0 : sc > 1 ? 1 : sc; // closest point on the segment to the line
       p.copy(a).addScaledVector(u, sc); w.subVectors(p, o); const t = w.dot(d), q = w.lengthSq() - t * t; if (q > r * r) continue; const ti = t - Math.sqrt(r * r - q); if (ti < 0 || ti >= bt) continue; bt = ti; best ||= { point: new V3(), normal: new V3() }; best.t = ti; best.part = k[0]; best.bone = k[1]; best.point.copy(o).addScaledVector(d, ti); best.normal.subVectors(best.point, p).normalize();
     } return best;

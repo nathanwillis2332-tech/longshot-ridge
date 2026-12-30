@@ -266,3 +266,4 @@ export const BANK = {
   missionClear: [swell([[196, 0, 1], [293.7, 0.55, 0.9]], 4.2), 1], missionFail: [swell([[146.8, 0, 1], [110, 0.7, 1]], 4.0), 1],
 };
 export function render(name, v = 0, seed = 1) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return BANK[name][0](rngOf((h + v * 7919 + seed * 104729) >>> 0), v); }
+export { gain, buf, wander, SR, S, mix, biquad, bp, lp, pink, grains, env, osc, ad, norm, drive, fin, sm, TAU, E, brown, burst, white, loopify, hp, fade, modal, bell, grainOf, phone, windLoop, rustle, sheetCreak };   // for the sounds a mode brings along (modes/*/voices.js)

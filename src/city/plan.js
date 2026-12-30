@@ -6,6 +6,7 @@ import { heightAt, roadHalf } from './height.js';
 import { streetChunks } from './street.js';
 import { houseSpec, SIDES, lenOf, ST, WT, hash } from './house.js';
 import { crownsOf } from './row.js';
+import { mode } from '../core/mode.js';
 const D = Math.PI / 180;
 /** Houses you can walk through, floor by floor. Everything else is closed and shows no door. */
 const OPEN = { lantern: 'hill', clock1: 'south', lampHouse: 'south', weavers: 'south', saddler: 'south', customsHouse: 'customs', bargeOffice: 'customs', quayHouse: 'customs', hotel: 'hotel', guildHall: 'square', postOffice: 'square', bakery: 'square', kilnHouse: 'oldtown', boatHouse: 'oldtown', pailHouse: 'oldtown', school: 'schools', stationHall: 'station', hospitalB: 'hospital' };
@@ -32,7 +33,7 @@ export function city() {
 /** A closed house is one solid block up to its eaves, a row of them one block each; a flat roof can be stood on. */
 function shell(c, sp) { for (const p of sp.parts || [sp]) block(c, p, p.x || 0, p.z || 0, p.lift || 0); }
 function block(c, sp, x, z, y) {
-  const X = sp.w / 2, Z = sp.d / 2, H = y + sp.h, box = (a, b, e, f, g, h, part) => c.box(x + a, b, z + e, x + f, g, z + h, 'rock', part === 'house' ? { part } : { part, body: false }); box(-X, -1.5, -Z, X, H + .02, Z, 'house'); if (sp.bay) { const a = sp.bay.c - X; box(a - sp.bay.hw + .2, ST, Z, a + sp.bay.hw - .2, y + (sp.bay.f1 + 1) * ST, Z + .8, 'roof'); } if (sp.tower) { const a = sp.tower * (X - .25); box(a - 1.4, ST, Z - 1.65, a + 1.4, H + 3, Z + 1.15, 'roof'); }
+  const X = sp.w / 2, Z = sp.d / 2, H = y + sp.h, box = (a, b, e, f, g, h, part) => c.box(x + a, b, z + e, x + f, g, z + h, 'rock', part === 'house' ? { part } : { part, body: false }); if (!mode.sites?.hollow) box(-X, -1.5, -Z, X, H + .02, Z, 'house'); else { const k0 = c.solids.length, t = .45, w0 = sp.sides.W === 'party' ? .22 : t, w1 = sp.sides.E === 'party' ? .22 : t; /* here walls can be shot away, so behind them is a burnt out shell and not a solid block */ for (const [a, b, e, f] of [[-X, X, Z - t, Z], [-X, X, -Z, -Z + t], [-X, -X + w0, -Z + t, Z - t], [X - w1, X, -Z + t, Z - t]]) box(a, -1.5, e, b, H + .02, f, 'house'); for (const q of c.solids.slice(k0)) if ((q === c.solids[k0 + 2] && w0 < t) || (q === c.solids[k0 + 3] && w1 < t)) q.body = false; box(-X + w0, H - .3, -Z + t, X - w1, H + .02, Z - t, 'house'); c.solids[c.solids.length - 1].body = false; } if (sp.bay) { const a = sp.bay.c - X; box(a - sp.bay.hw + .2, ST, Z, a + sp.bay.hw - .2, y + (sp.bay.f1 + 1) * ST, Z + .8, 'roof'); } if (sp.tower) { const a = sp.tower * (X - .25); box(a - 1.4, ST, Z - 1.65, a + 1.4, H + 3, Z + 1.15, 'roof'); }
   if (sp.roof === 'flat') { for (const [a, b, e, f] of [[-X, X, Z - .26, Z], [-X, X, -Z, -Z + .26], [-X, -X + .26, -Z, Z], [X - .26, X, -Z, Z]]) box(a, H, e, b, H + .9, f, 'parapet'); return; }
   const r = sp.roof === 'mansard' ? [1, 2.7] : [Math.min(sp.w, sp.d) * .25, Math.min((sp.ridge ? (sp.ridge === 'x' ? sp.d : sp.w) : Math.min(sp.w, sp.d)) / 2 * sp.pitch, 6.2) * .62], m = sp.roof === 'mansard', ax = sp.ridge ? sp.ridge === 'x' : sp.w >= sp.d; if (sp.ridge && !m) r[0] = (ax ? sp.d : sp.w) * .25; box((m && !sp.part) || !ax ? -X + r[0] : -X, H, m || ax ? -Z + r[0] : -Z, (m && !sp.part) || !ax ? X - r[0] : X, H + r[1], m || ax ? Z - r[0] : Z, 'roof');
 }

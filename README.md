@@ -1,20 +1,51 @@
 # Longshot Ridge
 
-A desert sniper game that runs in the browser. Built with Three.js, Jolt Physics and custom shaders.
+A sniper game that runs in the browser, with three modes and three maps. Built with Three.js, Jolt Physics and custom shaders.
+
+| Mode | What it is | Its own site | Link into any site |
+|---|---|---|---|
+| Mission | One convoy, a garrison, 40 hostiles. Clear the area | https://longshot-ridge.vercel.app | `?mode=mission` |
+| Waves | Ten waves of soldiers, each better than the last | https://longshot-ridge-waves.vercel.app | `?mode=waves` |
+| Zombies (Dead Waves) | A dead town at night, waves without end | https://longshot-dead-waves.vercel.app | `?mode=zombies` |
+
+Every site has all three modes and opens its own first. Mode, map (Desert, City, Jungle) and difficulty are chosen on the start screen.
 
 ## Start
 
 ```
+npm install
+npm run build
 npm start
 ```
 
-Needs Node.js 20 or newer, nothing else to install. The game opens at http://127.0.0.1:8080. Use Chrome or Edge on a PC with a graphics card for the best result.
+Needs Node.js 20 or newer. The game opens at http://127.0.0.1:8080. Use Chrome or Edge on a PC with a graphics card for the best result.
 
 ## Mission
 
-Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks and 20 guarding the town, the hamlet, the farm and the outposts. If you die, the mission restarts. After the last one a sheet shows your time, accuracy and longest hit next to the best results kept on this device.
+Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks, 4 riders on camels and donkeys and 16 guarding the town, the hamlet, the farm and the outposts. If you die, the mission restarts. After the last one a sheet shows your time, accuracy and longest hit next to the best results kept on this device.
 
-On the start screen you choose the difficulty (on Easy and Normal aim help is on, on Hard it is off), where to begin (the ridge, or close to the town), sound, aim help, look and scope speed, camera shake and, on a phone, aim help. The choices are remembered.
+## Waves
+
+Hold out for ten waves: 15 hostiles in the first, 40 in the last, some in trucks and some on foot. Each wave aims better, reacts faster and comes looking for you sooner. There are 30 seconds between waves, with health and ammunition filled, unless you killed civilians. If you die you can try the same wave again or start from wave 1.
+
+## Zombies
+
+Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, and after that it never ends. A shot, a sprint or your torch brings them. Between waves there are 20 seconds; a part of your ammunition comes back, crates have more, and you choose one of three upgrades to keep. If you fall you can try the same wave again or start from wave 1.
+
+| Kind | What to know |
+|---|---|
+| Walkers | Slow, many. The head ends them, anything else takes several rounds |
+| Runners | Fast, weak, loud |
+| Leapers | Jump at you from a distance |
+| Screamers | Call the others. Kill them first |
+| Spitters | Their bile burns. Keep moving |
+| Bloaters | Take a lot, then burst. Do not stand next to one |
+| Armoured | Vest and helmet: shoot the helmet off or go for the legs |
+| Brute | From wave 5. Walks through walls. Empty everything into its head |
+
+Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap or click fast to tear loose. In every wave a flare goes up: there in time means supplies, too late and they all go wild. Buildings break: grenades and rockets blow holes, heavy rounds chew through walls, and when too much of the ground floor is gone the house comes down on whoever is inside. You are Mara or Dex.
+
+In all modes you choose the difficulty (on Easy and Normal aim help is on, on Hard it is off), and behind Settings sound, aim help, blood, look and scope speed, camera shake and graphics. The choices are remembered. Play with a friend makes a link for a second player.
 
 ## Controls
 
@@ -33,7 +64,8 @@ On the start screen you choose the difficulty (on Easy and Normal aim help is on
 | G | Grenade, hold for distance |
 | E | Pick up, refill ammo, use a field dressing |
 | F | Shoulder the gun without the sight |
-| Enter / Esc | Restart the mission / pause |
+| L | Torch on, off (Zombies) |
+| Enter / Esc | Restart the mission, or start the next wave now / pause |
 
 ## On a phone
 
@@ -45,7 +77,7 @@ The strip at the top is a compass: the diamond is the nearest group still to dea
 
 ## Shooting far
 
-With aim help on the scope works out range, drop and wind for whatever is under the crosshair, so the round lands on the red dot. For somebody who moves, put the dot on the blue ring. With aim help off, read the range, press T (or dial with Q and E), hold into the wind and aim ahead of anything that moves; the marks under the centre show the drop at each hundred metres. At 430 m the bullet needs about 0.6 seconds. The arrow in the scope shows the wind; blowing sand and smoke show it too.
+With aim help on the scope works out range, drop and wind for whatever is under the crosshair, so the round lands on the red dot. For somebody who moves, put the dot on the blue ring. With aim help off, read the range, press T (or dial with Q and E), hold into the wind and aim ahead of anything that moves; the marks under the centre show the drop at each hundred metres. At 430 m the bullet needs about 0.6 seconds. The arrow in the scope shows the wind; blowing sand, rain and smoke show it too.
 
 ## Graphics
 
@@ -53,6 +85,15 @@ The first start picks High, Medium or Low from your graphics chip. Change it on 
 
 ## Changing the game
 
-`npm install`, then `npm run dev` for a live version and `npm run build` for a new release in `dist/`. `ARCHITECTURE.md` explains the parts.
+| Command | What it does |
+|---|---|
+| `npm run dev` | live version while you work, opens Mission; add `?mode=waves` or `?mode=zombies` |
+| `npm run build` | release in `dist/` for the mode named in GAME_MODE, else Mission |
+| `npm run build:mission`, `build:waves`, `build:zombies` | release that opens this mode first |
+| `npm test` | all checks (needs a build); `npm run test:unit` only those without a browser |
 
-The world, trucks, buildings, weapons, effects and sounds were made in code for this game. The people were generated with Higgsfield and fitted to the game's own skeleton and animation.
+`ARCHITECTURE.md` explains the parts, `src/modes/README.md` how to change or add a mode, `AGENTS.md` the rules for changes. Every push and pull request builds all three modes and runs the checks on GitHub.
+
+The three sites build from this repository. Each Vercel project has the environment variable GAME_MODE set to `mission`, `waves` or `zombies`; the rest is in `vercel.json`.
+
+The world, trucks, buildings, weapons, effects and sounds were made in code and in Blender for this game, with some photo-scanned surfaces. The people were generated with Higgsfield and fitted to the game's own skeleton and animation. `CREDITS.md` lists everything that comes from elsewhere.

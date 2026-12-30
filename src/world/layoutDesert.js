@@ -1,5 +1,6 @@
 // Where things are on the walkable map. Used by terrain shape, sites, scatter, AI and player limits. (x east+, z north-)
 import { noise2, smoothstep, clamp } from '../core/noise.js';
+import { mode } from '../core/mode.js';
 export const MAP = { x0: -430, x1: 430, z0: -790, z1: 66 };        // player may walk anywhere in here
 export const SITES = [
   // pad: ground is levelled inside r*0.7 and blended out to r. h: extra height, null = level to local ground
@@ -58,7 +59,7 @@ export const CACHES = [
   { id: 'spawn', x: 7, z: 21, site: null }, { id: 'camp', site: 'camp' }, { id: 'watchpost', site: 'watchpost' }, { id: 'checkpoint', site: 'checkpoint' },
   { id: 'roadhouse', site: 'roadhouse' }, { id: 'hamletA', site: 'hamlet' }, { id: 'hamletB', site: 'hamlet' }, { id: 'wreck', site: 'wreck' }, { id: 'oasis', site: 'oasis' }, { id: 'townA', site: 'town' }, { id: 'townB', site: 'town' }, { id: 'farm', site: 'farm' }, { id: 'approach', site: 'approach' },
 ];
-export const WEAPON_SPAWNS = [
+export const WEAPON_SPAWNS = mode.spots || [
   { weapon: 'dmr', site: 'camp' }, { weapon: 'amr', site: 'watchpost' }, { weapon: 'rpg', site: 'checkpoint' }, { weapon: 'smg', site: 'roadhouse' },
   { weapon: 'rpg', site: 'hamlet' }, { weapon: 'ak', site: 'hamlet' }, { weapon: 'smg', site: 'wreck' }, { weapon: 'dmr', site: 'oasis' }, { weapon: 'rpg', site: 'town' }, { weapon: 'smg', site: 'town' }, { weapon: 'ak', site: 'farm' },
   { weapon: 'lmg', site: 'camp' }, { weapon: 'mmg', site: 'checkpoint' }, { weapon: 'shotgun', site: 'town' }, { weapon: 'gl', site: 'town' }, { weapon: 'shotgun', site: 'roadhouse' }, { weapon: 'gl', site: 'watchpost' },

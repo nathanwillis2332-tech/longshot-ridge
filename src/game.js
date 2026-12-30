@@ -1,0 +1,81 @@
+// The game itself, the same for every mode. What differs comes from `mode` (core/mode.js), which main.js has filled before this file is read.
+import * as THREE from 'three';
+import { DESERT } from './core/map.js';
+import { mode, SAVE } from './core/mode.js';
+import { Events } from './core/events.js';
+import { makeSettings } from './core/settings.js';
+import { Wind } from './core/wind.js';
+import { Input } from './core/input.js';
+import { Hittables } from './core/hittables.js';
+import { Assets } from './core/assets.js';
+import { Solids } from './core/solids.js';
+import { Nav } from './core/nav.js';
+import { DynRes } from './core/dynres.js';
+import { loadPacks } from './core/pack.js';
+import { makeRng } from './core/noise.js';
+import { warmUp } from './core/warm.js';
+import { Score } from './core/score.js';
+import { createPhysics } from './physics/physics.js';
+
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('view');
+const ctx = (window.game = {
+  THREE, canvas, params: q, settings: makeSettings(q.get('q')), events: new Events(), rng: makeRng(+(q.get('seed') || 0) || (Date.now() & 0xffffff)),
+  scene: new THREE.Scene(), fxScene: new THREE.Scene(), distortScene: new THREE.Scene(),
+  camera: new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.08, 16000),
+  time: 0, frame: 0, paused: false, freeCam: false, lodScale: 1, errors: [], mods: {},
+});
+addEventListener('error', (e) => ctx.errors.push(String(e.message))); addEventListener('unhandledrejection', (e) => ctx.errors.push(String(e.reason?.stack || e.reason)));
+
+// Order matters: init and update run top to bottom. ?mods=world,trucks loads a subset; ?skip=enemies leaves some out.
+const MODULES = [
+  ['world', () => import('./world/index.js')],     // terrain, sky, sun, scatter, render pipeline (ctx.pipeline, ctx.sun)
+  ['sites', () => import('./sites/index.js')],     // buildings, walls, wreck, tents, props to hide behind or enter (ctx.sites)
+  ['fx', () => import('./fx/index.js')],           // particles, fire, smoke, haze, decals (ctx.fx)
+  ['audio', () => import('./audio/index.js')],     // ctx.audio
+  ['humans', () => import('./human/index.js')],    // character meshes + animator (ctx.humans)
+  ['trucks', () => import('./trucks/index.js')],   // ctx.trucks
+  ...mode.crew,                                     // who is out there: enemies (ctx.enemies), and what else belongs to the mode
+  ['items', () => import('./weapons/index.js')],    // ammo caches, weapons lying in the world (ctx.items)
+  ['player', () => import('./player/index.js')],   // player body, movement, rifle, third person camera (ctx.player)
+  ['combat', () => import('./combat/index.js')],   // scope, ballistics, weapon state, HUD (ctx.combat)
+];
+
+// The system takes the graphics memory away when it runs short; the picture would freeze for good. Start again one level lower instead.
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; const next = { high: 'medium', medium: 'low' }[ctx.settings.quality]; let n = 0; try { n = +(sessionStorage.getItem(SAVE + 'lost') || 0); sessionStorage.setItem(SAVE + 'lost', String(n + 1)); ctx.waves?.keep(ctx.waves.again); if (next) localStorage.setItem(SAVE + 'quality', next); } catch {} const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;text-align:center;padding:24px;background:#0b0e12;color:#eef2f6;font:15px/1.5 Helvetica Neue,Arial,sans-serif'; d.textContent = n < 3 ? 'The graphics memory ran out. Starting again with lighter graphics.' : 'This device ran out of graphics memory. Close other tabs and apps, then reload.'; document.body.append(d); if (n < 3) setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('q'); location.replace(u.href); }, 1400); });
+
+async function boot() {
+  ctx.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  ctx.renderer.debug.onShaderError = (gl, prog, vs, fs) => { const e = [vs, fs].map((x) => gl.getShaderInfoLog(x) || '').join(' ').trim() || gl.getProgramInfoLog(prog); ctx.errors.push('shader: ' + String(e).slice(0, 300)); console.error('shader', e); };   // a surface that does not compile is simply not drawn; the checks must see it
+  ctx.assets = new Assets(ctx.renderer); const bar = document.querySelector('#load i'), prog = (k) => { if (bar) bar.style.transform = `scaleX(${k})`; };
+  ctx.assets.pack = await loadPacks((k) => prog(k * 0.6)); let nMod = 0; ctx.input = new Input(canvas); ctx.wind = new Wind(ctx.rng); ctx.hit = new Hittables();
+  mode.setup?.(ctx); ctx.score ??= new Score(ctx); ctx.physics = await createPhysics(ctx); ctx.solids = new Solids(ctx); ctx.nav = new Nav(ctx);
+  const only = q.get('mods')?.split(','), skip = q.get('skip')?.split(',') || [];
+  for (const [, load] of MODULES) load().catch(() => {});   // ask for all of them at once; they are set up one after the other below
+  for (const [name, load] of MODULES) {
+    if ((only && !only.includes(name)) || skip.includes(name) || ((!DESERT || q.has('duo')) && name === 'animals')) continue;
+    const t0 = performance.now(); const m = await load(); ctx.mods[name] = await m.default(ctx); ctx[name] ??= ctx.mods[name]; ctx.events.emit('boot:progress', { name }); prog(0.6 + 0.4 * ++nMod / MODULES.length); await new Promise((r) => setTimeout(r)); if (q.has('log')) console.log('init', name, (performance.now() - t0) | 0, 'ms');
+  }
+  if (!ctx.pipeline) { ctx.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0xb59a70, 2), new THREE.DirectionalLight(0xffffff, 3)); ctx.scene.background = new THREE.Color(0x9db7d8); }
+  const resize = () => { const w = innerWidth, h = innerHeight; ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); ctx.renderer.setPixelRatio(1); if (ctx.pipeline) ctx.pipeline.resize(w, h); else ctx.renderer.setSize(w, h, false); ctx.events.emit('resize', { w, h }); };
+  addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 120); setTimeout(resize, 450); }); resize();   // phones report the new size a moment after they are turned
+
+  /** Advance the simulation. The same path is used by the live loop and by headless tests. */
+  ctx.update = (dt) => {
+    ctx.dt = dt; ctx.time += dt; ctx.wind.update(dt); ctx.waves?.update(dt); ctx.score.update(dt); ctx.duo?.update(dt);
+    for (const [n] of MODULES) ctx.mods[n]?.update?.(dt);       // decide / integrate
+    ctx.physics.update(dt);
+    for (const [n] of MODULES) ctx.mods[n]?.lateUpdate?.(dt);   // pose bones, cameras, attach things
+    ctx.duo?.lateUpdate(dt);
+    ctx.input.endFrame();
+  };
+  ctx.draw = (dt = 1 / 60) => { ctx.lodScale = Math.tan(25 * Math.PI / 180) / Math.tan(ctx.camera.fov * Math.PI / 360) * (ctx.shed >= 3 ? 0.7 : ctx.shed >= 2 ? 0.85 : 1); for (const [n] of MODULES) ctx.mods[n]?.preRender?.(dt); ctx.frame++; if (ctx.pipeline) ctx.pipeline.render(dt); else { ctx.renderer.render(ctx.scene, ctx.camera); } };
+  /** Headless helper: run n seconds at 60 Hz without drawing. */
+  ctx.advance = (sec, step = 1 / 60) => { const n = Math.round(sec / step); for (let i = 0; i < n; i++) ctx.update(step); };
+  ctx.update(1 / 60); if (!q.has('nowarm')) { const p = document.querySelector('#load p'); if (p) p.textContent = 'Getting ready'; try { await warmUp(ctx); } catch (e) { console.warn('warm-up failed', e); } } ctx.assets.pack?.release(); document.getElementById('load')?.remove();
+  ctx.ready = true; ctx.events.emit('boot:done', {}); ctx.combat?.hud?.overlay?.duo?.open(); setInterval(() => { if (document.hidden) ctx.duo?.tick(); }, 1000);
+  if (q.get('auto') !== '0') { setTimeout(() => mode.duo?.().catch(() => {}), 8000); /* have the part for two players here before a new release takes it off the server */ let last = performance.now(); const dyn = (ctx.dyn = new DynRes(ctx)); const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0.0005, (now - last) / 1000)); const D = ctx.duo, run = D ? !D.frozen && (D.live || !ctx.paused) : !ctx.paused; if (run) dyn.frame(now - last); last = now; if (run) ctx.update(dt); D?.tick(); ctx.draw(dt); }; requestAnimationFrame(loop); }
+  else ctx.draw();
+}
+/** Runs the game; main.js calls it once the mode is known. */
+export const start = () => boot().catch((e) => { console.error(e); ctx.errors.push(String(e.stack || e)); ctx.failed = true; const l = document.getElementById('load'); if (l) l.querySelector('p').textContent = /webgl/i.test(String(e)) ? 'This browser or graphics driver does not support WebGL 2.' : /\(40[13]\)/.test(String(e)) ? 'This page is not allowed to load the game files. Ask for the public link.' : 'The game could not start: ' + (e.message || e); });

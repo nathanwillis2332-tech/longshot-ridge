@@ -2,6 +2,7 @@
 import { JUNGLE } from '../core/map.js';
 import * as THREE from 'three';
 import { FX_GLSL, fxMaterial, instanced } from './common.js';
+import { mode } from '../core/mode.js';
 export const SCORCH = 0, SHADOW = 1, STRIKE = 2, CRATER = 3, BLOOD = 4;
 export class Ground {
   constructor(ctx, rng, space) {
@@ -34,7 +35,7 @@ void main() {
   else if (kd > 3.5) { // blood: a wet middle with ragged fingers and thrown drops, sinking into the sand at the rim
     float an = atan(q.y, q.x), n = texture(fxNoise, vec3(q * 0.75, vB.z)).r, ry = texture(fxNoise, vec3(cos(an) * 0.7, sin(an) * 0.7, vB.z + r * 0.10)).r, sp = texture(fxNoise, vec3(q * 2.6, vB.z + 0.5)).g;
     a = 1.0 - smoothstep(0.30, 0.42, r - (n - 0.5) * 0.75 - (ry - 0.5) * 0.55); a = max(a, smoothstep(0.66, 0.72, sp + (ry - 0.5) * 0.3) * (1.0 - smoothstep(0.55, 0.98, r))); a *= 0.93; float wet = 1.0 - smoothstep(0.10, 0.34, r);
-    vec3 L = atSunCol * 0.33 * fxGroundLit() + atmosAmbient(vec3(0.0, 1.0, 0.0)) * 0.85; col = mix(vec3(0.070, 0.0055, 0.004), vec3(0.036, 0.002, 0.0015), wet) * L * a; }
+    vec3 L = atSunCol * 0.33 * fxGroundLit() + atmosAmbient(vec3(0.0, 1.0, 0.0)) * 0.85; col = ${mode.look.blood || 'mix(vec3(0.070, 0.0055, 0.004), vec3(0.036, 0.002, 0.0015), wet) * L'} * a; }
   else { // crater of a high explosive charge: burnt pit, thrown-out rays of darker soil
     float an = atan(q.y, q.x); float n = texture(fxNoise, vec3(q * 0.8, vB.z)).r, ry = texture(fxNoise, vec3(cos(an) * 0.55, sin(an) * 0.55, vB.z + r * 0.16)).r, bk = texture(fxNoise, vec3(q * 1.7, vB.z + 0.6)).g; a = (1.0 - smoothstep(0.08, 0.30 + 0.30 * n, r + (bk - 0.5) * 0.25)) * (0.62 + 0.30 * n); a = max(a, (1.0 - smoothstep(0.22, 0.95, r + (bk - 0.5) * 0.5)) * smoothstep(0.46, 0.92, ry) * smoothstep(0.30, 0.66, bk) * 0.50); col = vec3(0.020, 0.015, 0.011) * a; }
   a *= vB.y; vec3 T = atmosTransmit(w); float t = (T.r + T.g + T.b) / 3.0; if (a < 0.003) discard; gl_FragColor = vec4(col * vB.y, a * t);

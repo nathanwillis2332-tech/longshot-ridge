@@ -9,6 +9,8 @@ import { gravelAt, roadDist } from './height.js';
 import { SITES, OUTPOSTS, ROCKS, wadiMask, wadiDist, trailAt } from './layout.js';
 import { makeRng, hash2, noise2, smoothstep } from '../core/noise.js';
 import { assetUrl } from '../core/assets.js';
+import { mode } from '../core/mode.js';
+const TREES = mode.look.trees; // dead trees: how many and where
 
 async function loadRocks() {
   const res = await fetch(assetUrl('world/rocks.dat')), raw = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), jl = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, jl))); let o = 4 + jl;
@@ -50,7 +52,7 @@ export async function createScatter(ctx, world, tex) {
       let v, s; const nearW = wd < 24 && z < -140; if (sp < 0.46) { v = r.int(0, 2); s = 0.42 + 0.85 * sz * sz + 0.15 * sz; } else if (sp < 0.60) { v = r.int(3, 4); s = 0.55 + 0.75 * sz; } else if (sp < 0.74) { v = 5; s = 0.5 + 0.7 * sz; } else { v = r.int(6, 7); s = 0.5 + 0.9 * sz; }
       if (Math.abs(x) < 9 && z > -4 && z < 36 && v < 6 && Math.abs(x) < 4) continue; if (nearW && sp > 0.93 && r() < 0.5) { v = r.int(8, 9); s = 1.6 + 1.5 * sz; } if (!keep(x, z, PLANTS[v][2] * s * 0.7) || blocked(x, z, PLANTS[v][2] * s * 0.5)) continue; const y = groundAt(x, z); e.set((r() - 0.5) * 0.16, yaw, (r() - 0.5) * 0.16, 'YXZ'); q.setFromEuler(e); push(plants[v], x, y - 0.015, z, q.x, q.y, q.z, q.w, s, s * (0.85 + 0.3 * r()), s, v + 0.001 + w * 0.99, y); }
     // lone dead trees away from the river bed
-    if (r() < 0.055 && z0 < -230 && z0 > -1200) { const x = x0 + r() * CA, z = z0 + r() * CA; if (keep(x, z, 3) && Math.abs(roadDist(x, z)) > 14 && !blocked(x, z, 2)) { const v = r.int(8, 9), s = r.range(1.7, 2.9), y = groundAt(x, z); e.set(0, r() * 6.283, 0); q.setFromEuler(e); push(plants[v], x, y - 0.04, z, q.x, q.y, q.z, q.w, s, s, s, v + 0.001 + r() * 0.99, y); } }
+    if (TREES ? z0 < TREES.z1 && z0 > TREES.z0 : r() < 0.055 && z0 < -230 && z0 > -1200) for (let q0 = 0, nt = TREES ? TREES.count(r) : 1; q0 < nt; q0++) { const x = x0 + r() * CA, z = z0 + r() * CA; if (keep(x, z, TREES?.keep ?? 3) && Math.abs(roadDist(x, z)) > (TREES?.road ?? 14) && !blocked(x, z, 2) && !TREES?.free(x, z)) { const v = r.int(8, 9), s = r.range(...(TREES?.size ?? [1.7, 2.9])), y = groundAt(x, z); e.set(0, r() * 6.283, 0); q.setFromEuler(e); push(plants[v], x, y - 0.04, z, q.x, q.y, q.z, q.w, s, s, s, v + 0.001 + r() * 0.99, y); } }
   } });
   // ---- loose stones: 3..25 cm, denser on gravel, in the wadi and around rocks; larger ones line the footpath
   const stone = (push, r, x, z, s, y = groundAt(x, z)) => { e.set((r() - 0.5) * 0.7, r() * 6.283, (r() - 0.5) * 0.7, 'YXZ'); q.setFromEuler(e); push(stones[r.int(0, 4)], x, y + s * (0.10 + 0.22 * r()), z, q.x, q.y, q.z, q.w, s * r.range(0.85, 1.2), s * r.range(0.8, 1.1), s * r.range(0.8, 1.15), r(), y); };

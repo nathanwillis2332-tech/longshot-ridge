@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-// Files live in public/assets and are always addressed relative to the page.
-export const assetUrl = (p) => new URL('assets/' + p, document.baseURI).href;
+import { mode, MODE_ID } from './mode.js';
+// Files live in public/assets and are always addressed relative to the page. A mode may have its own version of a file, or files nobody else needs: public/assets/modes/<mode>/, listed in src/modes/<mode>/files.json.
+export const assetUrl = (p) => new URL('assets/' + (mode.files?.has(p) ? `modes/${MODE_ID}/${p}` : p), document.baseURI).href;
 export class Assets {
   constructor(renderer) { this.renderer = renderer; this.gltf = new GLTFLoader(); this.gltf.setMeshoptDecoder(MeshoptDecoder); this.tex = new THREE.TextureLoader(); this.cache = new Map(); this.onProgress = null; this.done = 0; this.total = 0; }
   _t(key, f) { if (!this.cache.has(key)) { this.total++; const p = f(); p.then(() => { this.done++; this.onProgress?.(this.done, this.total); }, () => {}); this.cache.set(key, p); } return this.cache.get(key); }

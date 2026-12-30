@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { T } from '../combat/tuning.js';
 import { clamp, damp } from '../core/noise.js';
+import { mode } from '../core/mode.js';
 // Touch controls. Left: fire and aim on top, the walk stick below (it jumps to wherever the left thumb lands). Right: fire in the middle with reload, jump, crouch, prone, run and grenade around it. Bottom middle: the two guns.
 // Buttons that appear behind a scope do nothing for the first 0.35 s; pausing, the gun menu or another app lets go of everything. Near a visible hostile the view turns a little slower.
 // Built only on a touch screen (or ?touch=1). Every place is the centre of a button, measured from its nearest screen edges: [x, y] sideways, then [x, y] upright.
@@ -67,7 +68,7 @@ export class Touch {
     this.release = () => { for (const f of lets) f(); stop(); look = null; this.run = false; M.sprint = false; P.touchHold = false; };
   }
   /** Long gun and rifle; a third gun in the hands takes the second place. */
-  pair() { const A = this.c.arsenal, h = A.heading, a = A.slots[0]?.id, b = A.slots[1]?.id; return h === a || h === b || !h ? [a, b] : [a || b, h]; }
+  pair() { const A = this.c.arsenal, h = A.heading, a = A.slots[0]?.id, b = (A.slots[1] || (mode.rules.anySecond && (A.slots[3] || A.slots[2])))?.id; return h === a || h === b || !h ? [a, b] : [a || b, h]; }
   /** Where the stick waits, lower left. */
   rest() { const v = (this.o = innerHeight > innerWidth); this.pad.style.cssText = `display:block;opacity:.8;left:calc(${v ? 88 : 98}px + env(safe-area-inset-left));top:auto;bottom:calc(${v ? 172 : 96}px + env(safe-area-inset-bottom))`; }
   /** While the finger moves, a small part of the movement (at most an eighth) bends toward the hostile near the crosshair. A resting finger gets nothing, so the aim never moves by itself. */

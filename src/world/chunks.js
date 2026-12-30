@@ -2,6 +2,7 @@
 // the distance to whatever casts them (sharp at the foot, soft far out), terrain (dune) shadow, and aerial haze. Uniforms are injected through a prototype accessor, so materials that set
 // their own onBeforeCompile (chained or not) keep working.
 import * as THREE from 'three';
+import { mode } from '../core/mode.js';
 import { atmosUniforms, ATMOS_GLSL } from './atmos.js';
 import { JUNGLE } from '../core/map.js';
 
@@ -14,7 +15,8 @@ export const sunMapUniforms = { lrSunMap: { value: null }, lrSunMapR: { value: n
 /* The nearest rooms, as turned boxes. Sky light does not reach into them, so people, guns, props and drifted sand inside must lose most of it (buildings have theirs baked). */
 export const ROOMS = 6;
 export const roomUniforms = { lrRoomA: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4(0, -1e4, 0, 0)) }, lrRoomB: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4(1, 0, 0, 0)) } }; // A: centre, half height   B: cos, sin, half x, half z
-export const shared = { ...atmosUniforms, ...shadowUniforms, ...sunMapUniforms, ...roomUniforms };
+const LIGHTS = mode.look.lights; // lamps of a mode that plays at night: { uniforms, decl, loop } (GLSL)
+export const shared = { ...LIGHTS?.uniforms, ...atmosUniforms, ...shadowUniforms, ...sunMapUniforms, ...roomUniforms };
 
 const SHADOW_GLSL = /* glsl */`
 uniform highp mat4 lrShadowM[3]; uniform highp vec4 lrShadowP[3]; uniform highp vec4 lrShadowQ[3];
@@ -104,7 +106,7 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
   { highp vec2 lru = ( vLrWp.xz - lrSunMapR.xy ) * lrSunMapR.zw;
     if ( all( greaterThan( lru, vec2( 0.0 ) ) ) && all( lessThan( lru, vec2( 1.0 ) ) ) ) ${JUNGLE ? '{ highp vec3 lrq = textureLod( lrSunMap, lru, 0.0 ).rgb; highp float lra = vLrWp.y - lrq.b * 64.0; vLrSun = mix( lrq.r, 1.0, smoothstep( 8.0, 16.0, lra ) ); vLrCan = ( 1.0 - lrq.g ) * ( 1.0 - smoothstep( 4.0, 15.0, lra ) ); }' : 'vLrSun = textureLod( lrSunMap, lru, 0.0 ).r;'} }
 #endif`;
-  C.fog_pars_fragment = `${JUNGLE ? 'varying float vLrCan;' : ''} varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL;
+  C.fog_pars_fragment = `${JUNGLE ? 'varying float vLrCan;' : ''} varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL + (LIGHTS?.decl || '');
   C.fog_fragment = `
 #ifndef LR_NO_HAZE
   #ifdef LR_HAZE_MUL
@@ -113,7 +115,7 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
     gl_FragColor.rgb = atmosHaze( min( gl_FragColor.rgb, vec3( 60.0 ) ), vLrWp );
   #endif
 #endif`;
-  C.lights_fragment_end += '\n#if ( defined( STANDARD ) || defined( LAMBERT ) ) && ! defined( LR_SITE )\n{ vec3 lrI = mix( vec3( 1.0 ), vec3( 0.52, 0.43, 0.34 ), vLrIn ); reflectedLight.indirectDiffuse *= lrI; reflectedLight.indirectSpecular *= lrI * mix( 1.0, 0.5, vLrIn ); }\n#endif\n';
+  C.lights_fragment_end += '\n#if ( defined( STANDARD ) || defined( LAMBERT ) ) && ! defined( LR_SITE )\n{ vec3 lrI = mix( vec3( 1.0 ), vec3( ' + (mode.look.indoor || '0.52, 0.43, 0.34') + ' ), vLrIn ); reflectedLight.indirectDiffuse *= lrI; reflectedLight.indirectSpecular *= lrI * mix( 1.0, 0.5, vLrIn ); }\n#endif\n';
   if (JUNGLE) C.lights_fragment_end += '\n#if defined( STANDARD ) || defined( LAMBERT )\n{ vec3 lrc = mix( vec3( 1.0 ), vec3( 0.98, 0.90, 0.52 ), vLrCan ); reflectedLight.indirectDiffuse *= lrc; reflectedLight.indirectSpecular *= lrc * mix( 1.0, 0.7, vLrCan ); }\n#endif\n'; // under the crowns little and green sky light
   must('shadowmap_pars_vertex', /#if NUM_DIR_LIGHT_SHADOWS > 0/, '#if 0');
   must('shadowmap_vertex', /(#if NUM_DIR_LIGHT_SHADOWS > 0)(\s+#pragma)/, '#if 0$2');
@@ -121,7 +123,7 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
   must('shadowmap_pars_fragment', /uniform sampler2DShadow directionalShadowMap/, 'uniform highp sampler2DShadow directionalShadowMap');
   C.shadowmap_pars_fragment += `\n#define LR_SOFT ${soft}\n` + SHADOW_GLSL;
   must('shadowmask_pars_fragment', /#if NUM_DIR_LIGHT_SHADOWS > 0/, '#if 0');
-  must('lights_fragment_begin', /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, DIR_LOOP);
+  must('lights_fragment_begin', /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, DIR_LOOP + (LIGHTS?.loop || ''));
   C.normal_fragment_begin += '\n#define LR_GEO_NORMAL nonPerturbedNormal\n';
   if (!/nonPerturbedNormal/.test(C.normal_fragment_begin)) console.error('normal chunk changed');
 

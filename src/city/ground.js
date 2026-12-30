@@ -1,5 +1,7 @@
 // The ground of the city: asphalt, setts, paving slabs and yards by a baked plan (tools/city/bake.mjs), worn, damp, with puddles; grass and earth outside.
 import * as THREE from 'three';
+import { mode } from '../core/mode.js';
+const NIGHT = mode.look.night;
 export const layers = { tSA: { value: null }, tSB: { value: null } };          // the surfaces of the houses; sites/render.js hands them over
 export function cityGround(ctx, tex) {
   const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.name = 'ground'; m.defines = { ...m.defines, LR_SHADOW_NO_OFFSET: 1 }; if (low) m.defines.GROUND_LOW = 1;
@@ -17,9 +19,9 @@ export function cityGround(ctx, tex) {
       vec3 alb = C.rgb; float h = C.a; alb *= mix(1.0, 0.78, asph * mend); 
       alb = mix(alb, alb * mix(vec3(0.46, 0.50, 0.27), vec3(0.66, 0.58, 0.36), smoothstep(0.35, 0.65, n1.a * 0.5 + n2.b * 0.5)) * (0.7 + 0.6 * n3.g), green); alb = mix(alb, alb * vec3(0.55, 0.52, 0.48), dirt);
       alb *= 0.80 + 0.40 * n2.b; float dust = smoothstep(0.45, 0.75, n1.a * 0.5 + n2.g * 0.35 + 0.35 * (1.0 - smoothstep(0.0, 0.9, abs(dc))) + 0.15 * n3.b) * (1.0 - green); alb = mix(alb, vec3(0.235, 0.205, 0.165), dust * 0.42);
-      float wet = smoothstep(0.50, 0.72, n1.g * 0.6 + n2.b * 0.4) * (1.0 - green * 0.7), low_ = n2.r * 0.62 + n1.b * 0.38 + 0.10 * (1.0 - smoothstep(0.0, 1.6, abs(dc + 0.5))) - 0.10 * h; float fp = max(length(dx), length(dy)), pud = smoothstep(0.605, 0.63 + fp * 0.6, low_) * (1.0 - 0.75 * smoothstep(0.08, 0.6, fp)) * (1.0 - rest) * (1.0 - smoothstep(0.0, 0.04, length(base.xz) - 0.04)); 
-      alb *= 1.0 - 0.32 * wet; cgR = mix(mix(0.95, 0.66, wet), 0.045, pud); alb = mix(alb, alb * 0.42, pud); S *= 1.0 - 0.96 * pud; cgN = normalize(base + vec3(S.x, 0.0, S.y) * 0.9); cgA = mix(0.70, 1.0, Q.g) * mix(0.72, 1.0, smoothstep(0.0, 0.5, h)); cgS = Q.r;
-      alb *= mix(1.0, 0.70, pave); diffuseColor.rgb = clamp(alb, vec3(0.0), vec3(0.8)); }`)
+      float wet = smoothstep(0.50, 0.72, n1.g * 0.6 + n2.b * 0.4) * (1.0 - green * 0.7), low_ = n2.r * 0.62 + n1.b * 0.38 + 0.10 * (1.0 - smoothstep(0.0, 1.6, abs(dc + 0.5))) - 0.10 * h; float fp = max(length(dx), length(dy)), pud = smoothstep(${NIGHT ? '0.560, 0.585' : '0.605, 0.63'} + fp * 0.6, low_) * (1.0 - 0.75 * smoothstep(0.08, 0.6, fp)) * (1.0 - rest) * (1.0 - smoothstep(0.0, 0.04, length(base.xz) - 0.04)); 
+      alb *= 1.0 - 0.32 * wet; cgR = mix(mix(${NIGHT ? '0.72, 0.34' : '0.95, 0.66'}, wet), 0.045, pud); alb = mix(alb, alb * 0.42, pud); S *= 1.0 - 0.96 * pud; cgN = normalize(base + vec3(S.x, 0.0, S.y) * 0.9); cgA = mix(0.70, 1.0, Q.g) * mix(0.72, 1.0, smoothstep(0.0, 0.5, h)); cgS = Q.r;
+      alb *= mix(1.0, 0.70, pave)${NIGHT ? ' * 0.40' : ''}; diffuseColor.rgb = clamp(alb, vec3(0.0), vec3(0.8)); }`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = cgR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(cgN, 0.0)).xyz);')
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= cgA; reflectedLight.indirectSpecular *= cgA;').replace('void main() {', '#define LR_SUN_VIS cgS\nvoid main() {'); };
   return m;

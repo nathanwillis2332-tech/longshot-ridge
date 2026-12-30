@@ -15,10 +15,11 @@ import { heightAt, normalAt } from '../world/height.js';
 import { SITES, CACHES, WEAPON_SPAWNS } from '../world/layout.js';
 import { makeRng } from '../core/noise.js';
 import { assetUrl } from '../core/assets.js';
+import { mode } from '../core/mode.js';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _n = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const ALIAS = { sniper: 'bolt', carbine: 'ak', carbineA: 'ak', carbineB: 'ar' };
-const COOLDOWN = 20, MAX_DROPS = 44, CRATE = { hx: 0.315, hy: 0.150, hz: 0.200 }, RACK_Y = 0.327, RACK_Z = [-0.22, 0.24];
+const COOLDOWN = mode.rules.crateWait ?? 20, MAX_DROPS = 44, CRATE = { hx: 0.315, hy: 0.150, hz: 0.200 }, RACK_Y = 0.327, RACK_Z = [-0.22, 0.24];
 const LOD = { gun: [3.2, 15, 170], crate: [4.5, 18, 260], prop: [4, 16, 150] };
 const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
@@ -30,7 +31,7 @@ export class WorldItems {
   build() {
     this._glints(); this.taken = []; let k = 0; const per = {}; for (const c of CACHES) { const p = c.site ? this._spot(c.site, 'cache') : this._free(c.x, c.z); this._cache(c.id, c.site, p, k++); per[c.site] = 1; }
     this.spawns = WEAPON_SPAWNS.map((w, i) => ({ ...w, i, p: this._spot(w.site, 'weapon') })); for (const s of this.spawns) { this._rack(s); this._display(s); }
-    this.offs.push(this.ctx.events.on('mission:reset', () => this.reset()), this.ctx.events.on('physics:blast', (e) => this._blast(e)));
+    this.offs.push(this.ctx.events.on('mission:reset', () => this.reset()), this.ctx.events.on('wave:start', () => this.reset()), this.ctx.events.on('physics:blast', (e) => this._blast(e)));
     return this;
   }
   /* ---------------------------------------------------------------- places */

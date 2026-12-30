@@ -7,14 +7,15 @@ import { atmosUniforms } from './atmos.js';
 import { makeRng } from '../core/noise.js';
 import { Ribbons } from './scatterGeo.js';
 import { plantMaterial } from './scatterMaterials.js';
+import { mode } from '../core/mode.js';
 
 function woodMaterial(tex) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }); m.name = 'poleWood'; m.transparent = true; m.depthWrite = true; m.customProgramCacheKey = () => 'poleWood2'; const U = { tNoise: { value: tex.noise }, tGrain: { value: tex.grain } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }); m.name = 'poleWood'; m.transparent = true; m.depthWrite = true; m.customProgramCacheKey = () => (mode.look.wood ? 'dpoleWood' : 'poleWood2'); const U = { tNoise: { value: tex.noise }, tGrain: { value: tex.grain } };
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); for (const k of ['atCamPos', 'atNearFar', 'atRes']) s.uniforms[k] = atmosUniforms[k]; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute float aR; varying vec4 vW; varying float vCov; uniform highp vec3 atCamPos; uniform highp vec4 atNearFar; uniform highp vec2 atRes;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; { float w = max(aR, distance(position, atCamPos) * 1.2 * atNearFar.z / atRes.y); transformed += normal * (w - aR); vCov = clamp(aR / w, 0.0, 1.0); } // never thinner than a pixel: it fades instead of flickering');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vW; varying float vCov; uniform sampler2D tNoise, tGrain; float wA;').replace('#include <map_fragment>', `
       { vec4 a = texture2D(tNoise, vec2(vW.x * 1.9 + vW.z, vW.y * 0.075 + vW.z)), b = texture2D(tNoise, vec2(vW.x * 5.0, vW.y * 0.21 + vW.z * 3.0)); vec4 g = texture2D(tGrain, vec2(vW.x * 1.2, vW.y * 0.22));
         float cr = smoothstep(0.30, 0.22, b.b) * 0.8 + smoothstep(0.36, 0.30, a.a) * 0.4; vec3 w = mix(vec3(0.185, 0.140, 0.102), vec3(0.345, 0.285, 0.225), smoothstep(0.30, 0.70, a.r * 0.6 + b.g * 0.4)); w *= 0.75 + 0.5 * g.b; w *= 1.0 - 0.75 * cr; w = mix(w, w * vec3(0.55, 0.45, 0.38), smoothstep(1.3, 0.1, vW.y) * 0.6 * step(vW.w, 0.5));
-        if (vW.w > 0.5) w = vW.w > 1.5 ? vec3(0.21, 0.12, 0.075) * (0.7 + 0.6 * a.r) : vec3(0.36, 0.38, 0.36); diffuseColor.rgb = w; diffuseColor.a = vCov; wA = (1.0 - 0.6 * cr); }`)
+        if (vW.w > 0.5) w = vW.w > 1.5 ? vec3(0.21, 0.12, 0.075) * (0.7 + 0.6 * a.r) : vec3(0.36, 0.38, 0.36); diffuseColor.rgb = w${mode.look.wood ? ` * ${mode.look.wood}` : ''}; diffuseColor.a = vCov; wA = (1.0 - 0.6 * cr); }`)
       .replace('#include <normal_fragment_maps>', '{ vec3 dn = vec3(texture2D(tNoise, vec2(vW.x * 5.0 + 0.02, vW.y * 0.21 + vW.z * 3.0)).b - texture2D(tNoise, vec2(vW.x * 5.0 - 0.02, vW.y * 0.21 + vW.z * 3.0)).b); normal = normalize(normal + normalize(cross(normal, vec3(0.0, 1.0, 0.0)) + 1e-4) * dn.x * 1.2); }')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= wA; reflectedLight.directSpecular *= 0.4;'); };
   return m;

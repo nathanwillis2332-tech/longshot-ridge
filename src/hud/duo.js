@@ -2,6 +2,7 @@
 import { FONT } from './font.js';
 import { newCode, cleanCode } from '../net/link.js';
 import { MAP_ID } from '../core/map.js';
+import { mode, MODE_ID, HOME } from '../core/mode.js';
 const CSS = `
 #ui .duo{font-family:${FONT};text-transform:none;letter-spacing:.05em;font-size:clamp(12.5px,1.9vh,18px);line-height:1.4;color:#f6f7f8;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;max-width:36em}
 #ui .duo p{margin:0;flex:1 1 100%}#ui .duo p.wait::before{content:'';display:inline-block;width:.55em;height:.55em;border-radius:50%;background:#9fd4ff;margin-right:.6em;animation:duob 1.1s infinite alternate}@keyframes duob{to{opacity:.25}}#ui .duo p.good{color:#a9ecb4}#ui .duo p.bad{color:#ff9d8c}
@@ -15,10 +16,10 @@ export class DuoMenu {
     this.code = cleanCode(q.get('duo')); this.host = q.get('host') === '1'; this.state = this.code ? 'dial' : 'off'; this.draw();
   }
   btn(t, f, c = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = c; b.onclick = (e) => { e.stopPropagation(); f(b); }; this.el.append(b); return b; }
-  url(o) { const u = new URL(location.href), keep = ['q', 'broker'], k = Object.fromEntries(keep.filter((n) => u.searchParams.has(n)).map((n) => [n, u.searchParams.get(n)])); u.search = ''; u.hash = ''; for (const [a, b] of Object.entries({ map: MAP_ID, ...k, ...o })) if (b != null) u.searchParams.set(a, b); return u.href; }
+  url(o) { const u = new URL(location.href), keep = ['q', 'broker'], k = Object.fromEntries(keep.filter((n) => u.searchParams.has(n)).map((n) => [n, u.searchParams.get(n)])); u.search = ''; u.hash = ''; for (const [a, b] of Object.entries({ mode: MODE_ID === HOME ? null : MODE_ID, map: MAP_ID, ...k, ...o })) if (b != null) u.searchParams.set(a, b); return u.href; }
   get link() { const u = new URL(this.url({ duo: this.code })); u.searchParams.delete('q'); return u.href; }
   /** Called once the whole game is loaded. */
-  async open() { if (!this.code) return; const { Duo } = await import('../net/duo.js'); new Duo(this.ctx, { host: this.host, code: this.code, broker: this.ctx.params.get('broker'), menu: (n, i) => this.on(n, i) }); }
+  async open() { if (!this.code) return; const Duo = await mode.duo(); new Duo(this.ctx, { host: this.host, code: this.code, broker: this.ctx.params.get('broker'), menu: (n, i) => this.on(n, i) }); }
   on(n, i) {
     if (n === 'map') { this.say('Loading the map your friend has picked'); const u = new URL(location.href); u.searchParams.set('map', i); location.replace(u.href); return; }
     if (n === 'note') { this.say(i || ''); return; }

@@ -1,6 +1,7 @@
 // HDR frame: shadows + opaque (MSAA) -> AO resolve -> soft particles -> distortion -> bloom -> filmic composite with scope optics -> AA.
 import * as THREE from 'three';
 import { atmosUniforms, ATMOS_GLSL, applyAtmos } from './atmos.js';
+import { mode } from '../core/mode.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const mat = (fs, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'precision highp float; varying vec2 vUv;\n' + fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, ...extra });
@@ -9,7 +10,7 @@ export class Pipeline {
   constructor(ctx, noiseTex) {
     this.ctx = ctx; this.r = ctx.renderer; const st = this.st = ctx.settings; const r = this.r;
     r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.setClearColor(0x000000, 1);
-    this.size = new THREE.Vector2(2, 2); this.exposure = 0.70; this.w = this.h = 2;
+    this.size = new THREE.Vector2(2, 2); this.exposure = mode.look.exposure ? mode.look.exposure(ctx.settings) : 0.70; this.w = this.h = 2;
     this.scope = { active: 0, haze: 0, blurEdge: 0, radial: 1 };
     this.stats = { calls: 0, triangles: 0 };
     this.beforeRender = []; // world hooks (culling, shadows)

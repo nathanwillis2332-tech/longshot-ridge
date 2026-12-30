@@ -4,9 +4,11 @@ import { T } from './tuning.js';
 import { WEAPONS, GRENADES, START_LOADOUT } from '../core/ammo.js';
 import { Weapon } from './weapon.js';
 import { clamp } from '../core/noise.js';
-const SLOT = { sniper: 0, rifle: 1, smg: 1, mg: 1, launcher: 2, gl: 2, shotgun: 3 }, FALL = { lmg: 'lmg', mmg: 'lmg', shotgun: 'carbine', gl: 'carbine', dmr: 'sniper', amr: 'sniper', ar: 'carbine', ak: 'carbineB', smg: 'carbine', rpg: null };
+import { mode } from '../core/mode.js';
+// which of the four places a kind of gun takes
+const SLOT = mode.rules.slots || { sniper: 0, rifle: 1, smg: 1, mg: 1, launcher: 2, gl: 2, shotgun: 3 }, FALL = { lmg: 'lmg', mmg: 'lmg', shotgun: 'carbine', gl: 'carbine', dmr: 'sniper', amr: 'sniper', ar: 'carbine', ak: 'carbineB', smg: 'carbine', rpg: null };
 // where a slung gun sits on the upper chest bone: [x, y, z of its middle, tilt across the back]
-const BACK = [[-0.13, 0.02, -0.375, 0.16], [0.15, 0.02, -0.375, -0.18], [0.02, 0.05, -0.415, 0.05], [0.20, -0.02, -0.345, -0.42]];
+const BACK = mode.rules.back || [[-0.13, 0.02, -0.375, 0.16], [0.15, 0.02, -0.375, -0.18], [0.02, 0.05, -0.415, 0.05], [0.20, -0.02, -0.345, -0.42]];
 const hasMesh = (o) => { let n = 0; o?.traverse?.((c) => { if (c.isMesh) n++; }); return n > 0; };
 export class Arsenal {
   constructor(ctx, on) { this.ctx = ctx; this.on = on; this.models = new Map(); this.swap = null; this.reset(true); }
@@ -37,10 +39,13 @@ export class Arsenal {
   }
   /** Pick a gun up from the ground: its ammunition goes to yours. Returns {ok, full, ammo, dropped}. */
   give(id, rounds) { const w = this.own(id); if (w.full) return { ok: false, full: true, dropped: null }; w.reserve = Math.min(w.def.reserve, w.reserve + (rounds ?? w.def.mag * 2)); return { ok: true, ammo: true, dropped: null }; }
-  refill() { let any = false; for (const id in WEAPONS) { const w = this.own(id); if (w.short) { any = true; w.refill(); } } if (this.grenades < GRENADES.max) { this.grenades = GRENADES.max; any = true; } return any; }
-  get needsAmmo() { return this.grenades < GRENADES.max || Object.keys(WEAPONS).some((id) => this.own(id).short); }
+  get maxGrenades() { return GRENADES.max + (this.ctx.perks?.v.nades || 0); }
+  /** Between two waves: a share of every gun's reserve comes back, and a grenade. */
+  resupply(k) { for (const id in WEAPONS) { const w = this.own(id); w.reserve = Math.min(w.def.reserve, w.reserve + Math.ceil(w.def.reserve * k)); } this.grenades = Math.min(this.maxGrenades, this.grenades + 1); }
+  refill() { let any = false; for (const id in WEAPONS) { const w = this.own(id); if (w.short) { any = true; w.refill(); } } if (this.grenades < this.maxGrenades) { this.grenades = this.maxGrenades; any = true; } return any; }
+  get needsAmmo() { return this.grenades < this.maxGrenades || Object.keys(WEAPONS).some((id) => this.own(id).short); }
   /** Worth walking to a crate for: spare ammunition used, or a gun shot empty. */
-  get low() { return this.grenades < GRENADES.max || Object.keys(WEAPONS).some((id) => !this.own(id).full || this.own(id).rounds === 0); }
+  get low() { return this.grenades < this.maxGrenades || Object.keys(WEAPONS).some((id) => !this.own(id).full || this.own(id).rounds === 0); }
   /** Hang everything that is not in the hands on the back. */
   sling(rig, inHands) {
     const b = rig?.bones?.upperChest; if (!b) return; for (let i = 0; i < 4; i++) { const w = this.slots[i]; if (!w) continue; const m = this.model(w.id); if (m === inHands) continue; const k = BACK[i], u = m.userData; if (m.parent !== b) { b.add(m); m.visible = true; u.setBipod?.(0); }

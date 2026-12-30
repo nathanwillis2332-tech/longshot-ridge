@@ -1,3 +1,4 @@
+import { mode } from './mode.js';
 // One table drives ballistics, damage, impacts, ragdolls, sound and effects for every weapon in the game.
 // mass kg, v m/s at muzzle, bc = G7-like coefficient, dmg = torso damage at the muzzle (fighters have 100), pen = how many mm of mild steel at 100 m (relative),
 // push = velocity change (m/s) given to the struck body part of a ragdoll, lift = extra whole-body velocity (m/s), spin = twist (rad/s), tone = seconds of remaining muscle tone (0 = drops at once)
@@ -36,7 +37,9 @@ export const WEAPONS = {
 /** Order in the gun menu and on the keys of GUN_KEYS. The player owns all of them; ammunition is what runs out. */
 export const GUN_ORDER = ['bolt', 'dmr', 'amr', 'ar', 'ak', 'smg', 'rpg', 'lmg', 'mmg', 'shotgun', 'gl'];
 export const GUN_KEYS = [['Digit1', '1'], ['Digit2', '2'], ['Digit3', '3'], ['Digit4', '4'], ['Digit5', '5'], ['Digit6', '6'], ['Digit7', '7'], ['Digit8', '8'], ['Digit9', '9'], ['Digit0', '0'], ['Minus', '-']];
-export const GRENADES = { max: 8, start: 4 };
-export const START_LOADOUT = { slots: ['bolt', 'ar', null, null], grenades: 4 };   // slot 1 sniper, 2 rifle/SMG, 3 launcher, 4 spare. Swapping leaves the old gun on the ground.
+export const GRENADES = { max: 8, start: 4, ...mode.arms?.grenades };
+export const START_LOADOUT = { slots: ['bolt', 'ar', null, null], grenades: 4, ...mode.arms?.start };   // slot 1 sniper, 2 rifle/SMG, 3 launcher, 4 spare. Swapping leaves the old gun on the ground.
 /** Damage falls with remaining energy. part: head|torso|arm|leg */
 export function damageAt(ammoId, speed, part = 'torso') { const a = AMMO[ammoId]; const e = Math.min(1, (speed / a.v) ** 2); const k = part === 'head' ? 4 : part === 'torso' ? 1 : a.dmg >= 200 ? 1 : a.dmg >= 150 ? 0.42 : 0.5; /* arms and legs: a wound he will bleed to death from (enemies/wounds.js); only the heaviest rifle kills there at once */ return a.dmg * (0.35 + 0.65 * e) * k; }
+// a mode may change single numbers of a gun or a round (mode.arms)
+for (const [T, own] of [[AMMO, mode.arms?.ammo], [WEAPONS, mode.arms?.weapons]]) for (const k in own || {}) Object.assign(T[k], own[k]);
