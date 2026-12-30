@@ -19,6 +19,7 @@ import { Hold } from './player/hold.js';
 import { Splat } from './hud/splat.js';
 import { ScoreHud } from './hud/score.js';
 import { Picker } from './hud/picker.js';
+import { Victory } from './hud/victory.js';
 import { DeadSheet } from './sheet.js';
 import light from './index.js';
 export default {
@@ -43,10 +44,10 @@ export default {
     const card = (hud.wave = new WaveCard(ctx, combat, hud, {
       clear: (W) => { const R = W.next; return `${W.n === W.made ? 'From here on it never ends. ' : ''}Crates have ammunition. Next: ${R.name ? R.name + ', ' : ''}${R.n} of them`; },
       next: (W) => { const R = W.rule; return [`Wave ${W.n}`, R.name ? `${R.name}, ${R.n} of the dead` : `${R.n} of the dead are coming`]; },
-    })), points = (hud.score = new ScoreHud(ctx, combat, hud)), picker = (hud.picker = new Picker(ctx, combat, hud)), keys = new WaveKeys(ctx, hud);
+    })), points = (hud.score = new ScoreHud(ctx, combat, hud)), night = (hud.victory = new Victory(ctx, combat, hud)), picker = (hud.picker = new Picker(ctx, combat, hud)), keys = new WaveKeys(ctx, hud);
     return {
       keys(I) { const L = ctx.world?.lamps; if (I.hit('KeyL') && L) { L.torch = !L.torch; ctx.audio?.ui?.('uiTap', 0.7); } if (ctx.player) ctx.player.torch = !!L?.torch; keys.update(I); },
-      update(dt, hide, W, H) { card.update(dt, hide || picker.wait > 0 || points.newsT > 0 || !!combat.rush.on); points.update(dt, hide, W, H); picker.update(dt); },
+      update(dt, hide, W, H) { card.update(dt, hide || picker.wait > 0 || night.wait > 0 || night.open || points.newsT > 0 || !!combat.rush.on); points.update(dt, hide, W, H); night.update(dt); picker.update(dt); },
     };
   },
   sheetPicks(ctx, hud, sheet, tools) { beginAt(ctx, hud, sheet, tools); }, sheetShown: beginShown,

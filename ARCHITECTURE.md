@@ -133,6 +133,13 @@ weapon:fired {pos,dir,shooter} | bullet:impact {hit,info} | bullet:pass {pos,dis
 
 **The city's open houses.** 75 of 303 can be entered: 18 large ones (`rooms` in `city/plan.js`), the Market Hall (`city/hall.js`) and 56 narrow ones (`city/narrow.js`), each one house of a row whose front stays as it was. `ROWS` names the rows; `openPart` picks the house (no bay window or corner tower in the way, level ground at the door), `narrow` builds hall, stairs, two rooms per floor and posts, up to four floors. A window says so by `open`; `fan` is the glass left at its top. Furniture is a chunk with `floorY`; its mesh is made when somebody comes within 42 m (26 m on a phone) and thrown away again. `sites/plan/fit.js` moves or drops posts that furniture blocks.
 
+## The end of a round
+
+- `src/hud/last.js`: with 3 or fewer left (`hud.n`) their places flash up for 4.5 s, first after 12 s and then every 12 s: a sign over each man or an arrow at the edge of the free part of the picture (`_room` knows where buttons and scope are), red signs on the compass (`compass.js` reads `hud.last.live`), one line through `hud.guide.note`. Put off while he sees all of them (on the screen, clear line, at least 16 pixels tall) or is trading hits. It reads only `enemies.list`, so it runs on the guest's machine too. Places are those of the moment of the flash, they do not follow.
+- `src/hud/tally.js` counts for the page: rounds fired, rounds that hit (a bullet carries `at`, the moment it left, and `gun`; `enemy:hit` brings the `bullet`), the longest shot, kills by weapon, and the best moment, weighed by `mode.rules.moment`. A death by explosion belongs to the newest entry of `combat.explosives.log` (`t`, `n`), because people fall before the event `explosion` goes round; the points in both `score.js` files ask the same list.
+- `src/hud/summary.js` is the page (best moment, table, kills by weapon, rank, buttons; two columns, one on an upright phone; only the middle would ever scroll), the class of the mode fills the table.
+- Zombies, wave 10: `wave:clear` -> `modes/zombies/hud/victory.js` holds the clock of the break and shows the card -> keep going: the upgrade (`picker.js`), then the break; finish: `waves.finish()` (phase `done`, `mission:clear`) and the page of a won run. Two players: the host decides and sends `night:on` or `night:won`.
+
 ## Against standstills
 
 - `src/fx/fireball.js`: phones march at most 3 fires in 44,000 pixels together (one alone 64,000) with 26 steps or fewer; `warm()` builds the shader behind the loading screen (`src/core/warm.js`).

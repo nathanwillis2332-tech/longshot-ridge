@@ -19,12 +19,12 @@ Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.
 
 | Mode | Checks |
 |---|---|
-| every mode | `enemies/places` on each map (20 runs with 20 seeds: how many places are used, none in more than 40 % of the runs), `start`, `enemies/first` (who is there when the first game begins, and how near), `touch/layout`, `fx/freeze` (an explosion must not stop the game) |
+| every mode | `enemies/places` on each map (20 runs with 20 seeds: how many places are used, none in more than 40 % of the runs), `start`, `enemies/first` (who is there when the first game begins, and how near), `touch/layout`, `fx/freeze` (an explosion must not stop the game), `end/last` (the last three flash up: not at 4, not at once, not in plain sight, never on a button), `end/summary` (a scripted run with real rounds; the check counts shots, hits, distances and guns itself and compares the page, which must fit five screens) |
 | mission | `animals/all`, `enemies/rocketview` (a rocket man whose cover hides you looks for a better place), `civilians/town`, `sites/route`, `weapons/crate`, `weapons/heavy`, `audio/cover`, `audio/mix`, `audio/noworker`, `combat/aim`, `guns`, `items`, `recoil`, `pc`, `scope`, `touch`, `trucks/unit`, `trucks/bump` |
-| waves | `waves/edge`, `waves/civil`, `waves/stops` |
-| zombies | `z/hard`, `z/guns`, `z/waves_edge` |
+| waves | `waves/edge`, `waves/civil`, `waves/stops`, `end/duo` (two pages with a line made by the check: the guest sees the last three too) |
+| zombies | `z/hard`, `z/guns`, `z/waves_edge`, `end/night` (the card after wave 10, both its buttons, its keys), `end/duo` (also: the host decides on that card, the guest follows) |
 
-What each one looks at stands in its first lines. In `weapons/heavy` a line that says "weak" is left to chance (launchers past 150 m, rounds per truck) and does not count; `ALL=1` makes it count. The mission checks cover the shared game: guns, trucks, sound, controls.
+What each one looks at stands in its first lines. `PICS=1` with a check in `end/` makes pictures in `shots/end`. In `weapons/heavy` a line that says "weak" is left to chance (launchers past 150 m, rounds per truck) and does not count; `ALL=1` makes it count. The mission checks cover the shared game: guns, trucks, sound, controls.
 
 ## Not in `npm test`
 

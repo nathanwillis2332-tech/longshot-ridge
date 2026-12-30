@@ -11,7 +11,7 @@ export class Projectiles {
   clear() { for (const b of this.live) b.trail?.end?.(); this.live.length = 0; }
   /** {pos, dir, speed, shooter, bc, mass, trail:true, tag} -> bullet. Usable by anyone who fires a gun. */
   spawn(o) {
-    const am = AMMO[o.ammo ||= '.338'] || AMMO['.338'], s = o.speed ?? am.v, b = { x: o.pos.x, y: o.pos.y, z: o.pos.z, vx: o.dir.x * s, vy: o.dir.y * s, vz: o.dir.z * s, t: 0, pos: o.pos.clone(), from: o.pos.clone(), dir: o.dir.clone(), v0: s, shooter: o.shooter ?? 'player', bc: o.bc ?? am.bc, mass: o.mass ?? am.mass, ammo: o.ammo, pen: am.pen, fx: am.fx, tracer: !!o.tracer, id: ++this.count, hits: [], passed: null, bounces: 0, tag: o.tag, near: new Map() };
+    const am = AMMO[o.ammo ||= '.338'] || AMMO['.338'], s = o.speed ?? am.v, b = { x: o.pos.x, y: o.pos.y, z: o.pos.z, vx: o.dir.x * s, vy: o.dir.y * s, vz: o.dir.z * s, t: 0, pos: o.pos.clone(), from: o.pos.clone(), dir: o.dir.clone(), v0: s, shooter: o.shooter ?? 'player', bc: o.bc ?? am.bc, mass: o.mass ?? am.mass, ammo: o.ammo, pen: am.pen, fx: am.fx, tracer: !!o.tracer, id: ++this.count, hits: [], passed: null, bounces: 0, tag: o.tag, near: new Map(), at: this.ctx.time, gun: this.ctx.combat?.weaponId };   // at: pellets of one shell left in the same moment
     b.vel = new THREE.Vector3(b.vx, b.vy, b.vz); b.trail = null; b.trailAt = o.trail === false ? 1e9 : o.trailFrom ?? 0; this.live.push(b); this.last = b; return b;
   }
   update(dt) { for (let i = this.live.length - 1; i >= 0; i--) { const b = this.live[i]; if (!this._fly(b, dt)) { b.dead = true; b.trail?.update?.(b.pos); b.trail?.end?.(); this.live.splice(i, 1); } } }

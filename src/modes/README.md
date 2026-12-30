@@ -20,9 +20,9 @@ A mode is a folder with three files that every mode has, and whatever else only 
 | | `fighters(ctx, dir, {wake})` | modes with soldiers: who fights this time. Returns `{muster, update?}` |
 | update | `ctx.waves`, the modules of `crew`, and `update` of whatever `world.setup`, `player`, `combat` and `hudParts` returned | every step |
 | reset | event `mission:reset {wave}`; `wave:start` between two waves | a new try |
-| win | `cleared(ctx)` | the last enemy is down (standard: `mission:clear`) |
+| win | `cleared(ctx)` | the last enemy is down (standard: `mission:clear`). A mode without a last wave may end a run as won: `ctx.waves.finish()`, then `hud.sum.won()` (`modes/zombies/hud/victory.js`) |
 | lose | `fallen(ctx)` | the player has been down for a few seconds (standard: start again) |
-| end | `Summary` | class of the page at the end (`modes/mission/sheet.js`, `waves/sheet.js`) |
+| end | `Summary` | class of the page at the end (`modes/mission/sheet.js`, `waves/sheet.js`): it fills the rows. Best moment, kills by weapon and rank come from the shared page (`hud/summary.js`), the counting from `hud/tally.js` |
 
 ## Values and hooks
 
@@ -31,7 +31,7 @@ A mode is a folder with three files that every mode has, and whatever else only 
 | `heading`, `version`, `texts`, `keys`, `maps`, `page` | words on the start sheet, in the guide, at the foot of the screen |
 | `line` | two players only find each other in the same line. `duo()` loads the class for two players |
 | `soldiers` | true: hostiles talk, surrender ground in groups, civilians are about |
-| `rules` | single numbers: `hostiles`, `overAt`, `enterRestarts`, `crateWait`, `first`, `slots`, `back`, `tuning`, `trucks`, `towerMarksmen`, `anySecond`, `anyGun`, `plainTap`, `countAll`, `wander`, `sheetWidth` |
+| `rules` | single numbers: `hostiles`, `overAt`, `enterRestarts`, `crateWait`, `first`, `slots`, `back`, `tuning`, `trucks`, `towerMarksmen`, `anySecond`, `anyGun`, `plainTap`, `wander`; `moment`: what is remarkable at the end of a run (`far` metres, `row` kills in a row, `bang` down with one explosion; `hud/tally.js`) |
 | `difficulty`, `starts`, `start`, `choices` | instead of the standard ones in `core/settings.js`; `choices` are further things to choose, kept on the device |
 | `arms`, `spots` | changed numbers of guns and rounds (`core/ammo.js`), where guns lie about in the desert |
 | `look` | light, sky, air, ground, walls, dust, blood: read by `world/`, `fx/`, `sites/`, `city/`, `jungle/` |

@@ -43,7 +43,7 @@ export class DeadDuo extends DuoBase {
     const again = C.hud.restart.bind(C.hud); C.hud.restart = (w) => { if (this.up && this.guest) { say('again', w ?? 0); return; } again(w); };
     if (this.guest) return;
     for (const f of this.men) this._hookMan(f, say); on('mission:reset', () => { this.mate.hold.by = null; this.hisHold = 0; this._muster('mission:reset'); }); on('wave:start', () => { this.mate.hold.by = null; this.hisHold = 0; this._muster('wave:start'); }); on('wave:clear', () => this._wave());
-    for (const n of ['enemy:scream', 'enemy:spitter']) on(n, (e) => say('e', n, e.enemy ? e.enemy.id : -1));
+    for (const n of ['enemy:scream', 'enemy:spitter', 'night:on', 'night:won']) on(n, (e) => say('e', n, e.enemy ? e.enemy.id : -1));
   }
   /** Everything one of the dead does that the other one has to see. */
   _hookMan(f, say) {
@@ -125,7 +125,7 @@ export class DeadDuo extends DuoBase {
   // ------------------------------------------------------------------ every frame
   /** Before the modules. */
   update(dt) {
-    const { ctx } = this, P = this.me, H = ctx.combat.hud; if (!this.up) return; this.mate?.update(dt); if (this.host) this.mate?.hold.update(dt); P.controls = !P.dead && !H.overlay.open && !H.guns?.open && !H.sum.open && !H.picker?.open; if (this.host && ctx.enemies.playerDown && !this.mate.dead && this.mate.here) ctx.enemies.playerDown = false; if (this.host && this.live && P.dead && this.mate.dead && !ctx.enemies.playerDown) ctx.enemies.playerDown = true;
+    const { ctx } = this, P = this.me, H = ctx.combat.hud; if (!this.up) return; this.mate?.update(dt); if (this.host) this.mate?.hold.update(dt); P.controls = !P.dead && !H.overlay.open && !H.guns?.open && !H.sum.open && !H.picker?.open && !H.victory?.open; if (this.host && ctx.enemies.playerDown && !this.mate.dead && this.mate.here) ctx.enemies.playerDown = false; if (this.host && this.live && P.dead && this.mate.dead && !ctx.enemies.playerDown) ctx.enemies.playerDown = true;
     if (this.guest) { const W = ctx.waves; if (W) { if (W.phase === 'break' && !this.stands && !W.held) { W.t = Math.max(0.05, W.t - dt); W.dip = Math.max(0, Math.min(1, 1.25 - W.t / 0.9)); } else if (W.dip > 0) W.dip = Math.max(0, W.dip - dt * 1.6); } }
     if (P.dead) this._fallen(dt); else { this.back = 0; this._apart(dt); } if (this.safe > 0 && (this.safe -= dt) <= 0) P.healthSys.god = this.wasGod || false;
   }

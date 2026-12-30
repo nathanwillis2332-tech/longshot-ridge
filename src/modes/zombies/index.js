@@ -10,7 +10,7 @@ import files from './files.json';
 const LEFT = JUNGLE ? [[-94, 1.1, 0.5], [-34, -1.6, -0.9], [14, 0.6, 1.9], [62, -1.8, 0.2], [122, 1.2, 2.7]] : CITY ? [[-112, 1.1, 0.5], [-28, -1.6, -0.9], [44, 0.6, 1.9], [104, -2.2, 0.2], [196, 1.4, 2.7]] : [[-58, 1.1, 0.5], [-6, -1.6, -0.9], [34, 0.6, 1.9], [92, -2.2, 0.2], [171, 1.4, 2.7]];
 export default {
   page,
-  line: 'dead', heading: 'Longshot Ridge: Dead Waves', version: 'Dead Waves, version 14', look, people, sounds, files: new Set(files.own),
+  line: 'dead', heading: 'Longshot Ridge: Dead Waves', version: 'Dead Waves, version 16', look, people, sounds, files: new Set(files.own),
   difficulty: {
     easy: { label: 'Easy', hurt: 0.6, pace: 0.86, solve: true, mark: true },
     normal: { label: 'Normal', hurt: 1, pace: 1, solve: true, mark: true },
@@ -35,7 +35,8 @@ export default {
   ],
   sites: { hollow: true, lamps: true, deserted: true, paleShadows: true, roundJungle: true, rubble: true, solid: ['stall', 'shelf', 'bed', 'chest', 'cart', 'desk', 'cabinet', 'firewood', 'trough', 'bucket', 'stoolHigh', 'fruit', 'spices', 'bread', 'pans', 'scarves', 'rug', 'rugRolled', 'blanketHeap', 'bedroll', 'bundle', 'stove', 'plant'] },
   rules: {
-    hostiles: 0, overAt: 1, crateWait: 75, first: { x: 0, z: 26 }, anySecond: true, anyGun: true, plainTap: true, countAll: true, wander: true, sheetWidth: 'min(430px,82vw)',
+    hostiles: 0, overAt: 1, crateWait: 75, first: { x: 0, z: 26 }, anySecond: true, anyGun: true, plainTap: true, wander: true,
+    moment: { far: 70, row: 30, bang: 8 },   // hud/tally.js: here they come close and in crowds
     slots: { rifle: 0, smg: 0, mg: 0, shotgun: 1, launcher: 2, gl: 2, sniper: 3 },   // automatics, shotgun, launchers, long guns
     back: [[-0.10, 0.02, -0.235, 0.20], [0.11, 0.02, -0.235, -0.22], [0.02, 0.05, -0.295, 0.05], [0.16, -0.02, -0.255, -0.42]],   // the survivors carry no big pack, so the guns lie close to the jacket
     tuning: { jog: 4.7, sprint: 7.7, health: { trickle: 4, trickleAfter: 6, back: 0.5 } },   // the quickest of the dead come at 7.3
@@ -46,8 +47,8 @@ export default {
     enter: 'Start the next wave now', over: 'Start over from wave 1', killed: 'You were eaten', killer: 'They will be busy with you for a while', tip: 'Aim for the head. Arms and legs only slow them', he: 'It', them: 'of them', one: 'One of them', camp: 'Camp', groups: { foot: 'The dead' },
     done: ['Hold out for ten waves', 'Hold out for ten waves. Esc shows every control'],
     levels: { easy: 'They are slower, bites hurt less', normal: 'They mean to eat you', hard: 'They are faster, bites hurt more, no hit marks' },
-    label: ({ waves: W }, n) => (W.phase === 'break' ? `Wave ${W.n + 1} in ${Math.max(0, Math.ceil(W.t))}` : `Wave ${W.n}, ${n} left`),
-    objective(ctx, paused) { const w = ctx.waves, n = ctx.enemies?.remaining ?? w.rule.n, name = w.rule.name ? `, ${w.rule.name.toLowerCase()}` : ''; if (w.phase === 'break') return `Wave ${w.n + 1} is coming: ${w.next.n} of the dead. Fill up and find a good place.`; return paused ? `Wave ${w.n}${name}: ${n} of the dead left.` : `Stay alive. Wave ${w.n}${name}: put down ${w.rule.n} of the dead, and reach every flare before it burns out.`; },
+    label: ({ waves: W }, n) => (W.phase === 'done' ? 'You held the night' : W.phase === 'break' ? `Wave ${W.n + 1} in ${Math.max(0, Math.ceil(W.t))}` : `Wave ${W.n}, ${n} left`),
+    objective(ctx, paused) { const w = ctx.waves, n = ctx.enemies?.remaining ?? w.rule.n, name = w.rule.name ? `, ${w.rule.name.toLowerCase()}` : ''; if (w.phase === 'done') return 'You held the night. Nobody comes any more.'; if (w.phase === 'break') return `Wave ${w.n + 1} is coming: ${w.next.n} of the dead. Fill up and find a good place.`; return paused ? `Wave ${w.n}${name}: ${n} of the dead left.` : `Stay alive. Wave ${w.n}${name}: put down ${w.rule.n} of the dead, and reach every flare before it burns out.`; },
     stat: (ctx) => { const best = ctx.score?.best; return best ? `Best score ${best.toLocaleString('en-US')}` : ''; },
   },
   convoy: () => ({ parked: LEFT }),

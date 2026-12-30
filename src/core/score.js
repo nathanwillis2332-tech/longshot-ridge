@@ -17,7 +17,7 @@ export class Score {
     this.ctx = ctx; this.window = WINDOW; this.reset(); this.career = ctx.career = new Career(ctx, { ranks: RANKS, tasks: TASKS }); const E = ctx.events, hit = new WeakMap(), C = this.career;
     E.on('mission:reset', () => this.reset()); E.on('settings:difficulty', () => { this.best = prefs.get(this.key, 0); });
     E.on('enemy:hit', (e) => { if (e.shooter === 'player' && !e.dud) hit.set(e.enemy, { part: e.part, t: ctx.time, ammo: e.ammo, moving: e.enemy.vel ? Math.hypot(e.enemy.vel.x, e.enemy.vel.z) > 1.6 : false, gun: ctx.combat?.weaponId }); });
-    E.on('explosion', (e) => { if (e.shooter === 'player') this.boom = { t: ctx.time, ammo: e.ammo, n: 0 }; }); E.on('enemy:down', (e) => this.kill(e, hit.get(e.enemy)));
+    E.on('enemy:down', (e) => this.kill(e, hit.get(e.enemy)));
     E.on('player:hit', () => { this.clean = 0; const m = this.mult; if (m > 1) { this.streak = STEP[m - 2]; this.left = Math.max(this.left, 3); } });
     E.on('truck:explode', (e) => { if (e.shooter && e.shooter !== 'player') return; if (ctx.time < 1) return; this.add(250, 'Truck destroyed', true); C.count('truck'); }); E.on('site:collapse', () => { this.add(150, 'Building down'); C.count('house'); });
     E.on('civilian:down', (e) => { if (!e.byPlayer) return; this.streak = 0; this.left = 0; this.points = Math.max(0, this.points - 500); this.civ++; E.emit('score:lost', { n: 500, why: 'Civilian killed' }); });
@@ -25,12 +25,12 @@ export class Score {
   }
   get key() { return 'points.' + (this.ctx.settings.difficulty || 'normal'); }
   get mult() { let m = 1; while (m < STEP.length && this.streak >= STEP[m]) m++; return m; }
-  reset() { this.points = 0; this.streak = 0; this.left = 0; this.kills = 0; this.heads = 0; this.top = 0; this.clean = 0; this.civ = 0; this.beaten = false; this.boom = null; this.best = prefs.get(this.key, 0); }
+  reset() { this.points = 0; this.streak = 0; this.left = 0; this.kills = 0; this.heads = 0; this.top = 0; this.clean = 0; this.civ = 0; this.beaten = false; this.best = prefs.get(this.key, 0); }
   keep() { if (this.points > prefs.get(this.key, 0)) prefs.set(this.key, Math.round(this.points)); }
   add(n, why = '', big = false) { n = Math.round(n); if (n <= 0) return; const was = this.points; this.points += n; this.ctx.events.emit('score', { n, why, big, mult: this.mult }); if (this.best > 0 && was <= this.best && this.points > this.best && !this.beaten) { this.beaten = true; this.ctx.events.emit('score:best', { points: this.points }); } }
   kill({ enemy: f, cause }, h) {
-    const { ctx, career: C } = this, now = ctx.time, blast = cause === 'explosion' && this.boom && now - this.boom.t < 2.5; if (!blast && !(h && now - h.t < 45)) return;   /* his own doing, or a comrade's */
-    const P = ctx.player, d = P ? f.pos.distanceTo(P.pos) : 0, shot = !blast, head = shot && h?.part === 'head', far = shot && d > 180, run = shot && h?.moving, role = f.trade || '', gun = blast ? { rocket: 'rpg', '40mm': 'gl', frag: 'frag' }[this.boom.ammo] : h?.gun; let pair = false; if (blast && ++this.boom.n === 2) pair = true;
+    const { ctx, career: C } = this, now = ctx.time, boom = cause === 'explosion' ? ctx.combat?.explosives?.log.findLast((x) => x.shooter === 'player') : null /* people fall before the event 'explosion' goes round, so the list of explosions is asked */, blast = !!boom && now - boom.t < 2.5; if (!blast && !(h && now - h.t < 45)) return;   /* his own doing, or a comrade's */
+    const P = ctx.player, d = P ? f.pos.distanceTo(P.pos) : 0, shot = !blast, head = shot && h?.part === 'head', far = shot && d > 180, run = shot && h?.moving, role = f.trade || '', gun = blast ? { rocket: 'rpg', '40mm': 'gl', frag: 'frag' }[boom.ammo] : h?.gun; let pair = false; if (blast && ++boom.n === 2) pair = true;
     this.kills++; this.streak++; this.clean++; this.left = this.window; this.top = Math.max(this.top, this.streak); if (head) this.heads++;
     const n = ((ROLE[role] || WORTH[f.arm] || 100) * (head ? 1.75 : 1) + (shot ? Math.min(500, Math.max(0, d - 60) * 0.8) : 0) + (run ? 50 : 0) + (pair ? 150 : 0)) * (1 + 0.25 * (this.mult - 1)), m = Math.round(d) + ' m';
     this.add(n, NAME[role] ? NAME[role] + (head ? ', head shot' : '') : pair ? 'Two at once' : head ? (far ? `Head shot, ${m}` : 'Head shot') : far ? `Hit at ${m}` : run ? 'On the run' : blast ? 'Blown up' : '', !!NAME[role] || pair || (head && far) || d > 400);

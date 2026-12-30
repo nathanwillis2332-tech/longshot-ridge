@@ -21,6 +21,9 @@ const PAGE = [
   { f: 'trucks/unit', m: M }, { f: 'trucks/bump', m: M },
   ...['desert', 'city', 'jungle'].map((map) => ({ f: 'enemies/places', m: ALL, u: `?map=${map}&seed=7`, limit: 900 })),
   { f: 'waves/edge', m: W }, { f: 'waves/civil', m: W }, { f: 'waves/stops', m: W },
+  { f: 'end/last', m: M, u: '?seed=7&map=desert&touch=1', w: 393, h: 760, touch: true, limit: 600 }, { f: 'end/last', m: W, u: '?seed=7&map=desert', w: 1280, h: 720, limit: 600 }, { f: 'end/last', m: Z, u: '?seed=7&map=desert&touch=1', w: 393, h: 760, touch: true, limit: 600 },
+  { f: 'end/summary', m: M, u: '?seed=7&map=desert' }, { f: 'end/summary', m: [...W, ...Z], u: '?seed=7&map=desert&wave=10&perks=1&touch=1' }, { f: 'end/night', m: Z, u: '?seed=7&map=desert&wave=10&perks=1&touch=1', w: 393, h: 760, touch: true },
+  { f: 'end/duo', m: W, u: '?seed=7&map=desert&wave=2&duo=CHECK2&host=1&broker=127.0.0.1:9', limit: 600 }, { f: 'end/duo', m: Z, u: '?seed=7&map=desert&wave=10&perks=1&duo=CHECK1&host=1&broker=127.0.0.1:9', limit: 600 },
   { f: 'z/hard', m: Z }, { f: 'z/guns', m: Z }, { f: 'z/waves_edge', m: Z },
 ].flatMap((c) => c.m.map((mode) => ({ w: 480, h: 270, limit: 420, q: 'low', u: '?seed=7', ...c, mode })));
 const words = opt('only')?.split(','), want = (c) => !words || words.some((q) => c.f.includes(q) || c.mode === q);

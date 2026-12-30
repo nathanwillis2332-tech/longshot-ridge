@@ -22,7 +22,7 @@ Needs Node.js 20 or newer. The game opens at http://127.0.0.1:8080. Use Chrome o
 
 ## Mission
 
-Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks, 4 riders on camels and donkeys and 16 guarding the town, the hamlet, the farm and the outposts. If you die, the mission restarts. Who guards what is different every time: other places held, other windows and roofs, men lying in wait beside the road, others on their rounds. After the last one a sheet shows your time, accuracy and longest hit next to the best results kept on this device.
+Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks, 4 riders on camels and donkeys and 16 guarding the town, the hamlet, the farm and the outposts. If you die, the mission restarts. Who guards what is different every time: other places held, other windows and roofs, men lying in wait beside the road, others on their rounds. After the last one a page shows how it went (see The end of a round).
 
 ## Waves
 
@@ -30,7 +30,7 @@ Hold out for ten waves: 15 hostiles in the first, 40 in the last, some in trucks
 
 ## Zombies
 
-Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, and after that it never ends. A few are always close when the night begins. A shot, a sprint or your torch brings them. Between waves there are 20 seconds; a part of your ammunition comes back, crates have more, and you choose one of three upgrades to keep. If you fall you can try the same wave again or start from wave 1.
+Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, and after that it never ends. A few are always close when the night begins. A shot, a sprint or your torch brings them. Between waves there are 20 seconds; a part of your ammunition comes back, crates have more, and you choose one of three upgrades to keep. After the tenth wave you have held the night: keep going without end, or finish there and take the run as won. If you fall you can try the same wave again or start from wave 1.
 
 | Kind | What to know |
 |---|---|
@@ -74,6 +74,12 @@ The left thumb walks wherever it lands (push all the way up or tap Run to sprint
 ## On the screen
 
 The strip at the top is a compass: the diamond is the nearest group still to deal with, the small box ammunition, the plus a field dressing, red dots the hostiles you have marked. Hold the crosshair on somebody for a moment to mark him; the mark fades. An arc round the middle points to where a shot at you came from. Small ticks confirm a hit: longer for the head, upright bars for metal, red when he is down.
+
+## The end of a round
+
+When three or fewer are left, their places flash up every twelve seconds or so, in the picture, through the scope and on the compass, with the rough distance; not while you see them all anyway. In a game for two both of you see it.
+
+The page at the end shows the best moment of the run (a head shot at 412 m, 4 with one grenade, 9 in a row), points, time, accuracy, the longest shot, the three weapons with the most kills and your way to the next rank, next to the best results kept on this device. Accuracy counts rounds that struck somebody; rockets and grenades do not count as shots. After wave 10 of Zombies: Enter keeps going, F finishes. With a friend the one who made the link decides.
 
 ## Shooting far
 
