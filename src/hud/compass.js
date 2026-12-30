@@ -6,7 +6,7 @@ const CSS = `
 #ui canvas.cmp{inset:auto;left:50%;top:calc(max(8px,1.6vh) + env(safe-area-inset-top));width:min(400px,46vw);height:46px;transform:translateX(-50%);transition:opacity .25s}
 @media (orientation:portrait){#ui canvas.cmp{width:min(400px,calc(100vw - 140px))}}
 `;
-export const PLACE = { hamlet: 'Hamlet', town: 'Town', farm: 'Farm', roadhouse: 'Roadhouse', checkpoint: 'Fuel stop', watchpost: 'Watchtower', wreck: 'Plane wreck', oasis: 'Well', camp: 'Herder camp' };
+export const PLACE = { hill: 'Lantern Hill', south: 'Lamp Arcade', customs: 'Customs House', hotel: 'Canal Hotel', square: 'Bell Square', oldtown: 'Old Town', schools: 'Lane School', depot: 'Tram Depot', station: 'River Station', tower: 'Tower Site', harbour: 'Harbour', hall: 'Market Hall', market: 'Market', cemetery: 'Cemetery', hospital: 'Hospital', hamlet: 'Hamlet', town: 'Town', farm: 'Farm', roadhouse: 'Roadhouse', checkpoint: 'Fuel stop', watchpost: 'Watchtower', wreck: 'Plane wreck', oasis: 'Well', camp: 'Herder camp' };
 const ROSE = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], WORD = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU);
 /** clockwise from north, radians */
 export const bearing = (dx, dz) => Math.atan2(dx, -dz);

@@ -10,9 +10,10 @@
 */
 import { heightAt } from '../world/height.js';
 import { MAP } from '../world/layout.js';
+import { CITY } from './map.js';
 import { NavGrid } from './navgrid.js';
 import { House, cut, paint, toLocal, CELL } from './navhouse.js';
-const T = 16, CS = 0.4, N = T / CS, R_OUT = 0.38, STEEP = 1.05, W = Math.ceil((MAP.x1 - MAP.x0) / T), H = Math.ceil((MAP.z1 - MAP.z0) / T), EPS = 1e-6;
+const T = 16, CS = 0.4, N = T / CS, R_OUT = 0.38, STEEP = CITY ? .72 : 1.05, W = Math.ceil((MAP.x1 - MAP.x0) / T), H = Math.ceil((MAP.z1 - MAP.z0) / T), EPS = 1e-6;
 const WORLD = { x: 0, z: 0, c: 1, s: 0, yaw: 0 }; let RUN = 0;
 class Poly { constructor(reg, x0, z0, x1, z1, cost) { this.reg = reg; this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; this.cost = cost; this.nb = null; this.extra = null; this.dead = false; this.run = 0; this.g = 0; this.px = 0; this.pz = 0; this.par = null; this.via = null; this.done = false; } }
 
@@ -54,7 +55,7 @@ export class Nav {
       for (const s of h.st) { if (!s.climb) continue; const lo = s.climb[0], hi = s.climb[s.top], a = this._foot(s), b = this._near(s.polys, hi, 1); void lo; s.link = !!(a && b); if (!s.link) continue; const pts = s.climb.slice(0, s.top + 1); let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); join(a, b, null, pts, l + 3, true); } }
     this.stats.links = n;
   }
-  _foot(w) { const q = w.climb[0]; return w.from ? this._near(w.from.polys, q, 1.2) : this._near(this._outAt(q.x, q.z), q, 1.6) || this._near(w.h.st[0].polys, q, 1); }
+  _foot(w) { const q = w.climb[0]; return w.from ? this._near(w.from.polys, q, 1.2) : w.h.c.stairsInside ? this._near(w.h.st[0].polys, q, 1.2) : this._near(this._outAt(q.x, q.z), q, 1.6) || this._near(w.h.st[0].polys, q, 1); }
   // ------------------------------------------------------------------ where is what
   _t(x, z) { const i = Math.floor((x - MAP.x0) / T), j = Math.floor((z - MAP.z0) / T); return i < 0 || j < 0 || i >= W || j >= H ? null : this.mesh[j * W + i]; }
   _outAt(x, z) { const out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const t = this._t(x + a * 2.5, z + b * 2.5); if (t && !out.includes(t)) out.push(t); } return out.flatMap((t) => t.polys); }

@@ -12,14 +12,17 @@ import { createScatter } from './scatter.js';
 import { createMountains } from './mountains.js';
 import { createPoles } from './poles.js';
 import { assetUrl } from '../core/assets.js';
+import { CITY } from '../core/map.js';
 
 export default async function init(ctx) {
   patchChunks(ctx.settings.phone ? 0 : { high: 16, medium: 10, low: 0 }[ctx.settings.quality]); // settings.phone: tablets and phones take the cheap filter at every level
   const A = ctx.assets, st = ctx.settings, aniso = Math.min(ctx.renderer.capabilities.getMaxAnisotropy(), st.quality === 'low' ? 4 : 16);
   const lite = st.phone || st.quality === 'low', T = (n, o = {}) => A.texture('world/' + n, { aniso: st.phone ? Math.min(aniso, 6) : aniso, max: lite ? 1024 : 0, ...o }); // nothing above 1024 on phones and on low
-  const [noise, ripples, gravelC, gravelN, grain, cirrus, maskNear, maskFar, zones, mud, rockC, rockN, mountains] = await Promise.all([T('noise.png'), T('ripples.webp'), T('gravel_c.webp', { srgb: true }), T('gravel_n.webp'), T('grain.webp'), T('cirrus.webp', { aniso: 4 }), T('mask_near.webp', { repeat: false, flip: false }), T('mask_far.webp', { repeat: false, flip: false }), T('zones.webp', { repeat: false, flip: false }), T('mud.webp'), T('rock_c.webp', { srgb: true }), T('rock_n.webp'), T('mountains.webp', { repeat: false, max: 0 })]);
+  const white = () => { const t = new THREE.DataTexture(new Uint8Array([255, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t; };
+  const [noise, ripples, gravelC, gravelN, grain, cirrus, maskNear, maskFar, zones, mud, rockC, rockN, mountains] = await Promise.all([T('noise.png'), T('ripples.webp'), T('gravel_c.webp', { srgb: true }), T('gravel_n.webp'), T('grain.webp'), CITY ? A.texture('city/sky.webp', { aniso: 1, max: 0 }) : T('cirrus.webp', { aniso: 4 }), ...(CITY ? [white(), white(), white()] : [T('mask_near.webp', { repeat: false, flip: false }), T('mask_far.webp', { repeat: false, flip: false }), T('zones.webp', { repeat: false, flip: false })]), T('mud.webp'), T('rock_c.webp', { srgb: true }), T('rock_n.webp'), T('mountains.webp', { repeat: false, max: 0 })]);
   for (const m of [maskNear, maskFar, zones]) if (m.flipY) { m.flipY = false; m.needsUpdate = true; }
   const tex = { noise, ripples, gravelC, gravelN, grain, cirrus, maskNear, maskFar, zones, mud, rockC, rockN, mountains };
+  if (CITY) { const P = { repeat: false, flip: false, max: 0, mips: false, aniso: 1 }; tex.plan = await A.texture('city/plan.webp', P); tex.shade = await A.texture('city/shade.webp', P); for (const t of [tex.plan, tex.shade]) { t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; } }
   sunMapUniforms.lrSunMap.value = maskNear; sunMapUniforms.lrSunMapR.value.set(MAPS.near.x0, MAPS.near.z0, 1 / MAPS.near.size, 1 / MAPS.near.size);
 
   const pipeline = (ctx.pipeline = new Pipeline(ctx, noise));
@@ -30,9 +33,9 @@ export default async function init(ctx) {
   sky.buildEnv(ground, 0.90); for (const v of atmosUniforms.atSH.value) v.multiplyScalar(0.90);
   const terrain = (world.terrain = await createTerrain(ctx, tex));
 
-  world.mountains = await createMountains(ctx, tex);
-  world.poles = createPoles(ctx, tex);
-  const scatter = (world.scatter = await createScatter(ctx, world, tex));
+  if (!CITY) world.mountains = await createMountains(ctx, tex);
+  world.poles = CITY ? null : createPoles(ctx, tex);
+  const scatter = (world.scatter = CITY ? { field: { update() {} } } : await createScatter(ctx, world, tex));
   pipeline.beforeRender.push((cam) => { terrain.update(cam); shadows.update(cam, world.shadowFocus.radius > 0 && ctx.combat?.scoped > 0.5 ? world.shadowFocus : null); scatter.field.update(cam); });
   let rt = 0; const near = []; world.update = (dt) => { // which rooms matter: the nearest ones to the camera
     if ((rt -= dt) > 0 || !ctx.sites?.interiors) return; rt = 0.3; const c = ctx.camera.position; near.length = 0; for (const it of ctx.sites.interiors) { const d = Math.hypot((it.min.x + it.max.x) / 2 - c.x, (it.min.y + it.max.y) / 2 - c.y, (it.min.z + it.max.z) / 2 - c.z); it._d = d; if (d < 60 * Math.max(1, ctx.lodScale || 1)) near.push(it); } near.sort((a, b) => a._d - b._d);

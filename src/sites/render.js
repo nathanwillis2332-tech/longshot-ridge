@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { siteMaterial, siteDepthMaterial, loadLayers } from './material.js';
 import { SHADOW_LAYER0 } from '../world/shadows.js';
+import { CITY } from '../core/map.js';
+import { cityMesh } from '../city/render.js';
+import { layers as groundLayers } from '../city/ground.js';
 const COL = { rock: 0xb39a78, wood: 0x6d563d, metal: 0x7d6a58, cloth: 0x4c443b, sand: 0xb09469, rubber: 0x2a2826 };
 const LOD_DIST = [14, 90]; // metres at 50 deg fov; divided by ctx.lodScale through a scope
 
@@ -10,19 +13,29 @@ export class SiteRender {
   constructor(ctx, sites) { this.ctx = ctx; this.sites = sites; this.chunks = []; this.dirty = new Set(); }
   async load() {
     try {
-      const tt = performance.now(); const [buf, layers] = await Promise.all([this.ctx.assets.buffer('sites/sites.dat').then(inflate), loadLayers(this.ctx)]);
-      this.loadMs = performance.now() - tt; this.head = parse(buf); this.texBytes = layers.bytes; this.layersT = layers; this.material = siteMaterial(this.ctx, layers); this.depthMaterial = siteDepthMaterial(this.ctx);
+      const tt = performance.now(); const [buf, layers] = await Promise.all([this.ctx.assets.buffer(CITY ? 'city/props.dat' : 'sites/sites.dat').then(inflate), loadLayers(this.ctx)]);
+      this.loadMs = performance.now() - tt; this.head = parse(buf); this.texBytes = layers.bytes; this.layersT = layers; if (CITY) { groundLayers.tSA.value = layers.a; groundLayers.tSB.value = layers.b; } this.material = siteMaterial(this.ctx, layers); this.depthMaterial = siteDepthMaterial(this.ctx);
     } catch (e) { console.warn('sites: no bake, drawing solids', e?.message || e); return this.fallback(); }
-    const H = this.head; for (const c of this.sites.plan) {
+    const H = this.head; if (CITY) for (const c of this.sites.plan) { const tint = (p, i) => { const k = .86 + .24 * (Math.abs(Math.sin(p.x * 13.1 + p.z * 7.7 + i))); return p.t === 'barrel' ? [k * .8, k * .62, k * .5] : p.t === 'awning' ? [k, k * .95, k * .85] : [k, k, k]; }; H.chunks[c.id] = c.props.map((p, i) => [p.t === 'awning' ? 'awning_065ed' : p.t + (p.v ?? ''), p.x, p.y, p.z, p.yaw, p.sc, 1, 1, ...tint(p, i)]); H.shells[c.id] = [0, 1, 2].map((l) => ({ nt: 0, nv: 0, city: c })); }
+    for (const c of this.sites.plan) {
       const sh = H.shells[c.id]; if (!sh) { this.fallback([c]); continue; } const g = new THREE.Group(); g.position.set(c.x, c.y, c.z); g.rotation.y = c.yaw; g.name = 'site:' + c.id; const list = H.chunks[c.id] || [], tris = [0, 1, 2].map((l) => sh[l].nt + list.reduce((s, it) => s + (H.props[it[0]]?.[l].nt || 0), 0));
-      g.updateMatrixWorld(true); g.matrixAutoUpdate = false; this.ctx.scene.add(g); const e = { id: c.id, site: c.site, g, sh, list, lods: [null, null, null], cast: [null, null, null], castNear: null, tris, s: null, lod: 2, hidden: new Set(), used: 0 }; this.build(e, 2); e.s = e.lods[2].geometry.boundingSphere.clone().applyMatrix4(g.matrixWorld); this.chunks.push(e); }
+      g.updateMatrixWorld(true); g.matrixAutoUpdate = false; this.ctx.scene.add(g); const e = { id: c.id, site: c.site, g, sh, list, lods: [null, null, null], cast: [null, null, null], castNear: null, tris, s: null, floorY: c.floorY, lod: 2, hidden: new Set(), used: 0 }; this.build(e, 2); e.s = e.lods[2].geometry.boundingSphere.clone().applyMatrix4(g.matrixWorld); if (c.floorY != null) { const b = (e.box = new THREE.Box3()), v = new THREE.Vector3(); for (const p of c.props) b.expandByPoint(v.set(c.wx(p.x, p.z), c.floorY, c.wz(p.x, p.z))); b.min.y -= .4; b.max.y += 2.9; e.room = true; if (!c.props.length) e.gone = true; } else if (CITY && (!c.house || c.inner)) e.box = e.lods[2].geometry.boundingBox.clone().applyMatrix4(g.matrixWorld); this.chunks.push(e); }
+    if (CITY) this.block();
     this.byId = new Map(this.chunks.map((e) => [e.id, e])); this.todo = []; for (const l of [1]) for (const e of [...this.chunks].sort((p, q) => p.s.center.z < q.s.center.z ? 1 : -1)) this.todo.push([e, l]);
     this.stats = { chunks: this.chunks.length, tris: this.chunks.map((c) => [c.id, ...c.tris]) };
+  }
+  /** City: the far meshes of all houses in a square of 110 m as one, drawn while none of them is near. */
+  block() {
+    const cells = new Map(); this.blocks = []; for (const e of this.chunks) { if (e.room) continue; const p = e.g.position, k = Math.floor(p.x / 110) + ',' + Math.floor(p.z / 110); (cells.get(k) || cells.set(k, []).get(k)).push(e); }
+    for (const list of cells.values()) { if (list.length < 2) continue; const parts = list.map((e) => [cityMesh(e.sh[2].city, 2).arrays(), e.g.matrixWorld.elements]); let nv = 0, ni = 0; for (const [M] of parts) { nv += M.P.length / 3; ni += M.I.length; }
+      const o = { P: new Float32Array(nv * 3), N: new Int8Array(nv * 4), U: new Float32Array(nv * 2), A: new Uint8Array(nv * 4), C: new Uint8Array(nv * 4), I: nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni) }; let v = 0, q = 0;
+      for (const [M, w] of parts) { const n = M.P.length / 3; o.U.set(M.U, v * 2); o.A.set(M.A, v * 4); o.C.set(M.C, v * 4); for (let i = 0; i < n; i++) { const x = M.P[i * 3], z = M.P[i * 3 + 2], a = M.N[i * 3], c = M.N[i * 3 + 2], j = v + i; o.P[j * 3] = w[0] * x + w[8] * z + w[12]; o.P[j * 3 + 1] = M.P[i * 3 + 1] + w[13]; o.P[j * 3 + 2] = w[2] * x + w[10] * z + w[14]; o.N[j * 4] = w[0] * a + w[8] * c; o.N[j * 4 + 1] = M.N[i * 3 + 1]; o.N[j * 4 + 2] = w[2] * a + w[10] * c; } for (let i = 0; i < M.I.length; i++) o.I[q + i] = M.I[i] + v; v += n; q += M.I.length; }
+      const m = new THREE.Mesh(finish({ o, ranges: {}, ni }), this.material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'block:2'; m.visible = false; this.ctx.scene.add(m); m.updateMatrixWorld(true); this.blocks.push({ m, list }); }
   }
   /** Full detail for a house nearby, a few milliseconds per frame; until it is there the coarser mesh stays up. */
   slice(e) { const J = this.job; if (J && (J.e !== e || J.e.lods[0])) { if (!J.e.lods[0] && this.ctx.time - J.t < 1) return; this.job = null; } if (!this.job) this.job = { e, t: 0, j: begin(this.head, e.sh[0], e.list, 0, e.hidden) }; this.job.t = this.ctx.time; if (!step(this.job.j, 2.5)) return; const g = finish(this.job.j, e.hidden); this.job = null; this.build(e, 0, g); }
   build(e, l, geo) {
-    if (e.lods[l]) return e.lods[l]; const m = new THREE.Mesh(geo || merge(this.head, e.sh[l], e.list, l, e.hidden), e.mat || this.material); m.castShadow = false; m.receiveShadow = true; m.visible = l === e.lod; m.name = e.id + ':' + l; m.matrixAutoUpdate = false; e.g.add(m); m.updateMatrixWorld(true); e.lods[l] = m; if (l) this.caster(e, l); return m;
+    if (e.lods[l]) return e.lods[l]; const m = new THREE.Mesh(geo || merge(this.head, e.sh[l], e.list, l, e.hidden), e.mat || this.material); m.castShadow = false; m.receiveShadow = true; m.visible = l === e.lod; m.name = e.id + ':' + l; m.matrixAutoUpdate = false; e.g.add(m); m.updateMatrixWorld(true); e.lods[l] = m; if (l && !e.room && e.floorY == null) this.caster(e, l); return m;
   }
   /** Shadows come from the coarser meshes (same geometry objects, so a hidden crate leaves its shadow too): cast[1] = LOD 1 for the sharp cascade and, near by, the middle one; cast[2] = LOD 2 for the rest. */
   caster(e, l) { const c = new THREE.Mesh(e.lods[l].geometry, e.mat || this.material); c.customDepthMaterial = e.depth || this.depthMaterial; c.castShadow = true; c.receiveShadow = false; c.matrixAutoUpdate = false; c.name = e.id + ':shadow' + l; e.g.add(c); c.updateMatrixWorld(true); e.cast[l] = c; e.castNear = null; this.layers(e, false); }
@@ -41,11 +54,12 @@ export class SiteRender {
     for (const x of this.dirty) if (!x.updateRanges.length) { drop.call(x); this.dirty.delete(x); } // the blanked ranges are on the GPU
     if (this.todo?.length) { const t0 = performance.now(); do { const [e, l] = this.todo.shift(); this.build(e, l); } while (this.todo.length && performance.now() - t0 < 2.5); }
     const w = this.ctx.camera.matrixWorld.elements, x = w[12], y = w[13], z = w[14], pocket = this.ctx.settings.phone, near = LOD_DIST[0] * (pocket ? .65 : 1), k = Math.max(.25, Math.min(this.ctx.lodScale, pocket ? 6 : 14)) * (this.ctx.settings.lodBias || 1), now = this.ctx.time, sync = this.ctx.freeCam || this.force != null; let budget = 1;
-    for (const c of this.chunks) { if (c.gone) continue; const s = c.s, d = Math.max(0, Math.hypot(s.center.x - x, s.center.y - y, s.center.z - z) - Math.min(s.radius * .8, 9)) / k; let l = c.lod; if (d < near * (l === 0 ? 1.12 : 1)) l = 0; else if (d < LOD_DIST[1] * (l <= 1 ? 1.12 : 1)) l = 1; else l = 2; if (this.force != null) l = this.force;
+    for (const c of this.chunks) { if (c.gone) continue; const s = c.s; let d = Math.max(0, Math.hypot(s.center.x - x, s.center.y - y, s.center.z - z) - Math.min(s.radius * .8, 9)) / k; if (c.box) { const b = c.box; d = Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.y - y, 0, y - b.max.y), Math.max(b.min.z - z, 0, z - b.max.z)) / k; } let l = c.lod; if (d < near * (l === 0 ? 1.12 : 1)) l = 0; else if (d < LOD_DIST[1] * (l <= 1 ? 1.12 : 1)) l = 1; else l = 2; if (c.room) l = d < .6 ? 0 : d < (pocket ? 9 : 22) ? 1 : 2; if (this.force != null) l = this.force;
       if (l === 0) c.used = now; else if (c.lods[0] && now - c.used > 8 && d > near * 2) this.drop(c, 0);                                     // full detail only stays near the player
       if (!c.lods[l]) { if (sync || (l && budget-- > 0)) this.build(c, l); else { if (!l && budget-- > 0) this.slice(c); if (!c.lods[l]) l = c.lods[1] ? 1 : c.lod; } } else if (l === 1 && d < near * 1.5 && !c.lods[0] && budget > 0 && k <= 1.5) { budget--; c.used = now; this.slice(c); }
       this.layers(c, !pocket && d < 40 && l < 2);   // on a phone the wider shadows come from the coarse meshes
-      if (l !== c.lod || !c.lods[l].visible) { c.lod = l; for (let i = 0; i < 3; i++) if (c.lods[i]) c.lods[i].visible = i === l; } }
+      if (l !== c.lod || (!c.lods[l].visible && !(this.blocks && l === 2))) { c.lod = l; for (let i = 0; i < 3; i++) if (c.lods[i]) c.lods[i].visible = i === l; } }
+    if (this.blocks) for (const b of this.blocks) { const far = b.list.every((e) => e.lod === 2 && !e.gone && !e.mat && !e.hidden.size); b.m.visible = far; for (const e of b.list) if (e.lod === 2 && !e.gone) e.lods[2].visible = !far; }
   }
   pouch(k = 1) { const H = this.head; if (H?.props?.pouch) { const m = new THREE.Mesh(merge(H, { nt: 0 }, [['pouch', 0, 0, 0, 0, 1.15, k, k, 1, 1, 1]], 0), this.material); m.castShadow = m.receiveShadow = true; m.name = 'fieldDressing'; return m; }
     this._pg ??= new THREE.BoxGeometry(.2, .07, .14).translate(0, .035, 0); this._pm ??= new THREE.MeshStandardMaterial({ color: 0xa09a80, roughness: .95 }); const m = new THREE.Mesh(this._pg, this._pm); m.castShadow = m.receiveShadow = true; m.name = 'fieldDressing'; return m; }
@@ -71,7 +85,8 @@ function drop() { this.array = new this.array.constructor(0); }
 const tmp = Array.from({ length: 5 }, () => new Uint16Array(0)), tm8 = Array.from({ length: 11 }, () => new Uint8Array(0));
 /** Merging one house at full detail takes tens of milliseconds, so it can be done in slices: begin, step until true, finish. */
 function begin(H, shell, list, l, hidden) {
-  const parts = shell.nt ? [[shell, null]] : []; for (let i = 0; i < list.length; i++) { const it = list[i], p = H.props[it[0]]; if (p && p[l].nt && !hidden?.has(i)) parts.push([p[l], it, i]); } let nv = 0, ni = 0; for (const [h] of parts) { nv += h.nv; ni += h.nt * 3; }
+  const parts = shell.nt ? [[shell, null]] : []; if (shell.city && l === 2) list = []; for (let i = 0; i < list.length; i++) { const it = list[i], p = H.props[it[0]]; if (p && p[l].nt && !hidden?.has(i)) parts.push([p[l], it, i]); } let nv = 0, ni = 0; for (const [h] of parts) { nv += h.nv; ni += h.nt * 3; }
+  if (shell.city) { const M = cityMesh(shell.city, l), a = M.arrays(), n0 = M.n, i0 = a.I.length, V = nv + n0, o = { P: new Float32Array(V * 3), N: new Int8Array(V * 4), U: new Float32Array(V * 2), A: new Uint8Array(V * 4), C: new Uint8Array(V * 4), I: V > 65535 ? new Uint32Array(ni + i0) : new Uint16Array(ni + i0), v: n0, i: i0 }; o.P.set(a.P); o.U.set(a.U); o.A.set(a.A); o.C.set(a.C); o.I.set(a.I); for (let i = 0; i < n0; i++) for (let k = 0; k < 3; k++) o.N[i * 4 + k] = a.N[i * 3 + k]; return { H, parts, k: 0, ni: ni + i0, ranges: M.ranges || {}, o }; }   // houses of the city are made here, not loaded
   return { H, parts, k: 0, ni, ranges: {}, o: { P: new Float32Array(nv * 3), N: new Int8Array(nv * 4), U: new Float32Array(nv * 2), A: new Uint8Array(nv * 4), C: new Uint8Array(nv * 4), I: nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), v: 0, i: 0 } };
 }
 function step(j, ms = 1e9) { const t = performance.now(); while (j.k < j.parts.length) { const [h, it, i] = j.parts[j.k++]; if (it) j.ranges[i] = [j.o.i, h.nt * 3]; put(j.H, h, j.o, it); if (performance.now() - t > ms) return j.k >= j.parts.length; } return true; }
@@ -79,4 +94,4 @@ function finish(j, hidden) {
   const { o, ranges, ni } = j; if (hidden) for (const i of hidden) if (ranges[i]) o.I.fill(0, ranges[i][0], ranges[i][0] + ranges[i][1]); // broken while the merge was running
   const g = new THREE.BufferGeometry(); g.userData = { ranges, n: ni, T: o.I.constructor }; g.setAttribute('position', new THREE.BufferAttribute(o.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(o.N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(o.U, 2)); g.setAttribute('aMat', new THREE.BufferAttribute(o.A, 4, false)); g.setAttribute('aTint', new THREE.BufferAttribute(o.C, 4, true)); g.setIndex(new THREE.BufferAttribute(o.I, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); for (const k in g.attributes) g.attributes[k].onUpload(drop); g.index.onUpload(drop); return g;
 }
-function merge(H, shell, list, l, hidden) { const j = begin(H, shell, list, l, hidden); step(j); return finish(j); }
+function merge(H, shell, list, l, hidden) { const j = begin(H, shell, list, l, hidden); step(j); return finish(j, hidden); }

@@ -10,7 +10,7 @@ import { Health } from './health.js';
 import { STARTS } from '../core/settings.js';
 import { fallbackHuman, fallbackRifle } from './fallback.js';
 const lazy = import.meta.glob('../human/animator.js');   // tolerates the file not existing yet
-const START = { x: 0, z: 26, yaw: Math.PI, pitch: T.cam.pitch * Math.PI / 180 };   // the ridge; other places to begin are in core/settings.js
+const START = { x: STARTS.ridge.x, z: STARTS.ridge.z, yaw: Math.PI, pitch: T.cam.pitch * Math.PI / 180 };   // the ridge; other places to begin are in core/settings.js
 
 export default async function init(ctx) {
   const rng = makeRng((+(ctx.params?.get('seed') || 0) || Date.now()) ^ 0x51f1);

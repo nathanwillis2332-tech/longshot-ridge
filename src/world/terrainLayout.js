@@ -2,6 +2,7 @@
 import { heightAt, roadDist, roadZ, roadDzDx } from './height.js';
 import { groundAt } from './ground.js';
 import { smoothstep } from '../core/noise.js';
+import { CITY } from '../core/map.js';
 
 export const MAPS = { near: { x0: -640, z0: -1060, size: 1280 }, far: { x0: -4096, z0: -7400, size: 8192 } };
 export const STRIP_X = 470, STRIP_W = 15;             // finely tessellated road ribbon: |x| < STRIP_X, |rd| < STRIP_W
@@ -24,6 +25,7 @@ export function terrainChunks() {
 // ribbon columns: dense across the ruts
 export const COLS = (() => { const h = [0, 0.25, 0.45, 0.6, 0.73, 0.86, 0.99, 1.12, 1.3, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6, 3.95, 4.3, 4.65, 5.0, 5.5, 6.2, 7, 8, 9.2, 10.6, 12.2, 13.6, STRIP_W], o = []; for (let i = h.length - 1; i > 0; i--) o.push(-h[i]); for (const v of h) o.push(v); return o; })();
 export function stripChunks() {
+  if (CITY) return [];
   const out = [], n = 12, L = 2 * STRIP_X / n, nz = 160;
   for (let k = 0; k < n; k++) { const x0 = -STRIP_X + k * L; out.push({ strip: true, x0, z0: 0, nx: COLS.length - 1, nz, sp: 0.5, eps: 0.12, point(i, j, o) { const x = x0 + L * j / nz, d = roadDzDx(x), l = Math.hypot(1, d), r = COLS[i]; o.x = x - r * d / l; o.z = roadZ(x) + r / l; } }); }
   return out;
@@ -34,5 +36,5 @@ export function chunkHeight(c, x, z, forNormal) {
   if (c.sp >= 16) { // prefilter so distant dunes do not alias
     const r = c.sp * 0.35; let s = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) s += groundAt(x + i * r, z + j * r); let h = s / 9; const D = Math.hypot(x, z); if (D > 7000) h -= (D - 7000) * 0.0025; return h;
   }
-  let h = groundAt(x, z); if (!forNormal && Math.abs(x) < STRIP_X - 1) { const a = Math.abs(roadDist(x, z)), w = STRIP_W - 1.6 - c.sp; if (a < w) h -= 0.6 * smoothstep(w, w - 3, a); } return h;
+  let h = groundAt(x, z); if (!forNormal && !CITY && Math.abs(x) < STRIP_X - 1) { const a = Math.abs(roadDist(x, z)), w = STRIP_W - 1.6 - c.sp; if (a < w) h -= 0.6 * smoothstep(w, w - 3, a); } return h;
 }

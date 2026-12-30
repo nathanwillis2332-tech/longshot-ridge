@@ -17,7 +17,7 @@ export default async function init(ctx) {
   const layout = () => {
     convoy.rng = makeRng(seed); convoy.reset();
     if (show) list.forEach((t, i) => { const x = (i - 2) * 3.7, z = 20; pos.set(x, heightAt(x, z) + 0.02, z); q.setFromAxisAngle(Y, 0); let y = -1e9; for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) y = Math.max(y, heightAt(x + a * 0.7, z + b * t.spec.zf)); pos.y = y; t.reset(pos, q, 0); t.engineOn = false; });
-    else list.forEach((t, i) => { const x = START_X + SPACING * i; roadPoint(x, rp); q.setFromAxisAngle(Y, Math.atan2(-rp.tx, -rp.tz)); pos.set(x, rp.y + 0.03, rp.z); t.reset(pos, q, CRUISE); });
+    else list.forEach((t, i) => { const x = START_X + SPACING * i; roadPoint(x, rp); q.setFromAxisAngle(Y, Math.atan2(-rp.tx, -rp.tz)); pos.set(rp.x, rp.y + 0.03, rp.z); t.reset(pos, q, CRUISE); });
   };
   layout();
   P.preStep.add((dt) => { convoy.step(dt); for (const t of list) t.pre(dt); }); P.postStep.add((dt) => { for (const t of list) t.post(dt); });

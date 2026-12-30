@@ -1,6 +1,7 @@
 // Scripted player for playtests (?bot=1). It only touches ctx.input, the same state the mouse and keyboard write to.
 import * as THREE from 'three';
 import { T } from './tuning.js';
+import { CITY } from '../core/map.js';
 import { flyTo } from './ballistics.js';
 import { heightAt, roadZ, raycastTerrain } from '../world/height.js';
 import { clamp, damp } from '../core/noise.js';
@@ -18,7 +19,7 @@ export class Autopilot {
   steer(yaw, pitch, dt, rate = 7) { const P = this.ctx.player, s = T.lookScale * P.hands.lookScale * this.c.lookScale, k = 1 - Math.exp(-rate * dt), ey = angDiff(yaw, P.yaw), ep = pitch - P.pitch, m = 1.1 * dt; this.ctx.input.dx += clamp(-ey * k, -m, m) / s; this.ctx.input.dy += clamp(-ep * k, -m, m) / s; return Math.hypot(ey, ep); }
   sees(p) { const e = this.ctx.player.eye; _b.copy(p).sub(e); const L = _b.length(); _b.multiplyScalar(1 / L); if (raycastTerrain(e, _b, L - 1.5) >= 0) return false; const S = this.ctx.solids; return !S || !S.raycast(e, _b, L - 0.35, true).some((h) => !(h.pass > 0.2)); }
   findSpot() { // a place near the lip from which a prone eye sees the whole stretch of road
-    let best = { x: 0, z: 1, s: -1 }; const eye = new THREE.Vector3(), p = new THREE.Vector3(); for (let x = -24; x <= 24; x += 4) for (let z = 6; z >= -4; z -= 1) { const ez = z - T.eyeF.prone; eye.set(x, heightAt(x, ez) * 0.7 + heightAt(x, z) * 0.3 + T.eye.prone, ez); let s = 0; for (let tx = -150; tx <= 180; tx += 30) { p.set(tx, heightAt(tx, roadZ(tx)) + 0.7, roadZ(tx)); _b.copy(p).sub(eye); const L = _b.length(); _b.multiplyScalar(1 / L); if (raycastTerrain(eye, _b, L - 2) < 0) s += 1; } s -= Math.abs(x) * 0.02; if (s > best.s) best = { x, z, s }; } return best; }
+    if (CITY) return { x: 2.2, z: -24.7 }; let best = { x: 0, z: 1, s: -1 }; const eye = new THREE.Vector3(), p = new THREE.Vector3(); for (let x = -24; x <= 24; x += 4) for (let z = 6; z >= -4; z -= 1) { const ez = z - T.eyeF.prone; eye.set(x, heightAt(x, ez) * 0.7 + heightAt(x, z) * 0.3 + T.eye.prone, ez); let s = 0; for (let tx = -150; tx <= 180; tx += 30) { p.set(tx, heightAt(tx, roadZ(tx)) + 0.7, roadZ(tx)); _b.copy(p).sub(eye); const L = _b.length(); _b.multiplyScalar(1 / L); if (raycastTerrain(eye, _b, L - 2) < 0) s += 1; } s -= Math.abs(x) * 0.02; if (s > best.s) best = { x, z, s }; } return best; }
   aimPoint(e, out) { const b = e.human?.rig?.bones || e.rig?.bones, n = b?.upperChest || b?.chest; if (n) { n.updateWorldMatrix(true, false); return n.getWorldPosition(out); } return out.copy(e.pos).setY(e.pos.y + 1.15); }
   alive() { const E = this.ctx.enemies; if (E?.list?.length) return E.list.filter((e) => e.alive); if (!this.dummy) this.makeDummies(); return this.dummy.filter((d) => d.alive); }
   makeDummies() { // stand-in targets when the enemies module is missing: a few still, a few walking

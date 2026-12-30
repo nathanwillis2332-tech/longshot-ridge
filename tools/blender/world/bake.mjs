@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import zlib from 'node:zlib'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { heightAt, gravelAt, roadDist, roadZ, roadDzDx } from '../../../src/world/height.js'; import { groundAt } from '../../../src/world/ground.js'; import { wadiMask, wadiDist, trailAt, SITES } from '../../../src/world/layout.js'; import { smoothstep, noise2, fbm } from '../../../src/core/noise.js';
 import { MAPS, terrainChunks, stripChunks, chunkHeight } from '../../../src/world/terrainLayout.js';
-const out = path.resolve(import.meta.dirname, '../../../public/assets/world'), what = process.argv[2] || 'all', S = [-0.82, 0.31, 0.44], hl = Math.hypot(S[0], S[2]), TAN = S[1] / hl, DX = S[0] / hl, DZ = S[2] / hl;
+const out = path.resolve(import.meta.dirname, '../../../public/assets/' + (process.env.MAP === 'city' ? 'city' : 'world')), what = process.argv[2] || 'all', S = [-0.82, 0.31, 0.44], hl = Math.hypot(S[0], S[2]), TAN = S[1] / hl, DX = S[0] / hl, DZ = S[2] / hl;
 function map(name, R) {
   const n = 2048, s = R.size / n, H = new Float32Array(n * n), t0 = Date.now(); let lo = 1e9, hi = -1e9;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = groundAt(R.x0 + (i + 0.5) * s, R.z0 + (j + 0.5) * s); H[j * n + i] = h; if (h < lo) lo = h; if (h > hi) hi = h; }

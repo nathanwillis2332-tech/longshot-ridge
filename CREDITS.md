@@ -18,6 +18,21 @@ CC0 means public domain: free for any use, no credit required. Credit is given a
 | Hessian 230 | colormass, Rico Cilliers | sacks, awnings, cloth | https://polyhaven.com/a/hessian_230 |
 | Dry Ground Rocks | Rob Tuytel | gravel on the road and in the wadi | https://polyhaven.com/a/dry_ground_rocks |
 
+### City map
+
+| Scan | Made by | Used for | Source |
+|---|---|---|---|
+| Yellow Plaster | Rob Tuytel | painted house fronts | https://polyhaven.com/a/yellow_plaster |
+| Red Brick Plaster Patch 02 | Rob Tuytel | brick houses, places where plaster has fallen off | https://polyhaven.com/a/red_brick_plaster_patch_02 |
+| Asphalt 02 | Rob Tuytel | roads | https://polyhaven.com/a/asphalt_02 |
+| White Sandstone Blocks 02 | Rob Tuytel | stone houses, quay walls, stairs | https://polyhaven.com/a/white_sandstone_blocks_02 |
+| Clay Roof Tiles 03 | Amal Kumar | red roofs | https://polyhaven.com/a/clay_roof_tiles_03 |
+| Grey Roof Tiles 02 | Rob Tuytel | slate roofs | https://polyhaven.com/a/grey_roof_tiles_02 |
+| Concrete Pavement | Charlotte Baglioni | pavements | https://polyhaven.com/a/concrete_pavement |
+| Painted Metal Shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni | shop shutters | https://polyhaven.com/a/painted_metal_shutter |
+| Square Cobblestone | Sơn Nguyễn | old streets | https://polyhaven.com/a/square_cobblestone |
+| Scythian Tombs (Pure Sky) | Jarod Guest, Sergej Majboroda | the sky over the city | https://polyhaven.com/a/scythian_tombs_puresky |
+
 ## Characters and animals
 
 The six people, the camel and the donkey were generated for this game with Higgsfield from the owner's account, then cleaned up, rigged and fitted with levels of detail in Blender.

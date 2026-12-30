@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CITY } from './core/map.js';
 import { Events } from './core/events.js';
 import { makeSettings } from './core/settings.js';
 import { Wind } from './core/wind.js';
@@ -54,7 +55,7 @@ async function boot() {
   ctx.physics = await createPhysics(ctx); ctx.solids = new Solids(ctx); ctx.nav = new Nav(ctx);
   const only = q.get('mods')?.split(','), skip = q.get('skip')?.split(',') || [];
   for (const [name, load] of MODULES) {
-    if ((only && !only.includes(name)) || skip.includes(name)) continue;
+    if ((only && !only.includes(name)) || skip.includes(name) || (CITY && name === 'animals')) continue;
     const t0 = performance.now(); const m = await load(); ctx.mods[name] = await m.default(ctx); ctx[name] ??= ctx.mods[name]; ctx.events.emit('boot:progress', { name }); prog(0.6 + 0.4 * ++nMod / MODULES.length); await new Promise((r) => setTimeout(r)); if (q.has('log')) console.log('init', name, (performance.now() - t0) | 0, 'ms');
   }
   if (!ctx.pipeline) { ctx.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0xb59a70, 2), new THREE.DirectionalLight(0xffffff, 3)); ctx.scene.background = new THREE.Color(0x9db7d8); }

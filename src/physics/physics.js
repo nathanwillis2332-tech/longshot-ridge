@@ -1,3 +1,4 @@
+import { CITY } from '../core/map.js';
 import initJolt from 'jolt-physics/wasm-compat';
 import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
@@ -7,7 +8,7 @@ const PAIRS = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 1], [1, 2], [1, 3], [2, 2], [
 
 export async function createPhysics(ctx) {
   const Jolt = await initJolt();
-  const N = 5, s = new Jolt.JoltSettings(); s.mMaxWorkerThreads = 0; s.mMaxBodies = 4096; s.mMaxBodyPairs = 8192; s.mMaxContactConstraints = 4096;
+  const N = 5, s = new Jolt.JoltSettings(); s.mMaxWorkerThreads = 0; s.mMaxBodies = CITY ? 10240 : 4096; s.mMaxBodyPairs = 8192; s.mMaxContactConstraints = 4096;
   const pair = new Jolt.ObjectLayerPairFilterTable(N); for (const [a, b] of PAIRS) pair.EnableCollision(a, b);
   const bp = new Jolt.BroadPhaseLayerInterfaceTable(N, 2), S = new Jolt.BroadPhaseLayer(0), M = new Jolt.BroadPhaseLayer(1);
   bp.MapObjectToBroadPhaseLayer(0, S); for (let i = 1; i < N; i++) bp.MapObjectToBroadPhaseLayer(i, M);
@@ -81,9 +82,10 @@ export async function createPhysics(ctx) {
   };
   const _q = new THREE.Quaternion();
   // Road strip at 0.5 m resolution now; the rest of the walkable map is filled in one tile per update.
-  for (let i = -3; i <= 3; i++) P.heightTile(i * 128, -430, 128, 256);
+  // (In the city that strip is Long Street, running north.)
+  const first = CITY ? (x, z) => x === 64 && z > -700 && z < -100 : () => false; if (!CITY) for (let i = -3; i <= 3; i++) P.heightTile(i * 128, -430, 128, 256);
   P.queue = [];
-  for (const z of [-46, -174, -302, -558, -686, -814, 82]) for (let i = 0; i < 8; i++) { const x = (i - 3.5) * 128, near = z > -200 && Math.abs(x) < 130; P.queue.push({ x, z, n: near ? 128 : 96, d: Math.hypot(x, z) }); }
+  for (const z of [-46, -174, -302, ...(CITY ? [-430] : []), -558, -686, -814, 82]) for (let i = 0; i < 8; i++) { const x = (i - 3.5) * 128, near = (z > -200 && Math.abs(x) < 130) || (CITY && z === -302); if (first(x, z)) P.heightTile(x, z, 128, z === -302 ? 256 : 128); else P.queue.push({ x, z, n: near ? 128 : 96, d: Math.hypot(x, z) }); }
   P.queue.sort((a, b) => a.d - b.d); for (let i = 0; i < 4; i++) { const t = P.queue.shift(); P.heightTile(t.x, t.z, 128, t.n); }
   return P;
 }

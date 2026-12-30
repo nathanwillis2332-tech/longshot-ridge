@@ -2,10 +2,11 @@
 // brick with a broken edge, sand dust, baked ambient occlusion, wind sway. World adds shadows and haze through its chunk patches.
 import * as THREE from 'three';
 import { assetUrl } from '../core/assets.js';
-export const LAYERS = ['plaster', 'brick', 'dirt', 'stone', 'concrete', 'wood', 'metal', 'alu', 'cloth', 'bark', 'reed', 'rug'];
-const TILE = [2, 1.44, 2, 2.4, 2, .8, 1, 2, .28, 1, .8, 1];
+import { CITY } from '../core/map.js';
+export const LAYERS = ['plaster', 'brick', 'dirt', 'stone', 'concrete', 'wood', 'metal', 'alu', 'cloth', 'bark', 'reed', 'rug', ...(CITY ? [null, null, null, null, '../city/plaster', '../city/brick', '../city/asphalt', '../city/stone', '../city/roof', '../city/slate', '../city/paving', '../city/shutter', '../city/cobble', null] : [])];   // the city adds its own surfaces from 16 on; 25 is window glass, made in the shader
+const TILE = [2, 1.44, 2, 2.4, 2, .8, 1, 2, .28, 1, .8, 1, ...(CITY ? [1, 1, 1, 1, 2, 1.5, 3, 2, 2.6, 1.5, 1.8, 2, 2, 1] : [])];
 
-const BIG = [0, 1, 2, 3, 4, 5, 6, 7, 11], SMALL = [8, 9, 10];            // cloth, bark and reed repeat over short distances: half size is enough
+const BIG = [0, 1, 2, 3, 4, 5, 6, 7, 11, ...(CITY ? [16, 17, 18, 19, 20, 21, 22, 23, 24] : [])], SMALL = [8, 9, 10];            // cloth, bark and reed repeat over short distances: half size is enough
 
 /** Streams the layers one by one straight into GPU arrays (colour + height RGBA8, normal RG8), so no full copy ever sits in memory. */
 export async function loadLayers(ctx) {
@@ -14,7 +15,7 @@ export async function loadLayers(ctx) {
   const T = { a: mk(S, BIG.length, 0), b: mk(S, BIG.length, 1), a2: mk(S >> 1, SMALL.length, 0), b2: mk(S >> 1, SMALL.length, 1) }; T.bytes = Math.round(bytes);
   const put = (t, layer, s, d, rg) => { const st = r.state, h = r.properties.get(t).__webglTexture; st.bindTexture(gl.TEXTURE_2D_ARRAY, h); for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_ALIGNMENT, 1]]) st.pixelStorei ? st.pixelStorei(k, v) : gl.pixelStorei(k, v); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, s, s, 1, rg ? gl.RG : gl.RGBA, gl.UNSIGNED_BYTE, d); };
   const get = async (f) => { const q = await fetch(assetUrl('sites/' + f)); if (!q.ok) throw new Error(f + ' ' + q.status); return q.blob(); }, bm = (b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const blobs = await Promise.all(LAYERS.map((l) => Promise.all([get(l + '_c.webp'), get(l + '_n.webp')]))); const cv = document.createElement('canvas'); let g = null;
+  const blobs = await Promise.all(LAYERS.map((l) => l && Promise.all([get(l + '_c.webp'), get(l + '_n.webp')]))); const cv = document.createElement('canvas'); let g = null;
   for (const [L, s, ta, tb] of [[BIG, S, T.a, T.b], [SMALL, S >> 1, T.a2, T.b2]]) { const N = s * s, A = new Uint8Array(N * 4), B = new Uint8Array(N * 2); cv.width = s; cv.height = s * 4; g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
     for (let k = 0; k < L.length; k++) { const c = await bm(blobs[L[k]][0]), m = await bm(blobs[L[k]][1]); g.drawImage(c, 0, 0, s, s); g.drawImage(m, 0, s, s, s * 3); c.close(); m.close(); blobs[L[k]] = null; const d = g.getImageData(0, 0, s, s * 4).data;
       for (let i = 0; i < N; i++) { const q = i * 4; A[q] = d[q]; A[q + 1] = d[q + 1]; A[q + 2] = d[q + 2]; A[q + 3] = d[q + 12 * N]; B[i * 2] = d[q + 4 * N]; B[i * 2 + 1] = d[q + 8 * N]; } put(ta, k, s, A, 0); put(tb, k, s, B, 1); } }
@@ -34,10 +35,11 @@ const SWAY = /* glsl */`
     float a = sin(atTime * 1.35 + q.x * 0.55 + q.z * 0.43) * 0.6 + sin(atTime * 2.9 + q.x * 1.7 - q.z * 1.3) * 0.3 + sin(atTime * 6.1 + q.x * 5.0 + q.y * 4.0) * 0.12; float s = min(1.4, 0.18 + v * 0.13);
     vec3 off = d * (a * 0.30 + 0.16) * s * k; off.y += (sin(atTime * 2.3 + q.x * 2.1 + q.z) * 0.10 - 0.05 * a) * s * k; return p + transpose(mat3(mm)) * off; }
 `;
+const IDX = CITY ? 'L == 11 ? 8 : L >= 16 ? L - 7 : L' : 'L == 11 ? 8 : L';
 export function siteDepthMaterial(ctx, H = null) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.name = 'siteDepth'; m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY).replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vCut = (aMat.x == 34.0 || aMat.x == 2.0) ? aMat.y : (aMat.x == 8.0 && aMat.y > 253.0) ? 255.0 : 0.0;').replace('void main() {', 'varying float vCut;\nvoid main() {'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vCut;\nvoid main() { if (vCut > 1.0) discard;'); if (H) { Object.assign(s.uniforms, H); s.vertexShader = s.vertexShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;').replace('vCut = (', 'vHp = position; vCut = ('); s.fragmentShader = s.fragmentShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;' + RUIN).replace('if (vCut > 1.0) discard;', 'if (vCut > 1.0 || ruinAt(vHp) < 1.0) discard;'); } }; m.customProgramCacheKey = () => 'siteDepth5' + (H ? 'H' : ''); return m; }
 
 export function siteMaterial(ctx, T, H = null) {
-  const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; const lean = low || ctx.settings.phone; if (low) m.defines = { ...m.defines, SITE_LOW: 1 }; if (lean) m.defines = { ...m.defines, SITE_LEAN: 1 };
+  const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; const lean = low || ctx.settings.phone; if (low) m.defines = { ...m.defines, SITE_LOW: 1 }; if (lean) m.defines = { ...m.defines, SITE_LEAN: 1 }; if (CITY) m.defines = { ...m.defines, SITE_CITY: 1 };
   m.customProgramCacheKey = () => 'site18' + (low ? 'L' : lean ? 'P' : '') + (H ? 'H' : ''); if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + 'flat varying int vLay; varying vec3 vLp, vLn, vTint; varying vec2 vSuv; varying vec3 vMk;\n#ifdef USE_INSTANCING\nflat varying mat3 vIm;\n#endif')
@@ -51,10 +53,10 @@ export function siteMaterial(ctx, T, H = null) {
       ${RUIN}
       #endif
       uniform highp sampler2DArray tSA, tSB, tSC, tSD;
-      vec4 siTA(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return L >= 8 && L < 11 ? textureGrad(tSC, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSA, vec3(u, float(L == 11 ? 8 : L)), dx, dy); }
-      vec2 siTB(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return (L >= 8 && L < 11 ? textureGrad(tSD, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSB, vec3(u, float(L == 11 ? 8 : L)), dx, dy)).xy * 2.0 - 1.0; }
-      const float SITE_TILE[12] = float[12](${TILE.map((v) => (1 / v).toFixed(5)).join(', ')});
-      const float SITE_ALB[12] = float[12](0.74, 0.76, 0.80, 0.62, 0.66, 0.80, 0.95, 0.60, 0.74, 0.74, 0.78, 0.85); // sunlit walls get three times the light of the ground
+      vec4 siTA(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return L >= 8 && L < 11 ? textureGrad(tSC, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSA, vec3(u, float(${IDX})), dx, dy); }
+      vec2 siTB(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return (L >= 8 && L < 11 ? textureGrad(tSD, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSB, vec3(u, float(${IDX})), dx, dy)).xy * 2.0 - 1.0; }
+      const float SITE_TILE[${LAYERS.length}] = float[${LAYERS.length}](${TILE.map((v) => (1 / v).toFixed(5)).join(', ')});
+      const float SITE_ALB[${LAYERS.length}] = float[${LAYERS.length}](0.74, 0.76, 0.80, 0.62, 0.66, 0.80, 0.95, 0.60, 0.74, 0.74, 0.78, 0.85${CITY ? ', 1.0, 1.0, 1.0, 1.0, 0.80, 0.95, 1.0, 0.86, 1.0, 1.0, 1.0, 0.9, 1.0, 1.0' : ''}); // sunlit walls get three times the light of the ground
       float siH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float siV(highp vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(siH(i), siH(i + vec3(1, 0, 0)), f.x), mix(siH(i + vec3(0, 1, 0)), siH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(siH(i + vec3(0, 0, 1)), siH(i + vec3(1, 0, 1)), f.x), mix(siH(i + vec3(0, 1, 1)), siH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
       vec3 siN; float siR, siM, siAO;
@@ -66,13 +68,21 @@ export function siteMaterial(ctx, T, H = null) {
         if (w.z > 0.0) { highp vec2 u = P.xy; vec2 t = siTB(u, L, dx.xy, dy.xy); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.xy * 5.3, dy.xy * 5.3); r.c += w.z * siTA(u, L, dx.xy, dy.xy); r.p += w.z * vec3(t.x, t.y, 0.0); }
         return r; }`)
     .replace('#include <map_fragment>', /* glsl */`{
-      int L = vLay & 15, pt = vLay >> 6; bool tri = (vLay & 32) != 0, inn = (vLay & 16) != 0; vec3 n = normalize(vLn); highp vec3 dx = dFdx(vLp), dy = dFdy(vLp); highp vec2 ux = dFdx(vSuv), uy = dFdy(vSuv);
+      int L = vLay & 15, pt = vLay >> 6;
+      #ifdef SITE_CITY
+        if (pt == 1) L += 16; pt = 0; float smk = 0.0; if (L == 26) { smk = 1.0; float ex = abs(vSuv.x - 0.5) * 2.0, cv = (1.0 - vSuv.y) * (1.0 - smoothstep(0.45 + 0.3 * vSuv.y, 1.0, ex)) * 1.75 + 0.30 * (siV(vLp * vec3(3.1, 1.2, 3.1)) - 0.5); highp vec3 g3 = fract(vec3(gl_FragCoord.xyx) * 0.1031); g3 += dot(g3, g3.yzx + 33.33); if (cv < mix(0.08 + 0.84 * fract((g3.x + g3.y) * g3.z), 0.42, smoothstep(0.004, 0.016, fwidth(vSuv.y)))) discard; L = 16; }
+      #endif
+      bool tri = (vLay & 32) != 0, inn = (vLay & 16) != 0; vec3 n = normalize(vLn); highp vec3 dx = dFdx(vLp), dy = dFdy(vLp); highp vec2 ux = dFdx(vSuv), uy = dFdy(vSuv);
       float foot = max(length(dx), length(dy)); float dk = 0.55 * (1.0 - smoothstep(0.0009, 0.0034, foot)); Srf a; float rough = 0.94, metal = 0.0;
       #ifdef SITE_LOW
         dk = 0.0;
       #endif
       if (tri) a = siTri(L, vLp, dx, dy, n, dk);
       else { a.c = siTA(vSuv, L, ux, uy); vec2 t = siTB(vSuv, L, ux, uy); vec3 q1 = cross(dy, n), q0 = cross(n, dx), Tn = q1 * ux.x + q0 * uy.x, Bn = q1 * ux.y + q0 * uy.y; float sc = 1.0 / sqrt(max(max(dot(Tn, Tn), dot(Bn, Bn)), 1e-20)); a.p = (Tn * t.x + Bn * t.y) * sc; }
+      #ifdef SITE_CITY
+      if (L != 25) { float fr = smoothstep(0.012, 0.075, foot) * (L == 17 || L == 6 ? 0.85 : 0.6); if (fr > 0.0) { vec3 av = L >= 8 && L < 11 ? textureLod(tSC, vec3(0.5, 0.5, float(L - 8)), 9.0).rgb : textureLod(tSA, vec3(0.5, 0.5, float(${IDX})), 9.0).rgb; a.c.rgb = mix(a.c.rgb, av * (0.82 + 0.36 * siV(vLp * 0.35)), fr); } } // far away the same few square metres over and over look like wallpaper
+      if (smk > 0.5) a.c.rgb = vec3(0.045, 0.040, 0.036);
+      #endif
       vec3 alb = a.c.rgb; vec3 Mk = clamp(vMk, 0.0, 1.0);
       #ifdef SITE_HOLES
         float ru = ruinAt(vLp); if (ru < 1.0) discard; float rn = siV(vLp * 9.0) * 0.5; Mk.x = max(Mk.x, 1.0 - smoothstep(1.03, 1.30, ru - rn * 0.45)); float soot = 1.0 - smoothstep(1.0, 1.9, ru - rn * 0.5);
@@ -81,13 +91,13 @@ export function siteMaterial(ctx, T, H = null) {
       float gl = 0.0, wst = 0.0, wfo = 0.0, wlo = 0.5;
       float h0 = a.c.a;
       #ifndef USE_INSTANCING
-      if ((L == 0 || L == 1 || L == 4) && !inn && abs(n.y) < 0.6) {      // weather on outside walls: runs of rain and dust from the top, a scoured and splashed foot, broad patches of older and newer render
+      if ((L == 0 || L == 1 || L == 4 || L == 16 || L == 17) && !inn && abs(n.y) < 0.6) {      // weather on outside walls: runs of rain and dust from the top, a scoured and splashed foot, broad patches of older and newer render
         highp vec3 q = vLp; bool sx = abs(n.x) > abs(n.z); float al = sx ? q.z + 31.0 : q.x, sd = sx ? 5.0 * sign(n.x) : 11.0 * sign(n.z); wlo = siV(vec3(al * 0.55 + 7.0, q.y * 0.7, sd)); float r1 = siV(vec3(al * 4.6, q.y * 0.42, sd)), r2 = h0;
         #ifndef SITE_LEAN
         wlo = 0.65 * wlo + 0.35 * siV(vec3(al * 1.9, q.y * 2.1, sd + 3.0)); r2 = siV(vec3(al * 17.0, q.y * 0.9, sd + 9.0));
         #endif
         float yy = q.y > 3.1 ? q.y - 3.0 : q.y;
-        wst = smoothstep(0.50, 0.86, r1 * 0.55 + r2 * 0.45 + 0.16 * (wlo - 0.5) + 0.10 * (h0 - 0.5)) * smoothstep(0.2, 1.6, yy); wfo = 1.0 - smoothstep(0.05, 0.62 + 0.5 * (r1 - 0.5), q.y); if (L == 0) Mk.x = clamp(Mk.x + wfo * (0.62 * smoothstep(0.42, 0.72, siV(q * vec3(2.3, 3.1, 2.3)) * 0.7 + r2 * 0.3)) + 0.30 * smoothstep(0.62, 0.82, wlo), 0.0, 1.0); }
+        wst = smoothstep(0.50, 0.86, r1 * 0.55 + r2 * 0.45 + 0.16 * (wlo - 0.5) + 0.10 * (h0 - 0.5)) * smoothstep(0.2, 1.6, yy); wfo = 1.0 - smoothstep(0.05, 0.62 + 0.5 * (r1 - 0.5), q.y); if (L == 0 || L == 16) Mk.x = clamp(Mk.x + wfo * (0.62 * smoothstep(0.42, 0.72, siV(q * vec3(2.3, 3.1, 2.3)) * 0.7 + r2 * 0.3)) + 0.30 * smoothstep(0.62, 0.82, wlo), 0.0, 1.0); }
       #endif
       vec3 tint = vTint; vec3 bare = vec3(dot(vTint, vec3(0.3333)) * 0.92);
       if (pt > 0) {                                                      // limewash and oil paint: a coloured band to chest height, worn at the foot, on corners and in patches
@@ -95,10 +105,10 @@ export function siteMaterial(ctx, T, H = null) {
         float cov = smoothstep(0.30, 0.52, n1 * 0.75 + n2 * 0.18 + (h - 0.5) * 0.35 + (inn ? 0.02 : -0.10) + 0.22 * smoothstep(0.05, 0.60, y) - 0.6 * Mk.x), ed = y + (n2 - 0.5) * 0.014, band = pt < 3 ? 1.0 - smoothstep(1.105, 1.115, ed) : 0.0, line = pt < 3 ? smoothstep(1.105, 1.112, ed) * (1.0 - smoothstep(1.140, 1.148, ed)) : 0.0;
         vec3 wash = pt == 2 ? vec3(0.555, 0.505, 0.415) : vec3(0.56, 0.535, 0.475), dado = pt == 1 ? vec3(0.205, 0.265, 0.250) : vec3(0.215, 0.240, 0.258); vec3 P = mix(wash, dado, band); P = mix(P, dado * 0.42, line); P *= 0.80 + 0.34 * h + 0.10 * (n1 - 0.5); P *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.30, y)); float st = smoothstep(0.50, 0.82, siV(vec3(q.x * 5.0 + q.z * 5.0, q.y * 0.55, q.x - q.z))); P *= 1.0 - (inn ? 0.10 : 0.20) * st; P = mix(P, vec3(0.40, 0.33, 0.245), 0.16 + 0.12 * n1); // rain runs and years of dust
         alb = mix(alb, P, cov * 0.92); a.p *= 1.0 - 0.35 * cov * band; gl = cov * band; tint = mix(bare, vTint, cov); }                 // where the paint is gone the mud keeps its own colour
-      if (L == 0 && Mk.x > 0.02) {                                       // plaster broken away: brick below, sharp crumbling edge
-        Srf b = siTri(1, vLp, dx, dy, n, dk); float e = Mk.x + (0.5 - h) * 0.30 + (b.c.a - 0.5) * 0.10; float wd = max(0.035, fwidth(vMk.x) * 1.5); float k = smoothstep(0.5 - wd, 0.5 + wd, e); float lip = smoothstep(0.30, 0.5, e) * (1.0 - k), sh = k * (1.0 - smoothstep(0.52, 0.80, e));
+      if ((L == 0 || L == 16) && Mk.x > 0.02) {                                       // plaster broken away: brick below, sharp crumbling edge
+        Srf b = siTri(L == 16 ? 17 : 1, vLp, dx, dy, n, dk); float e = Mk.x + (0.5 - h) * 0.30 + (b.c.a - 0.5) * 0.10; float wd = max(0.035, fwidth(vMk.x) * 1.5); float k = smoothstep(0.5 - wd, 0.5 + wd, e); float lip = smoothstep(0.30, 0.5, e) * (1.0 - k), sh = k * (1.0 - smoothstep(0.52, 0.80, e));
         alb = mix(alb * (1.0 + 0.10 * lip), b.c.rgb * (1.0 - 0.38 * sh), k); if (pt > 0) tint = mix(tint, bare, k); a.p = mix(a.p, b.p, k); h = mix(h, b.c.a, k); ao *= 1.0 - 0.30 * sh; }
-      else if (L != 0 && L != 2 && Mk.x > 0.02) alb *= 1.0 - 0.35 * Mk.x;
+      else if (L != 0 && L != 2 && L < 25 && Mk.x > 0.02) alb *= 1.0 - 0.35 * Mk.x;
       alb *= clamp(tint, 0.0, 2.0) * SITE_ALB[L];
       alb *= mix(0.74, 1.16, smoothstep(0.18, 0.82, wlo)) * (1.0 - vec3(0.34, 0.375, 0.41) * wst); alb = mix(alb, alb * vec3(0.72, 0.655, 0.59), wfo * 0.75 * (0.35 + h));
       #ifdef SITE_HOLES
@@ -109,6 +119,12 @@ export function siteMaterial(ctx, T, H = null) {
       if (L == 6) { float sat = (alb.r - alb.b) / max(alb.r, 0.02); float ru = smoothstep(0.34, 0.50, sat); rough = mix(0.52, 0.92, ru); metal = 0.12 * (1.0 - ru); }
       else if (L == 7) { float sat = (alb.r - alb.b) / max(alb.r, 0.02); float ba = 1.0 - smoothstep(0.09, 0.20, sat); rough = mix(0.78, 0.44, ba); metal = 0.62 * ba; }
       else if (L == 5) rough = 0.90 - 0.18 * h; else if (L == 4) rough = 0.97 - 0.20 * h; else if (L == 0) rough = 0.98 - 0.10 * h; else if (L == 8 || L == 11) rough = 1.0; // high spots are rubbed smoother
+      #ifdef SITE_CITY
+      if (L == 16) rough = 0.97 - 0.12 * h; else if (L == 23) { rough = 0.62; metal = 0.15; } else if (L == 20 || L == 21) rough = 0.86 - 0.2 * h; else if (L == 25) { // window: a dark room, sometimes a curtain, dusty glass in front
+        float sd = Mk.x, cu = abs(vSuv.x - 0.5) * 2.0, fold = 0.5 + 0.5 * sin(vSuv.x * 74.0 + sd * 40.0); alb = mix(vec3(0.010, 0.012, 0.015), vec3(0.034, 0.030, 0.025), smoothstep(0.1, 1.0, vSuv.y) * fract(sd * 7.3));
+        if (sd < 0.99) { float k = sd > 0.30 ? smoothstep(0.0, 0.03, cu - 1.05 + sd * 0.95) : 0.0; alb = mix(alb, mix(vec3(0.21, 0.19, 0.155), vec3(0.17, 0.10, 0.07), step(0.8, fract(sd * 13.7))) * (0.45 + 0.55 * fold) * (0.6 + 0.4 * vSuv.y), k); float dirt = siV(vLp * vec3(2.1, 1.3, 2.1)) * 0.6 + siV(vLp * 9.0) * 0.4; alb += vec3(0.026, 0.024, 0.020) * dirt; a.p = vec3(0.0); vec3 tl = vec3(siH(vec3(sd, 1.0, 2.0)) - 0.5, siH(vec3(sd, 3.0, 4.0)) - 0.5, siH(vec3(sd, 5.0, 6.0)) - 0.5); a.p = tl * 0.035 + (siV(vLp * 1.7) - 0.5) * 0.02; rough = 0.05 + 0.10 * dirt; }
+        else { alb = vec3(0.030, 0.034, 0.028); rough = 0.10; highp vec2 wq = vLp.xz; a.p = vec3(siV(vec3(wq * 0.9, 1.0)) - 0.5, 0.0, siV(vec3(wq * 0.9 + 40.0, 2.0)) - 0.5) * 0.10; } h = 0.5; }
+      #endif
       rough = mix(rough, 0.62 + 0.2 * (1.0 - h), gl * 0.8);
       vec3 N = n + a.p * (L == 8 ? 0.8 : L == 4 ? 0.55 : L == 0 ? 0.85 : 1.0); float du = Mk.y;
       if (du > 0.01) { float up = 0.5 + 0.5 * n.y; float k = smoothstep(0.34, 0.80, du + (0.5 - h) * 0.55 * (1.0 - du * 0.7) + (up - 0.6) * 0.15); vec3 sand = vec3(0.455, 0.343, 0.239) * mix(0.80, 1.0, up) * (0.86 + 0.28 * h); alb = mix(alb, sand, k * 0.94); N = mix(N, n + a.p * 0.45, k); rough = mix(rough, 1.0, k); metal *= 1.0 - k; ao = mix(ao, sqrt(ao), 0.35 * k); }

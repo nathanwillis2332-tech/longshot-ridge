@@ -1,8 +1,12 @@
 // Clear desert sky with wind-combed cirrus, the matching image-based light (sky above, sunlit sand below).
 import * as THREE from 'three';
 import { ATMOS_GLSL, applyAtmos } from './atmos.js';
+import { CITY } from '../core/map.js';
 
-const SKY_FS = ATMOS_GLSL + /* glsl */`
+const CITY_FS = ATMOS_GLSL + /* glsl */`
+uniform sampler2D tCir; uniform float cirK;
+vec3 skyFull(vec3 dir) { vec3 s = atmosSky(dir); float y = dir.y; if (y < 0.0) return s; highp vec2 uv = vec2(atan(dir.x, -dir.z) / 6.2831853 + 0.5, asin(clamp(y, 0.0, 1.0)) / 1.5707963); vec3 c = textureLod(tCir, uv, 0.0).rgb; c *= c * 4.0; return mix(s, c, smoothstep(0.0, 0.16, y)); }`;
+const SKY_FS = CITY ? CITY_FS : ATMOS_GLSL + /* glsl */`
 uniform sampler2D tCir; uniform float cirK;
 vec3 skyFull(vec3 dir) {
   vec3 s = atmosSky(dir); float y = dir.y;
@@ -25,7 +29,7 @@ export function createSky(ctx, cirrus) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
   const m = applyAtmos(new THREE.ShaderMaterial({ uniforms: uni(), depthWrite: false, toneMapped: false, fog: false,
     vertexShader: `uniform highp mat4 atCamWorld; uniform highp vec4 atNearFar; varying highp vec3 vDir; void main(){ vDir = mat3(atCamWorld) * vec3(position.xy * vec2(atNearFar.z * atNearFar.w, atNearFar.z), -1.0); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
-    fragmentShader: `varying highp vec3 vDir;\n${SKY_FS}\nvoid main(){ vec3 d = normalize(vDir); vec3 c = skyFull(d); float s = dot(d, atSunDir); c += atSunCol * 26.0 * smoothstep(0.999955, 0.999975, s); gl_FragColor = vec4(c, 1.0); }` }));
+    fragmentShader: `varying highp vec3 vDir;\n${SKY_FS}\nvoid main(){ vec3 d = normalize(vDir); vec3 c = skyFull(d); float s = dot(d, atSunDir); c += atSunCol * ${CITY ? '5.0' : '26.0'} * smoothstep(0.999955, 0.999975, s); gl_FragColor = vec4(c, 1.0); }` }));
   const sky = new THREE.Mesh(g, m); sky.frustumCulled = false; sky.renderOrder = 900; sky.name = 'sky'; sky.matrixAutoUpdate = false; ctx.scene.add(sky);
 
   // image based light

@@ -1,5 +1,5 @@
 // Wind-blown drift dunes (barchan lenses) on the open valley floor: never on the road (|rd|<24 m), ridge slope, sites, wadi or trail.
-import { SITES, wadiDist } from './layout.js';
+import { SITES, wadiDist } from './layoutDesert.js';
 import { hash2, noise2, smoothstep } from '../core/noise.js';
 
 export const WIND_X = 0.86, WIND_Z = 0.51; // direction the sand moves (matches the big dune field)
