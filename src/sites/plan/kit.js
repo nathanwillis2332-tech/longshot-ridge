@@ -1,7 +1,7 @@
 // Site plan DSL. One description of every wall, floor, stair and object produces (a) solids for walking / bullets, (b) posts, cover, interiors,
 // (c) the input of the offline mesh builder (tools/blender/sites). Chunk-local frame: x right, z front, y up from chunk.y, rotated by yaw like three's rotation.y.
 import { heightAt } from '../../world/height.js';
-import { SITES } from '../../world/layout.js';
+import { SITES, OUTPOSTS } from '../../world/layout.js';
 
 /** Sub-metre shifts that line doorways up with the 1 m navigation grid (found by tools/tests/sites/tune.mjs). */
 export const NUDGE = { h1: [-0.3, -0.3], h2: [-0.3, 0.15], h3: [-0.3, -0.15], h4: [0.15, 0], h5: [0.3, 0], h7: [0.3, 0], station: [0, 0.45], w1: [0,0], w2: [-0.15,0], w3: [0.3,0], e1: [-0.15,0.3], e2: [0.15,-0.15], e3: [0,0], nn: [0.3,0], bw: [0,0.3], bs: [0,0], be: [0,0], bh: [-0.3,0], f1: [0,0], f2: [0,0] };
@@ -30,7 +30,7 @@ export const PROPS = {
 };
 
 export class Chunk {
-  constructor(site, id, x, z, yaw = 0, o = {}) { const s = SITES.find((q) => q.id === site); this.site = site; this.id = id; const nu = NUDGE[id] || [0, 0]; this.x = s.x + x + nu[0]; this.z = s.z + z + nu[1]; this.yaw = yaw; this.y = o.y ?? s.h; this.c = Math.cos(yaw); this.s = Math.sin(yaw); Object.assign(this, { prims: [], props: [], solids: [], posts: [], interiors: [], pickups: [], spots: [], tests: [] }); this.opt = o; }
+  constructor(site, id, x, z, yaw = 0, o = {}) { const s = SITES.find((q) => q.id === site) || OUTPOSTS.find((q) => q.id === site); this.site = site; this.id = id; const nu = NUDGE[id] || [0, 0]; this.x = s.x + x + nu[0]; this.z = s.z + z + nu[1]; this.yaw = yaw; this.y = o.y ?? s.h; this.c = Math.cos(yaw); this.s = Math.sin(yaw); Object.assign(this, { prims: [], props: [], solids: [], posts: [], interiors: [], pickups: [], spots: [], tests: [] }); this.opt = o; }
   wx(x, z) { return this.x + x * this.c + z * this.s; } wz(x, z) { return this.z - x * this.s + z * this.c; }
   ground(x, z) { return heightAt(this.wx(x, z), this.wz(x, z)) - this.y; }
   // ---- raw solids (local, axis aligned in the chunk frame, optional extra yaw)

@@ -25,7 +25,7 @@ export const DIFFICULTY = {
   hard: { label: 'Hard', spread: 0.72, hurt: 1.35, solve: false, mark: false },
 };
 /** Where a mission begins. y is the ground there; yaw 0 faces +z (south). */
-export const STARTS = { ridge: { label: 'Ridge', x: 0, z: 26, yaw: Math.PI }, town: { label: 'Town', x: 14, z: -604, yaw: 0.1 } };
+export const STARTS = { ridge: { label: 'Ridge', x: 0, z: 26, yaw: Math.PI }, town: { label: 'Town', x: -0.4, z: -600, yaw: 0.2 } };
 export function setDifficulty(ctx, k, keep = true) { if (!DIFFICULTY[k]) k = 'normal'; const S = ctx.settings; S.difficulty = k; S.rule = DIFFICULTY[k]; if (ctx.enemies) ctx.enemies.difficulty = S.rule.spread; if (keep) { prefs.set('difficulty', k); S.aim = null; prefs.set('aim', null); } ctx.events.emit('settings:difficulty', { id: k }); }
 export function setStart(ctx, k, keep = true) { if (!STARTS[k]) k = 'ridge'; ctx.settings.start = k; if (keep) prefs.set('start', k); }
 /** Phones and tablets: a page that takes too much graphics memory is frozen or thrown out by the system, so every level has a tighter version. */

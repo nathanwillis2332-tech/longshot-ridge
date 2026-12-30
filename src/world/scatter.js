@@ -6,7 +6,7 @@ import { stoneMaterial, rockMaterial, solidDepth, plantMaterial, cardMaterial } 
 import { layoutRocks, HALF } from './formations.js';
 import { groundAt } from './ground.js';
 import { gravelAt, roadDist } from './height.js';
-import { SITES, ROCKS, wadiMask, wadiDist, trailAt } from './layout.js';
+import { SITES, OUTPOSTS, ROCKS, wadiMask, wadiDist, trailAt } from './layout.js';
 import { makeRng, hash2, noise2, smoothstep } from '../core/noise.js';
 import { assetUrl } from '../core/assets.js';
 
@@ -42,7 +42,7 @@ export async function createScatter(ctx, world, tex) {
   // ---- sculpted rocks
   const L = layoutRocks(), byCell = new Map(), CA = 32; for (const r of L.rocks) { const k = Math.floor(r.x / CA) + ',' + Math.floor(r.z / CA); if (!byCell.has(k)) byCell.set(k, []); byCell.get(k).push(r); }
   const blocked = (x, z, m) => { const l = byCell.get(Math.floor(x / CA) + ',' + Math.floor(z / CA)); if (l) for (const r of l) { const R = Math.max(r.s[0] * HALF[r.m][0], r.s[2] * HALF[r.m][2]); if ((r.x - x) ** 2 + (r.z - z) ** 2 < (R * 0.8 + m) ** 2) return true; } return false; };
-  const keep = (x, z, m) => { if (Math.abs(roadDist(x, z)) < 4.2 + m) return false; for (const s of SITES) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz < (s.r * 0.72 + m) ** 2) return false; } const t = trailAt(x, z); return !(t && t.d < 1.5 + m); };
+  const keep = (x, z, m) => { if (Math.abs(roadDist(x, z)) < 4.2 + m) return false; for (const s of SITES) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz < (s.r * 0.72 + m) ** 2) return false; } for (const s of OUTPOSTS) if ((x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + 12) ** 2) for (const q of s.spots) if ((x - q[0]) ** 2 + (z - q[1]) ** 2 < (q[2] * 0.8 + m) ** 2) return false; const t = trailAt(x, z); return !(t && t.d < 1.5 + m); };
   field.addLayer({ cell: CA, x0: -56, x1: 56, z0: -72, z1: 3, maxDist: 2200, reach: 3.4, budget: 5, yAt: groundAt, gen(ix, iz, push) {
     const r = makeRng((hash2(ix, iz, 6001) * 4294967296) >>> 0), x0 = ix * CA, z0 = iz * CA; for (const k of byCell.get(ix + ',' + iz) || []) { e.set(k.tilt[0], k.yaw, k.tilt[1], 'YXZ'); q.setFromEuler(e); push(rocks[k.m], k.x, k.y, k.z, q.x, q.y, q.z, q.w, k.s[0], k.s[1], k.s[2], r(), k.gy); }
     const n = 46; for (let i = 0; i < n; i++) { const x = x0 + r() * CA, z = z0 + r() * CA, a = r(), sp = r(), sz = r(), yaw = r() * 6.283, w = r(); if (w > dens + 0.08) continue; const wm = wadiMask(x, z), wd = Math.abs(wadiDist(x, z)); if (wm > 0.75 && a > 0.12) continue;

@@ -13,6 +13,11 @@ export const SITES = [
   { id: 'oasis',      name: 'dry well with palms and a goat shelter', x: 268, z: -610, r: 34, h: -1.6 },
   { id: 'camp',       name: 'herder tents and stone pens', x: -40, z: -236, r: 18, h: 0.3 },
 ];
+/** Small places with cover that stand on the ground as it is: no levelled pad, no name on the compass. Plans in sites/plan/approach.js. spots = [x, z, r] kept free of plants. */
+export const OUTPOSTS = [
+  { id: 'approach', x: -4, z: -330, r: 90, spots: [[-38, -212, 5.5], [-10, -258, 6.5], [3, -292, 5.5], [-21, -322, 5], [13, -336, 5], [-7, -366, 6.5], [22, -374, 6], [2, -391, 5], [-14, -391, 3.5], [8, -426, 5]] },
+  { id: 'fold', x: 0, z: -590, r: 40, spots: [[0, -600, 7], [11, -574, 5], [-14, -556, 4]] },
+];
 export const ROCKS = [ // big climb-around rock formations / boulder fields used as cover
   { x: 232, z: -232, r: 34, h: 13 }, { x: -196, z: -196, r: 30, h: 11 }, { x: 40, z: -312, r: 17, h: 5 }, { x: -20, z: -634, r: 30, h: 12 },
   { x: 330, z: -470, r: 26, h: 9 }, { x: -300, z: -560, r: 32, h: 14 }, { x: -86, z: -330, r: 12, h: 4 }, { x: 118, z: -470, r: 11, h: 3.5 }, { x: -200, z: -690, r: 24, h: 9 }, { x: 170, z: -700, r: 28, h: 12 },
@@ -51,7 +56,7 @@ export const HOSTILES = 40; // 20 convoy + 16 garrison + 4 riders (animals/index
 /** Ammunition caches (refill everything) and weapons lying in the world. y is resolved with solids.floorAt; SITES places the crate/rack props and may nudge them. */
 export const CACHES = [
   { id: 'spawn', x: 7, z: 21, site: null }, { id: 'camp', site: 'camp' }, { id: 'watchpost', site: 'watchpost' }, { id: 'checkpoint', site: 'checkpoint' },
-  { id: 'roadhouse', site: 'roadhouse' }, { id: 'hamletA', site: 'hamlet' }, { id: 'hamletB', site: 'hamlet' }, { id: 'wreck', site: 'wreck' }, { id: 'oasis', site: 'oasis' }, { id: 'townA', site: 'town' }, { id: 'townB', site: 'town' }, { id: 'farm', site: 'farm' },
+  { id: 'roadhouse', site: 'roadhouse' }, { id: 'hamletA', site: 'hamlet' }, { id: 'hamletB', site: 'hamlet' }, { id: 'wreck', site: 'wreck' }, { id: 'oasis', site: 'oasis' }, { id: 'townA', site: 'town' }, { id: 'townB', site: 'town' }, { id: 'farm', site: 'farm' }, { id: 'approach', site: 'approach' },
 ];
 export const WEAPON_SPAWNS = [
   { weapon: 'dmr', site: 'camp' }, { weapon: 'amr', site: 'watchpost' }, { weapon: 'rpg', site: 'checkpoint' }, { weapon: 'smg', site: 'roadhouse' },

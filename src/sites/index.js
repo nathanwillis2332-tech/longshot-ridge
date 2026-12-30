@@ -6,17 +6,17 @@
 //  interior {min:Vector3, max:Vector3, chunk, yaw}  world aligned bounds; interiorAt() tests the exact rotated box and returns 0..1 enclosure
 import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
-import { SITES } from '../world/layout.js';
+import { SITES, OUTPOSTS } from '../world/layout.js';
 import { buildPlan } from './plan/index.js';
 import { SiteRender } from './render.js';
 import { Breakables } from './breakables.js';
 import { Ruin } from './ruin.js';
 
-const PICKUP_CHUNKS = ['h5', 'h7', 'rh', 'station', 'wfront', 't1', 'w3', 'e2', 'nn', 'w2', 'be', 'f1'];
+const PICKUP_CHUNKS = ['h5', 'h7', 'rh', 'station', 'wfront', 't1', 'w3', 'e2', 'nn', 'w2', 'be', 'f1', 'a3'];
 
 export default async function init(ctx) {
   const t0 = performance.now(), plan = buildPlan(), S = ctx.solids, V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const sites = { list: SITES.map((s) => ({ id: s.id, center: V(s.x, heightAt(s.x, s.z), s.z), radius: s.r, posts: [], interiors: [], chunks: [] })), posts: [], interiors: [], pickups: [], plan, itemSpots: {} }, linked = [];
+  const sites = { list: [...SITES, ...OUTPOSTS].map((s) => ({ id: s.id, center: V(s.x, heightAt(s.x, s.z), s.z), radius: s.r, posts: [], interiors: [], chunks: [] })), posts: [], interiors: [], pickups: [], plan, itemSpots: {} }, linked = [];
   const by = Object.fromEntries(sites.list.map((s) => [s.id, s])), solid = [];
   for (const c of plan) { const s = by[c.site]; s.chunks.push(c); c.handles = [];
     for (const o of c.solids) { const k = { owner: 'site', chunk: c.id, ...o }; const h = o.kind === 'ramp' ? S.addRamp(k) : o.kind === 'box' ? S.addBox(k) : S.addCylinder(k); c.handles.push(h); if (o.kind !== 'ramp' && !o.floor) solid.push([h, s]); if (o.pi != null) linked.push([c.id, o.pi, h]); }
