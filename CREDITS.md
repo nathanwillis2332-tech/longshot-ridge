@@ -31,6 +31,7 @@ CC0 means public domain: free for any use, no credit required. Credit is given a
 | Concrete Pavement | Charlotte Baglioni | pavements | https://polyhaven.com/a/concrete_pavement |
 | Painted Metal Shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni | shop shutters | https://polyhaven.com/a/painted_metal_shutter |
 | Square Cobblestone | Sơn Nguyễn | old streets | https://polyhaven.com/a/square_cobblestone |
+| House details, rooms behind the windows, litter (`city/kit.dat`, `city/rooms_*.webp`, `sites/litter.dat`) | own work, modelled in Blender | fronts, windows and ground of the city and the desert town | `tools/blender/city` |
 | Scythian Tombs (Pure Sky) | Jarod Guest, Sergej Majboroda | the sky over the city | https://polyhaven.com/a/scythian_tombs_puresky |
 
 ### Jungle map

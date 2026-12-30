@@ -15,11 +15,12 @@
 
 ## In `npm test`
 
-Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post can be walked: desert and city), `sites/open` (at least 60 houses of the city can be entered, drawn and fired from), `enemies/deploy.test` on each map (who stands where on foot: another seed, other places; never near or in sight; as many men as ever; the answers of the pool of places), `enemies/same.test` in each mode (a second player sees the same enemies in the same places), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not).
+Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post can be walked: desert and city), `sites/open` (at least 60 houses of the city can be entered, drawn and fired from), `sites/kit` (the modelled details of the city's houses: drawn at every distance, nothing inside out, each at its anchor, the list fits on a phone, holes keep the plain form), `world/litter` (what lies on the ground: always the same, on the floor, thick along walls, less on a phone; on the jungle map the foam round what stands in the river), `enemies/deploy.test` on each map (who stands where on foot: another seed, other places; never near or in sight; as many men as ever; the answers of the pool of places), `enemies/same.test` in each mode (a second player sees the same enemies in the same places), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not).
 
 | Mode | Checks |
 |---|---|
 | every mode | `enemies/places` on each map (20 runs with 20 seeds: how many places are used, none in more than 40 % of the runs), `start`, `enemies/first` (who is there when the first game begins, and how near), `touch/layout`, `fx/freeze` (an explosion must not stop the game) |
+| mission, zombies | `sites/near` in the city: details and litter in one draw call, no shader built on the way, a rocket's hole brings back the plain form, a new round stands them up again |
 | mission | `animals/all`, `enemies/rocketview` (a rocket man whose cover hides you looks for a better place), `civilians/town`, `sites/route`, `weapons/crate`, `weapons/heavy`, `audio/cover`, `audio/mix`, `audio/noworker`, `combat/aim`, `guns`, `items`, `recoil`, `pc`, `scope`, `touch`, `trucks/unit`, `trucks/bump` |
 | waves | `waves/edge`, `waves/civil`, `waves/stops` |
 | zombies | `z/hard`, `z/guns`, `z/waves_edge` |
@@ -90,7 +91,7 @@ Pictures land in `shots/`. Without `--base` they use the development server (`np
 | `fx2/seq`, `misc`, `streamers`, `perf`, `reset` | explosions at three distances, strikes by surface, blowing sand; cost and leftovers |
 | `audio/browser`, `phone`, `render` (last two node), `analyze.py` | every sound by name; loudness on a phone speaker; sounds as files, and their measurement |
 | `audio/phone48k` (node) | start by one tap with a 48 kHz sound card: `node tools/tests/audio/phone48k.mjs <port or address> <word> <mode>` |
-| `quality/views` | fixed views on every map: draw calls, triangles, pictures, to lay two builds side by side (`OUT=before PEOPLE=0 PICS=0`) |
+| `quality/views` | fixed views on every map: draw calls, triangles, pictures, to lay two builds side by side (`OUT=before PEOPLE=0 PICS=0`); `LOOK=1` takes places close to walls, windows and ground instead |
 | `quality/calls`, `cpu`, `mem`, `pass`, `lib` | draw calls, time per module, graphics memory |
 | `quality/tour`, `head`, `people`, `leak`, `shadowdbg`, `etc` (dev) | picture tour (`VIEWS=town,men`), faces, levels of detail, light leaks, shadow steps, texture packing |
 
