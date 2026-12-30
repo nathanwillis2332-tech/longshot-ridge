@@ -37,7 +37,7 @@ A mode is a folder with three files that every mode has, and whatever else only 
 | `look` | light, sky, air, ground, walls, dust, blood: read by `world/`, `fx/`, `sites/`, `city/`, `jungle/`. `look.rooms` = the rooms behind the city's closed windows (`city/rooms.js`): `share` of them with a lamp, `lamp` how bright, `flicker` 1 = none burns steadily, `day` how much daylight they get |
 | `people` | bodies of its own (`human/outfits/scans.js`) |
 | `sounds`, `air`, `voices.js` | loudness table, what is always in the air, sounds of its own (listed in `modes/voices.js`, because the sound worker loads them too) |
-| `sites` | `hollow` city houses, `lamps`, `deserted` town, what does not break (`solid`), walls that break its own way (`Ruins`) |
+| `sites` | `litter` how much lies about on the ground (1), `hollow` city houses, `lamps`, `deserted` town, what does not break (`solid`), walls that break its own way (`Ruins`) |
 | `world` | `textures(T)`, `ground(ctx, tex)`, `setup(ctx, world, tex)` returning `{update, preRender}` |
 | `convoy(ctx)` | which trucks come, where they halt, or where they were left standing |
 | `player(ctx, player)`, `combat(ctx, C)` | something of its own in the player or the fight; returns `{update}` |
