@@ -1,7 +1,7 @@
 // Feet: velocity with weight, slopes, walls, floors and stairs, low walls, falling, map limits and stance changes.
 import * as THREE from 'three';
 import { T } from '../combat/tuning.js';
-import { heightAt, normalAt } from '../world/height.js';
+import { heightAt, normalAt, waterAt } from '../world/height.js';
 import { MAP } from '../world/layout.js';
 import { clamp, damp, lerp, smoothstep } from '../core/noise.js';
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _n = { x: 0, y: 1, z: 0 }, _r = { x: 0, y: 0, z: 0 };
@@ -44,7 +44,7 @@ export class Controller {
     if (moving && p.stance !== 'kneel' && (this.lock <= 0 || p.stance !== 'prone')) {
       let sp = p.stance === 'prone' ? T.crawl : p.stance === 'crouch' ? (m.scope ? (m.light ? T.walkSights : T.walkAim) : T.crouch) : m.scope ? (m.light ? T.walkSights : T.walkAim) : m.shoulder ? T.shoulderWalk : canRun ? T.sprint * (0.86 + 0.14 * smoothstep(0, 0.3, this.stamina)) : T.jog * (this.winded ? 0.86 : 1);
       if (this.lock > 0) sp *= 1 - Math.min(1, this.lock / 0.6); if (this.stagger > 0) sp *= 0.66; const l0 = Math.max(1, Math.hypot(m.x, m.z)), nx = m.x / l0, nz = m.z / l0; if (nz < -0.3 && (m.scope || m.shoulder)) sp *= 0.8;
-      vx = (s * nz - c * nx) * sp; vz = (c * nz + s * nx) * sp; const l = Math.hypot(vx, vz) || 1, F = (d) => this.floor(ax + vx / l * d, az + vz / l * d, p.pos.y), g = (F(0.7) - F(-0.3)), k = clamp(1 - 0.85 * g, 0.42, 1.12); vx *= k; vz *= k;
+      vx = (s * nz - c * nx) * sp; vz = (c * nz + s * nx) * sp; const l = Math.hypot(vx, vz) || 1, F = (d) => this.floor(ax + vx / l * d, az + vz / l * d, p.pos.y), g = (F(0.7) - F(-0.3)), k = clamp(1 - 0.85 * g, 0.42, 1.12); vx *= k; vz *= k; if (waterAt) { const w = waterAt(ax, az) - p.pos.y; if (w > .15) { const q = w < .4 ? .8 : w < .8 ? .58 : .42; vx *= q; vz *= q; } }   /* wading */
     }
     // --- edge of the map: the outward part fades, and the last metres lean you back in
     const e = T.bounds.soft, edge = (d) => smoothstep(1, e, d), back = (d) => (d < 3 ? (3 - d) * 0.5 : 0); if (vx > 0) vx *= edge(MAP.x1 - ax); else vx *= edge(ax - MAP.x0); if (vz > 0) vz *= edge(MAP.z1 - az); else vz *= edge(az - MAP.z0);

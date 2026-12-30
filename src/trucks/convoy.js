@@ -1,12 +1,12 @@
 import { roadPoint, roadU as U, roadLat as LAT } from '../world/height.js';
-import { CITY } from '../core/map.js';
+import { CITY, JUNGLE } from '../core/map.js';
 import { clamp, damp, noise2, smoothstep } from '../core/noise.js';
 /*
  Drives the five trucks along the road toward -X. `u` below is progress = -x.
  cruise: 26 m spacing at ~8.5 m/s, closing to 15 m and stopping with the lead at x = -62.
  alarm : everybody floors it 2-3 s, then a hard staggered halt. Dead trucks are steered around or stopped behind.
 */
-export const START_X = CITY ? 268 : 330, HALT_X = -62, SPACING = CITY ? 15.5 : 26, /* the street is shorter than the desert road */ HALT_GAP = 15, CRUISE = 8.5, FIELD = 374, MAX_ALARM_T = 21;
+export const START_X = JUNGLE ? 232 : CITY ? 268 : 330, HALT_X = -62, SPACING = CITY || JUNGLE ? 15.5 : 26, /* the street is shorter than the desert road */ HALT_GAP = 15, CRUISE = 8.5, FIELD = 374, MAX_ALARM_T = 21;
 const rp = {}, G = 9.81;
 export class Convoy {
   constructor(ctx, trucks, rng) { this.ctx = ctx; this.trucks = trucks; this.rng = rng; this.reset(); }

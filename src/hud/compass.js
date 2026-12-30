@@ -1,4 +1,5 @@
 // A thin strip along the top: bearings, the group that is left to deal with, places by name, the nearest ammunition, and hostiles you have marked.
+import { JUNGLE } from '../core/map.js';
 import { FONT } from './font.js';
 import { SITES } from '../world/layout.js';
 import { clamp, damp } from '../core/noise.js';
@@ -7,6 +8,7 @@ const CSS = `
 @media (orientation:portrait){#ui canvas.cmp{width:min(400px,calc(100vw - 140px))}}
 `;
 export const PLACE = { hill: 'Lantern Hill', south: 'Lamp Arcade', customs: 'Customs House', hotel: 'Canal Hotel', square: 'Bell Square', oldtown: 'Old Town', schools: 'Lane School', depot: 'Tram Depot', station: 'River Station', tower: 'Tower Site', harbour: 'Harbour', hall: 'Market Hall', market: 'Market', cemetery: 'Cemetery', hospital: 'Hospital', hamlet: 'Hamlet', town: 'Town', farm: 'Farm', roadhouse: 'Roadhouse', checkpoint: 'Fuel stop', watchpost: 'Watchtower', wreck: 'Plane wreck', oasis: 'Well', camp: 'Herder camp' };
+if (JUNGLE) for (const s of SITES) PLACE[s.id] = s.name;
 const ROSE = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], WORD = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], TAU = Math.PI * 2, wrap = (a) => a - TAU * Math.round(a / TAU);
 /** clockwise from north, radians */
 export const bearing = (dx, dz) => Math.atan2(dx, -dz);

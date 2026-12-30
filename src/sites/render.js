@@ -3,24 +3,25 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { siteMaterial, siteDepthMaterial, loadLayers } from './material.js';
 import { SHADOW_LAYER0 } from '../world/shadows.js';
-import { CITY } from '../core/map.js';
-import { cityMesh } from '../city/render.js';
+import { CITY, JUNGLE, DESERT, MAP_ID } from '../core/map.js';
+import { cityMesh as cityMesh_ } from '../city/render.js';
+import { jungleMesh } from '../jungle/render.js';
 import { layers as groundLayers } from '../city/ground.js';
-const COL = { rock: 0xb39a78, wood: 0x6d563d, metal: 0x7d6a58, cloth: 0x4c443b, sand: 0xb09469, rubber: 0x2a2826 };
+const cityMesh = JUNGLE ? jungleMesh : cityMesh_, COL = { rock: 0xb39a78, wood: 0x6d563d, metal: 0x7d6a58, cloth: 0x4c443b, sand: 0xb09469, rubber: 0x2a2826 };
 const LOD_DIST = [14, 90]; // metres at 50 deg fov; divided by ctx.lodScale through a scope
 
 export class SiteRender {
   constructor(ctx, sites) { this.ctx = ctx; this.sites = sites; this.chunks = []; this.dirty = new Set(); }
   async load() {
     try {
-      const tt = performance.now(); const [buf, layers] = await Promise.all([this.ctx.assets.buffer(CITY ? 'city/props.dat' : 'sites/sites.dat').then(inflate), loadLayers(this.ctx)]);
-      this.loadMs = performance.now() - tt; this.head = parse(buf); this.texBytes = layers.bytes; this.layersT = layers; if (CITY) { groundLayers.tSA.value = layers.a; groundLayers.tSB.value = layers.b; } this.material = siteMaterial(this.ctx, layers); this.depthMaterial = siteDepthMaterial(this.ctx);
+      const tt = performance.now(); const [buf, layers] = await Promise.all([this.ctx.assets.buffer(DESERT ? 'sites/sites.dat' : MAP_ID + '/props.dat').then(inflate), loadLayers(this.ctx)]);
+      this.loadMs = performance.now() - tt; this.head = parse(buf); this.texBytes = layers.bytes; this.layersT = layers; if (!DESERT) { groundLayers.tSA.value = layers.a; groundLayers.tSB.value = layers.b; } this.material = siteMaterial(this.ctx, layers); this.depthMaterial = siteDepthMaterial(this.ctx);
     } catch (e) { console.warn('sites: no bake, drawing solids', e?.message || e); return this.fallback(); }
-    const H = this.head; if (CITY) for (const c of this.sites.plan) { const tint = (p, i) => { const k = .86 + .24 * (Math.abs(Math.sin(p.x * 13.1 + p.z * 7.7 + i))); return p.t === 'barrel' ? [k * .8, k * .62, k * .5] : p.t === 'awning' ? [k, k * .95, k * .85] : [k, k, k]; }; H.chunks[c.id] = c.props.map((p, i) => [p.t === 'awning' ? 'awning_065ed' : p.t + (p.v ?? ''), p.x, p.y, p.z, p.yaw, p.sc, 1, 1, ...tint(p, i)]); H.shells[c.id] = [0, 1, 2].map((l) => ({ nt: 0, nv: 0, city: c })); }
+    const H = this.head; if (!DESERT) for (const c of this.sites.plan) { const tint = (p, i) => { const k = .86 + .24 * (Math.abs(Math.sin(p.x * 13.1 + p.z * 7.7 + i))); return p.t === 'barrel' ? [k * .8, k * .62, k * .5] : p.t === 'awning' ? [k, k * .95, k * .85] : [k, k, k]; }; H.chunks[c.id] = c.props.map((p, i) => [p.t === 'awning' ? 'awning_065ed' : p.t + (p.v ?? ''), p.x, p.y, p.z, p.yaw, p.sc, 1, 1, ...tint(p, i)]); H.shells[c.id] = [0, 1, 2].map((l) => ({ nt: 0, nv: 0, city: c })); }
     for (const c of this.sites.plan) {
       const sh = H.shells[c.id]; if (!sh) { this.fallback([c]); continue; } const g = new THREE.Group(); g.position.set(c.x, c.y, c.z); g.rotation.y = c.yaw; g.name = 'site:' + c.id; const list = H.chunks[c.id] || [], tris = [0, 1, 2].map((l) => sh[l].nt + list.reduce((s, it) => s + (H.props[it[0]]?.[l].nt || 0), 0));
-      g.updateMatrixWorld(true); g.matrixAutoUpdate = false; this.ctx.scene.add(g); const e = { id: c.id, site: c.site, g, sh, list, lods: [null, null, null], cast: [null, null, null], castNear: null, tris, s: null, floorY: c.floorY, lod: 2, hidden: new Set(), used: 0 }; this.build(e, 2); e.s = e.lods[2].geometry.boundingSphere.clone().applyMatrix4(g.matrixWorld); if (c.floorY != null) { const b = (e.box = new THREE.Box3()), v = new THREE.Vector3(); for (const p of c.props) b.expandByPoint(v.set(c.wx(p.x, p.z), c.floorY, c.wz(p.x, p.z))); b.min.y -= .4; b.max.y += 2.9; e.room = true; if (!c.props.length) e.gone = true; } else if (CITY && (!c.house || c.inner)) e.box = e.lods[2].geometry.boundingBox.clone().applyMatrix4(g.matrixWorld); this.chunks.push(e); }
-    if (CITY) this.block();
+      g.updateMatrixWorld(true); g.matrixAutoUpdate = false; this.ctx.scene.add(g); const e = { id: c.id, site: c.site, g, sh, list, lods: [null, null, null], cast: [null, null, null], castNear: null, tris, s: null, floorY: c.floorY, lod: 2, hidden: new Set(), used: 0 }; this.build(e, 2); e.s = e.lods[2].geometry.boundingSphere.clone().applyMatrix4(g.matrixWorld); if (c.floorY != null) { const b = (e.box = new THREE.Box3()), v = new THREE.Vector3(); for (const p of c.props) b.expandByPoint(v.set(c.wx(p.x, p.z), c.floorY, c.wz(p.x, p.z))); b.min.y -= .4; b.max.y += 2.9; e.room = true; if (!c.props.length) e.gone = true; } else if (!DESERT && (!c.house || c.inner)) e.box = e.lods[2].geometry.boundingBox.clone().applyMatrix4(g.matrixWorld); this.chunks.push(e); }
+    if (!DESERT) this.block();
     this.byId = new Map(this.chunks.map((e) => [e.id, e])); this.todo = []; for (const l of [1]) for (const e of [...this.chunks].sort((p, q) => p.s.center.z < q.s.center.z ? 1 : -1)) this.todo.push([e, l]);
     this.stats = { chunks: this.chunks.length, tris: this.chunks.map((c) => [c.id, ...c.tris]) };
   }

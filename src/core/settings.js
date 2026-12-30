@@ -1,4 +1,4 @@
-import { CITY } from './map.js';
+import { CITY, JUNGLE } from './map.js';
 // maxPx / minPx: how many pixels are really rendered, in millions. The screen's own density is used up to maxPx; the automatic scaler never goes under minPx.
 const P = {
   high:   { maxPx: 3.7, minPx: 1.15, msaa: 4, shadowSize: 2048, shadowCascades: 3, grass: 1.0,  particles: 1.0,  haze: true,  bloom: true,  lodBias: 1.0, texSize: 2048, terrainDetail: 1.0,  secondary: true },
@@ -26,7 +26,7 @@ export const DIFFICULTY = {
   hard: { label: 'Hard', spread: 0.72, hurt: 1.35, solve: false, mark: false },
 };
 /** Where a mission begins. y is the ground there; yaw 0 faces +z (south). */
-export const STARTS = CITY ? { ridge: { label: 'Hill', x: 2.2, z: -21.5, yaw: Math.PI }, town: { label: 'Cemetery', x: -228, z: -24, yaw: Math.PI } } : { ridge: { label: 'Ridge', x: 0, z: 26, yaw: Math.PI }, town: { label: 'Town', x: -0.4, z: -600, yaw: 0.2 } };
+export const STARTS = JUNGLE ? { ridge: { label: 'Falls Rim', x: 31, z: 4.6, yaw: Math.PI }, town: { label: 'Shrine Hill', x: -303, z: -166, yaw: 2.6 } } : CITY ? { ridge: { label: 'Hill', x: 2.2, z: -21.5, yaw: Math.PI }, town: { label: 'Cemetery', x: -228, z: -24, yaw: Math.PI } } : { ridge: { label: 'Ridge', x: 0, z: 26, yaw: Math.PI }, town: { label: 'Town', x: -0.4, z: -600, yaw: 0.2 } };
 export function setDifficulty(ctx, k, keep = true) { if (!DIFFICULTY[k]) k = 'normal'; const S = ctx.settings; S.difficulty = k; S.rule = DIFFICULTY[k]; if (ctx.enemies) ctx.enemies.difficulty = S.rule.spread; if (keep) { prefs.set('difficulty', k); S.aim = null; prefs.set('aim', null); } ctx.events.emit('settings:difficulty', { id: k }); }
 export function setStart(ctx, k, keep = true) { if (!STARTS[k]) k = 'ridge'; ctx.settings.start = k; if (keep) prefs.set('start', k); }
 /** Phones and tablets: a page that takes too much graphics memory is frozen or thrown out by the system, so every level has a tighter version. */

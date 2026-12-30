@@ -1,12 +1,12 @@
 // Clear desert sky with wind-combed cirrus, the matching image-based light (sky above, sunlit sand below).
 import * as THREE from 'three';
 import { ATMOS_GLSL, applyAtmos } from './atmos.js';
-import { CITY } from '../core/map.js';
+import { CITY, DESERT } from '../core/map.js';
 
 const CITY_FS = ATMOS_GLSL + /* glsl */`
 uniform sampler2D tCir; uniform float cirK;
 vec3 skyFull(vec3 dir) { vec3 s = atmosSky(dir); float y = dir.y; if (y < 0.0) return s; highp vec2 uv = vec2(atan(dir.x, -dir.z) / 6.2831853 + 0.5, asin(clamp(y, 0.0, 1.0)) / 1.5707963); vec3 c = textureLod(tCir, uv, 0.0).rgb; c *= c * 4.0; return mix(s, c, smoothstep(0.0, 0.16, y)); }`;
-const SKY_FS = CITY ? CITY_FS : ATMOS_GLSL + /* glsl */`
+const SKY_FS = !DESERT ? CITY_FS : ATMOS_GLSL + /* glsl */`
 uniform sampler2D tCir; uniform float cirK;
 vec3 skyFull(vec3 dir) {
   vec3 s = atmosSky(dir); float y = dir.y;

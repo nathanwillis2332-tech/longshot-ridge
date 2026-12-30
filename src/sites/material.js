@@ -2,11 +2,11 @@
 // brick with a broken edge, sand dust, baked ambient occlusion, wind sway. World adds shadows and haze through its chunk patches.
 import * as THREE from 'three';
 import { assetUrl } from '../core/assets.js';
-import { CITY } from '../core/map.js';
-export const LAYERS = ['plaster', 'brick', 'dirt', 'stone', 'concrete', 'wood', 'metal', 'alu', 'cloth', 'bark', 'reed', 'rug', ...(CITY ? [null, null, null, null, '../city/plaster', '../city/brick', '../city/asphalt', '../city/stone', '../city/roof', '../city/slate', '../city/paving', '../city/shutter', '../city/cobble', null] : [])];   // the city adds its own surfaces from 16 on; 25 is window glass, made in the shader
-const TILE = [2, 1.44, 2, 2.4, 2, .8, 1, 2, .28, 1, .8, 1, ...(CITY ? [1, 1, 1, 1, 2, 1.5, 3, 2, 2.6, 1.5, 1.8, 2, 2, 1] : [])];
+import { CITY, JUNGLE } from '../core/map.js';
+export const LAYERS = ['plaster', 'brick', 'dirt', 'stone', 'concrete', 'wood', 'metal', 'alu', 'cloth', 'bark', 'reed', 'rug', ...(CITY ? [null, null, null, null, '../city/plaster', '../city/brick', '../city/asphalt', '../city/stone', '../city/roof', '../city/slate', '../city/paving', '../city/shutter', '../city/cobble', null] : JUNGLE ? [null, null, null, null, ...['litter', 'mud', 'grass', 'rock', 'thatch', 'bamboo', 'planks', 'bank', 'temple'].map((n) => '../jungle/' + n)] : [])];   // the city adds its own surfaces from 16 on; 25 is window glass, made in the shader
+const TILE = [2, 1.44, 2, 2.4, 2, .8, 1, 2, .28, 1, .8, 1, ...(CITY ? [1, 1, 1, 1, 2, 1.5, 3, 2, 2.6, 1.5, 1.8, 2, 2, 1] : JUNGLE ? [1, 1, 1, 1, 2.3, 1.9, 2, 3, 1.1, 1.6, 1.5, 2.4, 2] : [])];
 
-const BIG = [0, 1, 2, 3, 4, 5, 6, 7, 11, ...(CITY ? [16, 17, 18, 19, 20, 21, 22, 23, 24] : [])], SMALL = [8, 9, 10];            // cloth, bark and reed repeat over short distances: half size is enough
+const BIG = [0, 1, 2, 3, 4, 5, 6, 7, 11, ...(CITY || JUNGLE ? [16, 17, 18, 19, 20, 21, 22, 23, 24] : [])], SMALL = [8, 9, 10];            // cloth, bark and reed repeat over short distances: half size is enough
 
 /** Streams the layers one by one straight into GPU arrays (colour + height RGBA8, normal RG8), so no full copy ever sits in memory. */
 export async function loadLayers(ctx) {
@@ -35,12 +35,12 @@ const SWAY = /* glsl */`
     float a = sin(atTime * 1.35 + q.x * 0.55 + q.z * 0.43) * 0.6 + sin(atTime * 2.9 + q.x * 1.7 - q.z * 1.3) * 0.3 + sin(atTime * 6.1 + q.x * 5.0 + q.y * 4.0) * 0.12; float s = min(1.4, 0.18 + v * 0.13);
     vec3 off = d * (a * 0.30 + 0.16) * s * k; off.y += (sin(atTime * 2.3 + q.x * 2.1 + q.z) * 0.10 - 0.05 * a) * s * k; return p + transpose(mat3(mm)) * off; }
 `;
-const IDX = CITY ? 'L == 11 ? 8 : L >= 16 ? L - 7 : L' : 'L == 11 ? 8 : L';
+const IDX = CITY || JUNGLE ? 'L == 11 ? 8 : L >= 16 ? L - 7 : L' : 'L == 11 ? 8 : L';
 export function siteDepthMaterial(ctx, H = null) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.name = 'siteDepth'; m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY).replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vCut = (aMat.x == 34.0 || aMat.x == 2.0) ? aMat.y : (aMat.x == 8.0 && aMat.y > 253.0) ? 255.0 : 0.0;').replace('void main() {', 'varying float vCut;\nvoid main() {'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vCut;\nvoid main() { if (vCut > 1.0) discard;'); if (H) { Object.assign(s.uniforms, H); s.vertexShader = s.vertexShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;').replace('vCut = (', 'vHp = position; vCut = ('); s.fragmentShader = s.fragmentShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;' + RUIN).replace('if (vCut > 1.0) discard;', 'if (vCut > 1.0 || ruinAt(vHp) < 1.0) discard;'); } }; m.customProgramCacheKey = () => 'siteDepth5' + (H ? 'H' : ''); return m; }
 
 export function siteMaterial(ctx, T, H = null) {
-  const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; const lean = low || ctx.settings.phone; if (low) m.defines = { ...m.defines, SITE_LOW: 1 }; if (lean) m.defines = { ...m.defines, SITE_LEAN: 1 }; if (CITY) m.defines = { ...m.defines, SITE_CITY: 1 };
-  m.customProgramCacheKey = () => 'site18' + (low ? 'L' : lean ? 'P' : '') + (H ? 'H' : ''); if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
+  const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; const lean = low || ctx.settings.phone; if (low) m.defines = { ...m.defines, SITE_LOW: 1 }; if (lean) m.defines = { ...m.defines, SITE_LEAN: 1 }; if (CITY) m.defines = { ...m.defines, SITE_CITY: 1 }; if (JUNGLE) m.defines = { ...m.defines, SITE_JUNGLE: 1 };
+  m.customProgramCacheKey = () => 'site20' + (low ? 'L' : lean ? 'P' : '') + (H ? 'H' : ''); if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + 'flat varying int vLay; varying vec3 vLp, vLn, vTint; varying vec2 vSuv; varying vec3 vMk;\n#ifdef USE_INSTANCING\nflat varying mat3 vIm;\n#endif')
       .replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vLay = int(aMat.x + 0.5); vLp = position; vLn = normal; vTint = aTint.rgb * 2.0; vSuv = uv; vMk = aMat.yzw / 255.0;\n#ifdef USE_INSTANCING\nvIm = mat3(instanceMatrix);\n#endif');
@@ -56,7 +56,7 @@ export function siteMaterial(ctx, T, H = null) {
       vec4 siTA(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return L >= 8 && L < 11 ? textureGrad(tSC, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSA, vec3(u, float(${IDX})), dx, dy); }
       vec2 siTB(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return (L >= 8 && L < 11 ? textureGrad(tSD, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSB, vec3(u, float(${IDX})), dx, dy)).xy * 2.0 - 1.0; }
       const float SITE_TILE[${LAYERS.length}] = float[${LAYERS.length}](${TILE.map((v) => (1 / v).toFixed(5)).join(', ')});
-      const float SITE_ALB[${LAYERS.length}] = float[${LAYERS.length}](0.74, 0.76, 0.80, 0.62, 0.66, 0.80, 0.95, 0.60, 0.74, 0.74, 0.78, 0.85${CITY ? ', 1.0, 1.0, 1.0, 1.0, 0.80, 0.95, 1.0, 0.86, 1.0, 1.0, 1.0, 0.9, 1.0, 1.0' : ''}); // sunlit walls get three times the light of the ground
+      const float SITE_ALB[${LAYERS.length}] = float[${LAYERS.length}](0.74, 0.76, 0.80, 0.62, 0.66, 0.80, 0.95, 0.60, 0.74, 0.74, 0.78, 0.85${JUNGLE ? ', 1.0'.repeat(13) : CITY ? ', 1.0, 1.0, 1.0, 1.0, 0.80, 0.95, 1.0, 0.86, 1.0, 1.0, 1.0, 0.9, 1.0, 1.0' : ''}); // sunlit walls get three times the light of the ground
       float siH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float siV(highp vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(siH(i), siH(i + vec3(1, 0, 0)), f.x), mix(siH(i + vec3(0, 1, 0)), siH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(siH(i + vec3(0, 0, 1)), siH(i + vec3(1, 0, 1)), f.x), mix(siH(i + vec3(0, 1, 1)), siH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
       vec3 siN; float siR, siM, siAO;
@@ -71,6 +71,9 @@ export function siteMaterial(ctx, T, H = null) {
       int L = vLay & 15, pt = vLay >> 6;
       #ifdef SITE_CITY
         if (pt == 1) L += 16; pt = 0; float smk = 0.0; if (L == 26) { smk = 1.0; float ex = abs(vSuv.x - 0.5) * 2.0, cv = (1.0 - vSuv.y) * (1.0 - smoothstep(0.45 + 0.3 * vSuv.y, 1.0, ex)) * 1.75 + 0.30 * (siV(vLp * vec3(3.1, 1.2, 3.1)) - 0.5); highp vec3 g3 = fract(vec3(gl_FragCoord.xyx) * 0.1031); g3 += dot(g3, g3.yzx + 33.33); if (cv < mix(0.08 + 0.84 * fract((g3.x + g3.y) * g3.z), 0.42, smoothstep(0.004, 0.016, fwidth(vSuv.y)))) discard; L = 16; }
+      #endif
+      #ifdef SITE_JUNGLE
+        if (pt == 1) L += 16; pt = 0;
       #endif
       bool tri = (vLay & 32) != 0, inn = (vLay & 16) != 0; vec3 n = normalize(vLn); highp vec3 dx = dFdx(vLp), dy = dFdy(vLp); highp vec2 ux = dFdx(vSuv), uy = dFdy(vSuv);
       float foot = max(length(dx), length(dy)); float dk = 0.55 * (1.0 - smoothstep(0.0009, 0.0034, foot)); Srf a; float rough = 0.94, metal = 0.0;
@@ -110,6 +113,13 @@ export function siteMaterial(ctx, T, H = null) {
         alb = mix(alb * (1.0 + 0.10 * lip), b.c.rgb * (1.0 - 0.38 * sh), k); if (pt > 0) tint = mix(tint, bare, k); a.p = mix(a.p, b.p, k); h = mix(h, b.c.a, k); ao *= 1.0 - 0.30 * sh; }
       else if (L != 0 && L != 2 && L < 25 && Mk.x > 0.02) alb *= 1.0 - 0.35 * Mk.x;
       alb *= clamp(tint, 0.0, 2.0) * SITE_ALB[L];
+      #ifdef SITE_JUNGLE
+      #ifndef USE_INSTANCING
+      { float far1 = smoothstep(0.012, 0.075, foot) * 0.7; if (L == 6 || L == 24 || L == 21) { vec3 av = textureLod(tSA, vec3(0.5, 0.5, float(${IDX})), 9.0).rgb * clamp(tint, 0.0, 2.0) * SITE_ALB[L]; alb = mix(alb, av, far1); }
+        if (L >= 20 && !inn) { float g1 = siV(vLp * 0.42 + 3.0), g2 = siV(vLp * 2.7), g3 = siV(vLp * 11.0), up = max(n.y, 0.0), grn = L == 24 ? 0.62 : L == 20 ? 0.30 : 0.20, mo = smoothstep(0.50, 0.78, g1 * 0.55 + g2 * 0.30 + g3 * 0.15 + 0.24 * up + 0.30 * (1.0 - smoothstep(0.0, 0.9, vLp.y)) + (L == 24 ? 0.10 : 0.0)); alb *= (0.62 + 0.62 * g1) * (0.80 + 0.40 * g2); alb = mix(alb, vec3(0.052, 0.074, 0.022) * (0.55 + 0.9 * g3), mo * grn * 1.25); if (L == 24) { float run = siV(vec3(vLp.x * 2.3, vLp.y * 0.22, vLp.z * 2.3)); alb *= 1.0 - 0.45 * smoothstep(0.52, 0.80, run); } }
+        else if (L == 6 && !inn) alb *= 0.55 + 0.75 * siV(vLp * vec3(0.8, 0.8, 0.8)); }
+      #endif
+      #endif
       alb *= mix(0.74, 1.16, smoothstep(0.18, 0.82, wlo)) * (1.0 - vec3(0.34, 0.375, 0.41) * wst); alb = mix(alb, alb * vec3(0.72, 0.655, 0.59), wfo * 0.75 * (0.35 + h));
       #ifdef SITE_HOLES
         alb *= 1.0 - 0.42 * soot;

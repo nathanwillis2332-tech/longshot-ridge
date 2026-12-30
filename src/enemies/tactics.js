@@ -17,7 +17,7 @@ export class Tactics {
       m0.copy(t.root.matrixWorld).invert(); a0.copy(a).applyMatrix4(m0); b0.copy(b).applyMatrix4(m0); const D = this.dims(t); if (seg(a0, b0, -D.hx, 0.32, D.z0, D.hx, D.belt, D.z1) || seg(a0, b0, -D.hx * 0.9, D.belt, D.cab[1], D.hx * 0.9, D.top, D.cab[0])) return t; }
     return null;
   }
-  sees(a, b, skip) { return this.clear(a, b) && !this.truckBlocks(a, b, skip); }
+  sees(a, b, skip) { return this.clear(a, b) && !this.truckBlocks(a, b, skip) && !(this.ctx.world?.leaves?.(a, b) < .16); }
   /** Same answer as solids.clear(), but walks the grid from a to b, stops at the first wall and allocates nothing. */
   clear(a, b) {
     const S = this.ctx.solids; if (!S?.grid) return terrainClear(a, b); const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); if (l < 0.01) return true; const T1 = 1 - 0.05 / l, st = ++S.stamp, C = 8; let i = Math.floor(a.x / C), j = Math.floor(a.z / C); const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1, tdx = dx ? Math.abs(C / dx) : 1e9, tdz = dz ? Math.abs(C / dz) : 1e9; let tx = dx ? ((dx > 0 ? (i + 1) * C : i * C) - a.x) / dx : 1e9, tz = dz ? ((dz > 0 ? (j + 1) * C : j * C) - a.z) / dz : 1e9, t = 0;

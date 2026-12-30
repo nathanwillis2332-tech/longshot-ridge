@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { makeRng, clamp } from '../core/noise.js';
 import { heightAt } from '../world/height.js';
 import { SITES, GARRISON } from '../world/layout.js';
-import { CITY } from '../core/map.js';
+import { CITY, JUNGLE, DESERT } from '../core/map.js';
 import { Fighter } from './fighter.js';
 import { Gunfire } from './gunfire.js';
 import { Tactics } from './tactics.js';
@@ -29,7 +29,7 @@ export default async function init(ctx) {
     path(a, b) { return this.houses ? this.houses.route(a, b) : this.tac.path(a, b); },
     /** Men on roofs and towers of a site right now. */
     lookouts(site) { let n = 0; for (const f of this.list) if (f.alive && f.job?.post && f.job.post.site === site && (f.job.post.kind === 'roof' || f.job.post.kind === 'tower')) n++; return n; },
-    siteNear(p, r) { let b = null, bd = r; for (const s of CITY ? ['square', 'south', 'oldtown'] : ['town', 'hamlet']) { const q = SITES.find((x) => x.id === s), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; b = s; } } return b; },
+    siteNear(p, r) { let b = null, bd = r; for (const s of JUNGLE ? ['village', 'temple', 'sawmill'] : CITY ? ['square', 'south', 'oldtown'] : ['town', 'hamlet']) { const q = SITES.find((x) => x.id === s), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; b = s; } } return b; },
     /** Open places in the nearest settlement where the last men gather. */
     squares(p) { const s = this.siteNear(p, 1e9), l = (ctx.sites?.list?.find((x) => x.id === s)?.posts || []).filter((q) => q.kind === 'patrol'); return l.length ? l : [{ x: p.x, z: p.z }]; },
     canStep(p, x, z) { _v.set(x, p.y, z); ctx.solids?.resolve?.(_v, 0.32, 1.6); return Math.hypot(_v.x - x, _v.z - z) < 0.05 && Math.abs(this.tac.floor(x, z, p.y + 0.1) - p.y) < 0.35; },
@@ -70,7 +70,7 @@ export default async function init(ctx) {
   };
   let id = 0; const add = (squad, o) => { const f = new Fighter(dir, id++, { ...o, squad }); squad.members.push(f); dir.list.push(f); ctx.hit.add(f.hittable); return f; };
   const trucks = ctx.trucks?.list || [], arms = (i, j) => (i === 3 && j === 3 ? 'rpg' : (i * 4 + j) % 4 === 1 ? 'ar' : 'ak'); let hamRpg = false;
-  const armFor = (site, k, p) => ((site === 'watchpost' || (CITY && p?.kind === 'roof')) ? (k < 2 ? 'dmr' : 'ak') : p?.indoor || p?.kind === 'window' || p?.kind === 'door' ? 'smg' : site === 'hamlet' && !hamRpg && (p?.kind === 'patrol' || p?.kind === 'wall' || k === 5) ? ((hamRpg = true), 'rpg') : k % 3 === 1 ? 'ar' : 'ak');
+  const armFor = (site, k, p) => ((site === 'watchpost' || (CITY && p?.kind === 'roof') || (JUNGLE && (p?.kind === 'tower' || p?.kind === 'roof'))) ? (k < 2 ? 'dmr' : 'ak') : p?.indoor || p?.kind === 'window' || p?.kind === 'door' ? 'smg' : site === 'hamlet' && !hamRpg && (p?.kind === 'patrol' || p?.kind === 'wall' || k === 5) ? ((hamRpg = true), 'rpg') : k % 3 === 1 ? 'ar' : 'ak');
   for (let i = 0; i < 5; i++) {
     const t = trucks[i], sq = new Squad(dir, 'truck' + i, t ? t.root.position : new V3(-40 + i * 15, 0, -430), 85); dir.squads.push(sq);
     if (t) for (const [j, seat] of seatsOf(t, i).slice(0, 4).entries()) add(sq, { truck: t, seat, arm: arms(i, j) }); else { sq.anchor.y = heightAt(sq.anchor.x, sq.anchor.z); for (let j = 0; j < 4; j++) { const x = sq.anchor.x + (j - 1.5) * 1.8, z = sq.anchor.z + (j % 2 ? 1.6 : -0.6); add(sq, { pos: new V3(x, 1e8, z), yaw: j * 1.7, arm: arms(i, j) }); } }
@@ -81,7 +81,7 @@ export default async function init(ctx) {
   }
   // the mounted patrol, and one man on a donkey between the farm and the fuel stop
   for (const name of ['patrol', 'courier']) { const l = (ctx.animals?.rides || []).filter((b) => b.ride.name === name); if (!l.length) continue; const sq = new Squad(dir, name, l[0].pos.clone(), 110); dir.squads.push(sq); l.forEach((b, k) => add(sq, { truck: b, seat: b.seats[0], arm: k % 3 === 1 ? 'ar' : k % 3 === 2 ? 'smg' : 'ak' })); }
-  if (!CITY && dir.list.length < 40) { /* no animals: their riders go on foot */ const sq = dir.squads.find((s) => s.id === 'hamlet'), s = SITES.find((x) => x.id === 'hamlet'); for (let k = 0; sq && dir.list.length < 40; k++) { const a = k * 1.6 + 0.4, q = ctx.nav?.nearestFree?.(s.x + Math.cos(a) * 34, s.z + Math.sin(a) * 34, 10) || s; add(sq, { pos: new V3(q.x, 1e8, q.z), yaw: a, post: { kind: 'patrol' }, site: 'hamlet', route: [q], arm: k % 2 ? 'ar' : 'ak' }); } }
+  if (DESERT && dir.list.length < 40) { /* no animals: their riders go on foot */ const sq = dir.squads.find((s) => s.id === 'hamlet'), s = SITES.find((x) => x.id === 'hamlet'); for (let k = 0; sq && dir.list.length < 40; k++) { const a = k * 1.6 + 0.4, q = ctx.nav?.nearestFree?.(s.x + Math.cos(a) * 34, s.z + Math.sin(a) * 34, 10) || s; add(sq, { pos: new V3(q.x, 1e8, q.z), yaw: a, post: { kind: 'patrol' }, site: 'hamlet', route: [q], arm: k % 2 ? 'ar' : 'ak' }); } }
   dir.total = dir.remaining = dir.list.length;
 
   // ------------------------------------------------------------------ what they hear

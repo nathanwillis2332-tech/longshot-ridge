@@ -33,6 +33,34 @@ CC0 means public domain: free for any use, no credit required. Credit is given a
 | Square Cobblestone | Sơn Nguyễn | old streets | https://polyhaven.com/a/square_cobblestone |
 | Scythian Tombs (Pure Sky) | Jarod Guest, Sergej Majboroda | the sky over the city | https://polyhaven.com/a/scythian_tombs_puresky |
 
+### Jungle map
+
+| Scan | Made by | Used for | Source |
+|---|---|---|---|
+| Tree Small 02 | Rico Cilliers | leaves of the tall trees | https://polyhaven.com/a/tree_small_02 |
+| Island Tree 02 | Rob Tuytel, Rico Cilliers | leaves of the hill trees and bushes | https://polyhaven.com/a/island_tree_02 |
+| Pachira Aquatica 01 | Rob Tuytel, Rico Cilliers | leaves of young trees and bushes | https://polyhaven.com/a/pachira_aquatica_01 |
+| Anthurium Botany 01 | Rob Tuytel, Rico Cilliers | big-leaf plants | https://polyhaven.com/a/anthurium_botany_01 |
+| Calathea Orbifolia 01 | Rob Tuytel, Rico Cilliers | round-leaf plants | https://polyhaven.com/a/calathea_orbifolia_01 |
+| Fern 02 | Rob Tuytel, Rico Cilliers | ferns | https://polyhaven.com/a/fern_02 |
+| Nettle Plant | Rob Tuytel, Rico Cilliers | spare leaf picture | https://polyhaven.com/a/nettle_plant |
+| Rock Moss Set 01 | Kless Gyzen | mossy rocks | https://polyhaven.com/a/rock_moss_set_01 |
+| Boulder 01 | Rico Cilliers | boulders | https://polyhaven.com/a/boulder_01 |
+| Dead Tree Trunk 02 | Jenelle van Heerden, Rico Cilliers | fallen trunks | https://polyhaven.com/a/dead_tree_trunk_02 |
+| Tree Stump 02 | Rob Tuytel | stumps | https://polyhaven.com/a/tree_stump_02 |
+| Forest Leaves 03 | Rob Tuytel, Dimitrios Savva | forest floor | https://polyhaven.com/a/forest_leaves_03 |
+| Brown Mud Leaves 01 | Rob Tuytel | wet mud | https://polyhaven.com/a/brown_mud_leaves_01 |
+| Mud Forest | eye-candy.xyz | paths and yards | https://polyhaven.com/a/mud_forest |
+| Leafy Grass | Charlotte Baglioni | grass | https://polyhaven.com/a/leafy_grass |
+| Mossy Rock | Rob Tuytel | cliffs and rock | https://polyhaven.com/a/mossy_rock |
+| Bark Willow 02 | Charlotte Baglioni | bark of the trees | https://polyhaven.com/a/bark_willow_02 |
+| Palm Tree Bark | Dimitrios Savva, Rico Cilliers | bark of palms, bananas and bamboo | https://polyhaven.com/a/palm_tree_bark |
+| Thatch Roof Angled | Rob Tuytel, Dimitrios Savva | thatched roofs | https://polyhaven.com/a/thatch_roof_angled |
+| Bamboo Wall | Amal Kumar | bamboo walls | https://polyhaven.com/a/bamboo_wall |
+| Wooden Rough Planks | Rob Tuytel | timber walls | https://polyhaven.com/a/wooden_rough_planks |
+| White Sandstone Blocks 02 | Rob Tuytel | the temple | https://polyhaven.com/a/white_sandstone_blocks_02 |
+| Kloofendal 48d Partly Cloudy (Pure Sky) | Greg Zaal, Jarod Guest | the sky over the jungle | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+
 ## Characters and animals
 
 The six people, the camel and the donkey were generated for this game with Higgsfield from the owner's account, then cleaned up, rigged and fitted with levels of detail in Blender.

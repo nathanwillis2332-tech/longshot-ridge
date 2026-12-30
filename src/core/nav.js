@@ -10,10 +10,10 @@
 */
 import { heightAt } from '../world/height.js';
 import { MAP } from '../world/layout.js';
-import { CITY } from './map.js';
+import { DESERT, JUNGLE } from './map.js';
 import { NavGrid } from './navgrid.js';
 import { House, cut, paint, toLocal, CELL } from './navhouse.js';
-const T = 16, CS = 0.4, N = T / CS, R_OUT = 0.38, STEEP = CITY ? .72 : 1.05, W = Math.ceil((MAP.x1 - MAP.x0) / T), H = Math.ceil((MAP.z1 - MAP.z0) / T), EPS = 1e-6;
+const T = 16, CS = 0.4, N = T / CS, R_OUT = 0.38, STEEP = DESERT ? 1.05 : JUNGLE ? .62 : .72, W = Math.ceil((MAP.x1 - MAP.x0) / T), H = Math.ceil((MAP.z1 - MAP.z0) / T), EPS = 1e-6;
 const WORLD = { x: 0, z: 0, c: 1, s: 0, yaw: 0 }; let RUN = 0;
 class Poly { constructor(reg, x0, z0, x1, z1, cost) { this.reg = reg; this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; this.cost = cost; this.nb = null; this.extra = null; this.dead = false; this.run = 0; this.g = 0; this.px = 0; this.pz = 0; this.par = null; this.via = null; this.done = false; } }
 

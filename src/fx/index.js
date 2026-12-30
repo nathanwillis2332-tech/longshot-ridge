@@ -21,7 +21,8 @@
   reset(), stats(), quality hooks via ctx.settings.particles
  Listens to: mission:reset (reset), player:stance (dust on dropping prone), footstep (footPuff), truck:explode is NOT handled (trucks call explosion). */
 import * as THREE from 'three';
-import { heightAt, normalAt, surfaceAt } from '../world/height.js';
+import { heightAt, normalAt, surfaceAt, waterAt } from '../world/height.js';
+import { JUNGLE } from '../core/map.js';
 import { makeRng } from '../core/noise.js';
 import { AMMO } from '../core/ammo.js';
 import { atmosUniforms } from '../world/atmos.js';
@@ -34,7 +35,7 @@ import { Ground, SCORCH, SHADOW, STRIKE, CRATER, BLOOD } from './ground.js';
 import { Chips } from './chips.js';
 import { Fireballs } from './fireball.js';
 import { Space } from './space.js';
-const HARDF = { rock: 1, wood: 1, concrete: 1, mud: 1, metal: 1, stone: 1, cloth: 1 }, WALLS = { mud: 1, concrete: 1, rock: 1 }, SAND = [0.62, 0.468, 0.312], PALE = [0.76, 0.575, 0.412], GRAVEL = [0.62, 0.505, 0.375], ROCK = [0.66, 0.56, 0.44], SOOT = [0.062, 0.056, 0.052], MUD = [0.63, 0.455, 0.285], CONC = [0.56, 0.53, 0.48], DIRT = [0.47, 0.36, 0.245], TAN = [0.40, 0.32, 0.235], GREY = [0.36, 0.34, 0.31], PALEG = [0.52, 0.51, 0.49], ALIAS = { mudbrick: 'mud', brick: 'mud', adobe: 'mud', plaster: 'mud', dirt: 'sand', concrete: 'concrete', cement: 'concrete', stone: 'rock', sheet: 'metal', corrugated: 'metal', tin: 'metal', fabric: 'cloth', canvas: 'cloth', tent: 'cloth', rope: 'cloth', leaves: 'foliage', palm: 'wood', flesh: 'body' }, v = new THREE.Vector3(), v2 = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), nn = new THREE.Vector3(), md = new THREE.Vector3(), ma = new THREE.Vector3(), mb = new THREE.Vector3(), bn = new THREE.Vector3(), SIDES = [-1, 1], sv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const HARDF = { rock: 1, wood: 1, concrete: 1, mud: 1, metal: 1, stone: 1, cloth: 1 }, WALLS = { mud: 1, concrete: 1, rock: 1 }, SAND = JUNGLE ? [0.27, 0.22, 0.155] : [0.62, 0.468, 0.312], PALE = JUNGLE ? [0.32, 0.265, 0.19] : [0.76, 0.575, 0.412], GRAVEL = JUNGLE ? [0.29, 0.245, 0.18] : [0.62, 0.505, 0.375], ROCK = JUNGLE ? [0.42, 0.41, 0.36] : [0.66, 0.56, 0.44], SOOT = [0.062, 0.056, 0.052], MUD = [0.63, 0.455, 0.285], CONC = [0.56, 0.53, 0.48], DIRT = [0.47, 0.36, 0.245], TAN = [0.40, 0.32, 0.235], GREY = [0.36, 0.34, 0.31], PALEG = [0.52, 0.51, 0.49], ALIAS = { mudbrick: 'mud', brick: 'mud', adobe: 'mud', plaster: 'mud', dirt: 'sand', concrete: 'concrete', cement: 'concrete', stone: 'rock', sheet: 'metal', corrugated: 'metal', tin: 'metal', fabric: 'cloth', canvas: 'cloth', tent: 'cloth', rope: 'cloth', leaves: 'foliage', palm: 'wood', flesh: 'body' }, v = new THREE.Vector3(), v2 = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), nn = new THREE.Vector3(), md = new THREE.Vector3(), ma = new THREE.Vector3(), mb = new THREE.Vector3(), bn = new THREE.Vector3(), SIDES = [-1, 1], sv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 // muzzle character per weapon: f flash size, n forward tongues, s brake jets per side, sl their length, em brightness, sm smoke, d ground dust, l light, vary = how much each shot differs
 const MZ = { sniper: { f: 1, n: 3, s: 2, sl: 1, em: 1, sm: 1, d: 1, l: 1, vary: 0.2 }, amr: { f: 1.75, n: 4, s: 4, sl: 1.9, em: 1.25, sm: 1.7, d: 2.3, l: 2.6, vary: 0.2 }, dmr: { f: 0.72, n: 2, s: 1, sl: 0.7, em: 0.95, sm: 0.7, d: 0.6, l: 0.7, vary: 0.35 },
@@ -55,7 +56,9 @@ export default async function init(ctx) {
   const flatten = (n) => { n.y = Math.abs(n.y) + 0.8; return n.normalize(); };
 
   const fx = {
-    impact({ point, normal, dir, surface = 'sand', energy = 1, ammo, speed }) { surface = ALIAS[surface] || surface;
+    /** Something strikes the water: a crown of drops and a short white column. */
+    splash(p, k = 1) { const y = waterAt ? Math.max(waterAt(p.x, p.z), p.y) : p.y, n = Math.round((6 + 16 * k) * (0.35 + 0.65 * Q)); puffs.add('jet', p.x, y - 0.03, p.z, 0, 0, 0, 0.7 * k, 1.5 * k, 0.55, 0.7, 0.72, 0.76, 0.76, 2); puffs.add('dust', p.x, y + 0.05, p.z, 0, 0.5, 0, 0.12 * k, 0.8 * k, 0.8, 0.5, 0.74, 0.78, 0.78, 1); for (let i = 0; i < n; i++) { const a = R(0, 6.28), s = R(0.4, 2.2) * k; streaks.add(GRAIN, p.x, y + 0.03, p.z, Math.cos(a) * s, R(1.4, 4.2) * Math.sqrt(k), Math.sin(a) * s, R(0.004, 0.012), R(0.4, 0.9), 0.9, 0.62, 0.66, 0.66, 0, 1, 0.8, 0, 0.014); } },
+    impact({ point, normal, dir, surface = 'sand', energy = 1, ammo, speed }) { if (JUNGLE) { if (surface === 'water') return this.splash(point, 0.6 + 0.5 * strike(ammo, speed, energy)); if (surface === 'leaves' || surface === 'mud') { surface = 'gravel'; for (let i = 0; i < 7; i++) chips.add('leaf', point.x, point.y + 0.05, point.z, R(-1.6, 1.6), R(1.2, 3.8), R(-1.6, 1.6), R(0.015, 0.04), R(3, 6)); } } surface = ALIAS[surface] || surface;
       const P = point, e = strike(ammo, speed, energy), k = Math.max(0.36, Math.pow(e, 0.62)), N = normal || UP; frame(N); const load = Math.min(1.7, 0.35 + 0.65 * e) * (puffs.n > puffs.max * 0.6 ? 0.5 : 1), cnt = (n) => Math.max(1, Math.round(n * (0.35 + 0.65 * Q) * load)); if (WALLS[surface] && Math.abs(N.y) < 0.6) ground.mark(STRIKE, P.x, P.y, P.z, R(0.10, 0.15) * k, 0.95, Math.atan2(N.x, N.z)); const wx = ctx.wind.vec.x, wz = ctx.wind.vec.z; let o;
       if (surface === 'sand' || surface === 'road' || surface === 'gravel' || surface === 'ground') {
         const gr = surface === 'gravel' ? 1 : surface === 'road' ? 0.6 : 0, C = gr ? GRAVEL : PALE, H = (gr ? 2.0 : 2.6) * k * R(0.85, 1.15);
@@ -154,13 +157,13 @@ export default async function init(ctx) {
     },
     tracer(from, to, k = 1) { streaks.now(from.x, from.y, from.z, to.x, to.y, to.z, 0.05 * k, 1, 1, 0.42, 0.14, 9 * k); },
     dust({ pos, vel, size = 1, amount = 1, color }) { const C = color?.isColor ? [color.r, color.g, color.b] : color || SAND, n = Math.max(1, Math.round((2 + 5 * amount) * (0.4 + 0.6 * Q))); for (let i = 0; i < n; i++) puffs.add(i % 3 ? 'dust' : 'dustBall', pos.x + R(-0.25, 0.25) * size, pos.y + R(0, 0.15) * size, pos.z + R(-0.25, 0.25) * size, (vel?.x || 0) * R(0.3, 1) + R(-0.6, 0.6) * size, (vel?.y || 0) * R(0.3, 1) + R(0.05, 0.6) * size, (vel?.z || 0) * R(0.3, 1) + R(-0.6, 0.6) * size, 0.22 * size, R(0.8, 1.5) * size, R(1.2, 2.8), 0.36 * Math.min(1.4, amount), C[0], C[1], C[2], 1); },
-    footPuff({ pos, speed = 2, surface = 'sand' }) {
+    footPuff({ pos, speed = 2, surface = 'sand' }) { if (surface === 'leaves' || surface === 'mud') return; if (surface === 'water') return this.splash?.(pos, Math.min(1.2, .3 + speed * .12));
       const k = Math.min(1.5, 0.25 + speed * 0.2) * (surface === 'sand' ? 1 : HARDF[surface] ? 0.2 : 0.75), C = surface === 'sand' ? PALE : GRAVEL; if (k < 0.3) return; const n = Math.max(2, Math.round(6 * k * (0.4 + 0.6 * Q))), pv = ctx.player?.vel;
       for (let i = 0; i < n; i++) { const a = R(0, 6.28); puffs.add(i % 3 ? 'dust' : 'dustBall', pos.x + Math.cos(a) * 0.05, pos.y + 0.06, pos.z + Math.sin(a) * 0.05, Math.cos(a) * R(0.2, 0.8) * k - (pv?.x || 0) * 0.10, R(0.15, 0.55) * k, Math.sin(a) * R(0.2, 0.8) * k - (pv?.z || 0) * 0.10, 0.12, R(0.5, 0.95) * k, R(0.9, 2.0), 0.62 * Math.min(1, k), C[0], C[1], C[2], 1); }
       if (speed > 2.5) for (let i = 0; i < 7 * k; i++) streaks.add(GRAIN, pos.x, pos.y + 0.02, pos.z, R(-0.8, 0.8) - (pv?.x || 0) * 0.25, R(0.5, 2.0), R(-0.8, 0.8) - (pv?.z || 0) * 0.25, R(0.002, 0.006), R(0.3, 0.7), 0.9, C[0] * 0.8, C[1] * 0.8, C[2] * 0.8, 0, 1, 1, 0.1);
     },
     proneDust({ pos, dir }) { const dx = dir?.x || 0, dz = dir?.z ?? -1; for (let i = 0; i < Math.round(24 * (0.4 + 0.6 * Q)); i++) { const s = i & 1 ? 1 : -1, l = R(-0.7, 0.8), x = pos.x + dx * l - dz * s * R(0.15, 0.35), z = pos.z + dz * l + dx * s * R(0.15, 0.35); puffs.add(i % 3 ? 'dust' : 'dustThin', x, floorY(x, pos.y, z) + 0.08, z, -dz * s * R(0.5, 1.9), R(0.15, 0.6), dx * s * R(0.5, 1.9), 0.22, R(0.8, 1.6), R(1.3, 3.2), 0.52, PALE[0], PALE[1], PALE[2], 1); } },
-    wheelDust(id, { pos, vel, amount = 1 }) {
+    wheelDust(id, { pos, vel, amount = 1 }) { if (JUNGLE) { if (waterAt(pos.x, pos.z) > (pos.y ?? 99) - 0.1) { if (rng() < 0.12 && Math.hypot(vel?.x || 0, vel?.z || 0) > 1.5) this.splash(pos, 1.5); return; } amount *= 0.4; }   /* damp road; spray in the ford */
       let w = wheels.get(id); if (!w) { w = { x: pos.x, z: pos.z, acc: 0, t: 0 }; wheels.set(id, w); } const dx = pos.x - w.x, dz = pos.z - w.z, d = Math.hypot(dx, dz); w.x = pos.x; w.z = pos.z; if (d > 6 || amount <= 0) return; const sp = Math.hypot(vel?.x || 0, vel?.z || 0); if (sp < 0.4) return; w.acc += d * Math.min(1.3, 0.35 + sp * 0.09) * (0.45 + 0.55 * Q); const k = Math.min(1.35, sp / 8) * amount;
       const gap = amount < 0.7 ? 2.6 : 1.35; while (w.acc > gap) { w.acc -= gap; const f = rng(), x = pos.x - dx * f, z = pos.z - dz * f, y = pos.y ?? heightAt(x, z), C = PALE, vx = vel?.x || 0, vz = vel?.z || 0;
         puffs.add(rng() < 0.4 ? 'dustBall' : 'dust', x + R(-0.2, 0.2), y + 0.15, z + R(-0.2, 0.2), vx * R(0.12, 0.42) + R(-0.7, 0.7), R(0.9, 3.2) * k, vz * R(0.12, 0.42) + R(-0.7, 0.7), R(0.7, 1.2), R(3.2, 5.4) * (0.6 + 0.4 * k), R(2.6, 5.0), 0.62 * k, C[0], C[1], C[2], 1);        // dense curl right behind the tyre
@@ -308,7 +311,7 @@ export default async function init(ctx) {
     if (t > 30) shocks.splice(i, 1);
   }
   const focus = new THREE.Vector3(), fd = new THREE.Vector3(); let fT = 0;
-  function ambient(dt) { // saltation streamers: lit wisps low over the sand near the player and where the optic is looking
+  function ambient(dt) { if (JUNGLE) return; // saltation streamers: lit wisps low over the sand near the player and where the optic is looking
     const W = ctx.wind, k = Math.max(0, (W.speed - 2.0) / 3.2); fT -= dt; if (fT <= 0) { fT = 0.4; const e = ctx.camera.matrixWorld.elements; fd.set(-e[8], -e[9], -e[10]); focus.setFromMatrixPosition(ctx.camera.matrixWorld); if (fd.y < -0.01) { let t = 0; const o = focus.clone(); for (let i = 0; i < 24; i++) { const h = o.y + fd.y * t - heightAt(o.x + fd.x * t, o.z + fd.z * t); if (h < 0.2) break; t += Math.max(1.5, h * 0.9 / Math.max(0.03, -fd.y + 0.05) * 0.5); if (t > 700) { t = 700; break; } } focus.addScaledVector(fd, t); } }
     ambT += dt * (7 + 20 * k) * (0.25 + 0.75 * Q); const zoom = ctx.lodScale || 1;
     while (ambT > 1) { ambT--; const far = rng() < Math.min(0.85, 0.35 + 0.1 * zoom), cx = far ? focus.x : ctx.camera.position.x, cz = far ? focus.z : ctx.camera.position.z, rr = far ? 26 + 60 / Math.max(1, zoom * 0.35) : 16, a = R(0, 6.28), d = Math.sqrt(rng()) * rr, x = cx + Math.cos(a) * d - W.dir.x * 5, z = cz + Math.sin(a) * d * (far ? 1.3 : 1) - W.dir.z * 5, gust = W.gustAt(W.t, x, z); if (gust * W.base < 1.8 || space.roofAt(x, z) || space.roofAt(x + W.dir.x * 5, z + W.dir.z * 5) || space.roofAt(x + W.dir.x * 11, z + W.dir.z * 11)) continue; const s = far ? R(1.8, 4.2) : R(0.6, 1.6);

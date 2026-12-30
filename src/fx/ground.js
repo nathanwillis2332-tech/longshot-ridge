@@ -1,4 +1,5 @@
 // Screen-space ground effects that read the depth buffer: scorch and strike marks, soft smoke shadows, and wind-blown sand streamers over the whole valley.
+import { JUNGLE } from '../core/map.js';
 import * as THREE from 'three';
 import { FX_GLSL, fxMaterial, instanced } from './common.js';
 export const SCORCH = 0, SHADOW = 1, STRIKE = 2, CRATER = 3, BLOOD = 4;
@@ -8,7 +9,7 @@ export class Ground {
     const box = new THREE.BoxGeometry(2, 2, 2), B = instanced(this.keep + this.extra, [['iA', 4], ['iB', 4]]); B.g.setAttribute('position', box.getAttribute('position')); B.g.setIndex(box.index); this.B = B;
     this.mat = fxMaterial({ vertexShader: DV, fragmentShader: DF, side: THREE.BackSide }); this.mesh = new THREE.Mesh(B.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.matrixAutoUpdate = false; ctx.fxScene.add(this.mesh);
     this.sand = fxMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SF, uniforms: { uK: { value: 1 }, uBase: { value: 4 }, uDir: { value: new THREE.Vector2(1, 0) }, uAdv: { value: 0 }, uH: { value: space.height }, uR: { value: space.tex } } });
-    const tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), this.sand); tri.frustumCulled = false; tri.renderOrder = 10; tri.matrixAutoUpdate = false; ctx.fxScene.add(tri); this.sandMesh = tri;
+    const tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), this.sand); tri.frustumCulled = false; tri.renderOrder = 10; tri.matrixAutoUpdate = false; if (!JUNGLE) ctx.fxScene.add(tri); this.sandMesh = tri;
     this.adv = 0;
   }
   /** kind + 10 = on a wall whose outward normal has yaw `yaw` */

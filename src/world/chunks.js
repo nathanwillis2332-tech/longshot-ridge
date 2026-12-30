@@ -3,6 +3,7 @@
 // their own onBeforeCompile (chained or not) keep working.
 import * as THREE from 'three';
 import { atmosUniforms, ATMOS_GLSL } from './atmos.js';
+import { JUNGLE } from '../core/map.js';
 
 export const shadowUniforms = {
   lrShadowM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
@@ -44,6 +45,7 @@ float lrSoft(highp sampler2DShadow m, highp vec3 c, highp float ts, highp vec3 q
     return s / float(LR_SOFT);
   #endif
 }
+float lrBaked = 1.0; // jungle: the shade of the crowns where the cascades do not reach
 float lrEdge(highp vec3 c) { highp vec2 e = abs(c.xy - 0.5); float k = max(e.x, e.y); return c.z > 0.0 && c.z < 1.0 ? 1.0 - smoothstep(0.455, 0.492, k) : 0.0; }
 // wp: world position, n: geometric world normal
 float lrSunShadow(highp vec3 wp, vec3 n) {
@@ -62,12 +64,13 @@ float lrSunShadow(highp vec3 wp, vec3 n) {
   #endif
   #if NUM_DIR_LIGHT_SHADOWS > 2
   if (left > 0.002) { c = (lrShadowM[2] * vec4(wp + off * lrShadowP[2].y, 1.0)).xyz; w = lrEdge(c) * left * lrShadowP[2].w;
-    if (w > 0.0) { s -= w * (1.0 - lrSoft(directionalShadowMap[2], c, lrShadowP[2].x, lrShadowQ[2].xyz, sl)); } }
+    if (w > 0.0) { s -= w * (1.0 - lrSoft(directionalShadowMap[2], c, lrShadowP[2].x, lrShadowQ[2].xyz, sl)); left -= w; } }
   #endif
+  ${JUNGLE ? 's -= max(left, 0.0) * (1.0 - lrBaked);' : ''}
   return clamp(s, 0.0, 1.0);
 }
 #else
-float lrSunShadow(highp vec3 wp, vec3 n) { return 1.0; }
+float lrBaked = 1.0; float lrSunShadow(highp vec3 wp, vec3 n) { return ${JUNGLE ? 'lrBaked' : '1.0'}; }
 #endif
 `;
 
@@ -77,7 +80,7 @@ const DIR_LOOP = /* glsl */`
   #ifndef LR_SUN_VIS
     #define LR_SUN_VIS vLrSun
   #endif
-  directLight.color *= LR_SUN_VIS * lrSunShadow( vLrWp, transformNormalByInverseViewMatrix( LR_GEO_NORMAL, viewMatrix ) );
+  ${JUNGLE ? 'lrBaked = LR_SUN_VIS; directLight.color *= ' : 'directLight.color *= LR_SUN_VIS * '}lrSunShadow( vLrWp, transformNormalByInverseViewMatrix( LR_GEO_NORMAL, viewMatrix ) );
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 #endif
 `;
@@ -86,8 +89,8 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
   if (done) return; done = true;
   const C = THREE.ShaderChunk;
   const must = (name, re, to) => { const a = C[name], b = a.replace(re, to); if (a === b) console.error('chunk patch failed: ' + name); C[name] = b; };
-  C.fog_pars_vertex = `uniform highp vec4 lrRoomA[${ROOMS}], lrRoomB[${ROOMS}]; varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun; uniform highp mat4 atCamWorld; uniform highp sampler2D lrSunMap; uniform highp vec4 lrSunMapR;`;
-  C.fog_vertex = `vLrWp = ( atCamWorld * mvPosition ).xyz; vLrSun = 1.0; vLrIn = 0.0;
+  C.fog_pars_vertex = `uniform highp vec4 lrRoomA[${ROOMS}], lrRoomB[${ROOMS}]; varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun; ${JUNGLE ? 'varying float vLrCan;' : ''} uniform highp mat4 atCamWorld; uniform highp sampler2D lrSunMap; uniform highp vec4 lrSunMapR;`;
+  C.fog_vertex = `vLrWp = ( atCamWorld * mvPosition ).xyz; vLrSun = 1.0; vLrIn = 0.0; ${JUNGLE ? 'vLrCan = 0.0;' : ''}
 #if defined( STANDARD ) || defined( LAMBERT )
   for ( int i = 0; i < ${ROOMS}; i ++ ) { highp vec3 q = vLrWp - lrRoomA[ i ].xyz; vec4 b = lrRoomB[ i ]; vec3 e = vec3( b.z, lrRoomA[ i ].w, b.w ) - abs( vec3( q.x * b.x - q.z * b.y, q.y, q.x * b.y + q.z * b.x ) ); 
     #ifdef LR_SITE
@@ -99,9 +102,9 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
 #endif
 #if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) || defined( TOON )
   { highp vec2 lru = ( vLrWp.xz - lrSunMapR.xy ) * lrSunMapR.zw;
-    if ( all( greaterThan( lru, vec2( 0.0 ) ) ) && all( lessThan( lru, vec2( 1.0 ) ) ) ) vLrSun = textureLod( lrSunMap, lru, 0.0 ).r; }
+    if ( all( greaterThan( lru, vec2( 0.0 ) ) ) && all( lessThan( lru, vec2( 1.0 ) ) ) ) ${JUNGLE ? '{ highp vec3 lrq = textureLod( lrSunMap, lru, 0.0 ).rgb; highp float lra = vLrWp.y - lrq.b * 64.0; vLrSun = mix( lrq.r, 1.0, smoothstep( 8.0, 16.0, lra ) ); vLrCan = ( 1.0 - lrq.g ) * ( 1.0 - smoothstep( 4.0, 15.0, lra ) ); }' : 'vLrSun = textureLod( lrSunMap, lru, 0.0 ).r;'} }
 #endif`;
-  C.fog_pars_fragment = `varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL;
+  C.fog_pars_fragment = `${JUNGLE ? 'varying float vLrCan;' : ''} varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL;
   C.fog_fragment = `
 #ifndef LR_NO_HAZE
   #ifdef LR_HAZE_MUL
@@ -111,6 +114,7 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
   #endif
 #endif`;
   C.lights_fragment_end += '\n#if ( defined( STANDARD ) || defined( LAMBERT ) ) && ! defined( LR_SITE )\n{ vec3 lrI = mix( vec3( 1.0 ), vec3( 0.52, 0.43, 0.34 ), vLrIn ); reflectedLight.indirectDiffuse *= lrI; reflectedLight.indirectSpecular *= lrI * mix( 1.0, 0.5, vLrIn ); }\n#endif\n';
+  if (JUNGLE) C.lights_fragment_end += '\n#if defined( STANDARD ) || defined( LAMBERT )\n{ vec3 lrc = mix( vec3( 1.0 ), vec3( 0.98, 0.90, 0.52 ), vLrCan ); reflectedLight.indirectDiffuse *= lrc; reflectedLight.indirectSpecular *= lrc * mix( 1.0, 0.7, vLrCan ); }\n#endif\n'; // under the crowns little and green sky light
   must('shadowmap_pars_vertex', /#if NUM_DIR_LIGHT_SHADOWS > 0/, '#if 0');
   must('shadowmap_vertex', /(#if NUM_DIR_LIGHT_SHADOWS > 0)(\s+#pragma)/, '#if 0$2');
   must('shadowmap_pars_fragment', /varying vec4 vDirectionalShadowCoord\[ NUM_DIR_LIGHT_SHADOWS \];/, '');

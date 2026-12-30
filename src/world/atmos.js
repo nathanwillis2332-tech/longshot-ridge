@@ -4,12 +4,12 @@
 // Radiance units: a white Lambert surface facing the sun has radiance ~ sunCol. Flat sunlit sand is ~0.45.
 import * as THREE from 'three';
 import { SUN_DIR, SUN_COLOR } from './sun.js';
-import { CITY } from '../core/map.js';
+import { CITY, JUNGLE } from '../core/map.js';
 // clear desert morning, or the city after rain: veiled sun, grey-gold cloud, river mist
-const AIR = CITY ? { Z: [.40, .44, .51], M: [.54, .585, .655], H: [.50, .505, .505], S: [1, .78, .52] } : { Z: [0.115, 0.235, 0.6], M: [0.3, 0.44, 0.735], H: [0.56, 0.555, 0.56], S: [1, 0.74, 0.46] }, G3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`;
+const AIR = JUNGLE ? { Z: [.17, .27, .50], M: [.36, .47, .65], H: [.58, .64, .67], S: [1, .90, .70] } : CITY ? { Z: [.40, .44, .51], M: [.54, .585, .655], H: [.50, .505, .505], S: [1, .78, .52] } : { Z: [0.115, 0.235, 0.6], M: [0.3, 0.44, 0.735], H: [0.56, 0.555, 0.56], S: [1, 0.74, 0.46] }, G3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`;
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-export const SUN_RADIANCE = CITY ? 3.3 : 4.1;                       // irradiance / PI at normal incidence
+export const SUN_RADIANCE = JUNGLE ? 4.2 : CITY ? 3.3 : 4.1;                       // irradiance / PI at normal incidence
 export const atmosUniforms = {
   atCamPos: { value: v3(0, 0, 0) },                    // camera world position
   atCamWorld: { value: new THREE.Matrix4() },          // camera.matrixWorld
@@ -17,7 +17,7 @@ export const atmosUniforms = {
   atSunDir: { value: SUN_DIR.clone() },                // direction TO the sun
   atSunCol: { value: v3(SUN_COLOR.r, SUN_COLOR.g, SUN_COLOR.b).multiplyScalar(SUN_RADIANCE) },
   atSH: { value: [v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0)] }, // ambient radiance L0 + L1 (x,y,z), cosine convolved
-  atBeta: { value: CITY ? v3(1.00, 1.04, 1.10).multiplyScalar(1 / 2600) : v3(1.00, 1.18, 1.52).multiplyScalar(1 / 10500) },
+  atBeta: { value: JUNGLE ? v3(1.00, 1.10, 1.30).multiplyScalar(1 / 4300) : CITY ? v3(1.00, 1.04, 1.10).multiplyScalar(1 / 2600) : v3(1.00, 1.18, 1.52).multiplyScalar(1 / 10500) },
   atTime: { value: 0 },
   atWind: { value: v3(1, 0, 0) },                      // wind velocity, m/s
   atRes: { value: new THREE.Vector2(1280, 720) },      // size of the HDR target in pixels
@@ -75,7 +75,7 @@ export function skyRadiance(d, out = v3()) {
   for (let i = 0; i < 3; i++) { let s = Z[i] + (M[i] - Z[i]) * e1; s += (H[i] - s) * e2; r[i] = s * g + S[i] * s1; }
   return out.set(r[0], r[1], r[2]);
 }
-export const SAND_ALBEDO = CITY ? [0.20, 0.185, 0.165] : [0.50, 0.375, 0.255];
+export const SAND_ALBEDO = JUNGLE ? [0.14, 0.145, 0.07] : CITY ? [0.20, 0.185, 0.165] : [0.50, 0.375, 0.255];
 /** L0/L1 irradiance SH of sky above + sunlit desert below. */
 export function integrateAmbient() {
   const c = [0, 1, 2, 3].map(() => [0, 0, 0]), d = v3(), s = v3(), N = 48; let W = 0; const E = [0, 0, 0];
