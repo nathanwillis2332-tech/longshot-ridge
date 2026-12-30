@@ -10,7 +10,7 @@ import files from './files.json';
 const LEFT = JUNGLE ? [[-94, 1.1, 0.5], [-34, -1.6, -0.9], [14, 0.6, 1.9], [62, -1.8, 0.2], [122, 1.2, 2.7]] : CITY ? [[-112, 1.1, 0.5], [-28, -1.6, -0.9], [44, 0.6, 1.9], [104, -2.2, 0.2], [196, 1.4, 2.7]] : [[-58, 1.1, 0.5], [-6, -1.6, -0.9], [34, 0.6, 1.9], [92, -2.2, 0.2], [171, 1.4, 2.7]];
 export default {
   page,
-  line: 'dead', heading: 'Longshot Ridge: Dead Waves', version: 'Dead Waves, version 16', look, people, sounds, files: new Set(files.own),
+  line: 'dead', heading: 'Longshot Ridge: Dead Waves', version: 'Dead Waves, version 17', look, people, sounds, files: new Set(files.own),
   difficulty: {
     easy: { label: 'Easy', hurt: 0.6, pace: 0.86, solve: true, mark: true },
     normal: { label: 'Normal', hurt: 1, pace: 1, solve: true, mark: true },

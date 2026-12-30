@@ -37,7 +37,7 @@ const CSS = `
 #ui.sheeted .count,#ui.sheeted canvas.ret,#ui.sheeted canvas.cmp,#ui.sheeted .hp,#ui.sheeted .gun,#ui.sheeted .prompt,#ui.sheeted .dot,#ui.sheeted .marks,#ui.sheeted .pow,#ui.sheeted .tc{opacity:0!important}
 #ui.sheeted .tc{pointer-events:none}
 `;
-const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint, or hold breath in the scope'], ['Space', 'Hop, climb over low walls'], ['X  C', 'Crouch, prone'], ['Right mouse', 'Scope or sights'], ['Left mouse', 'Fire'], ['Wheel', 'Scope zoom'], ['T', 'Set the scope to the range you see'], ['Q  E', 'Scope elevation down, up'], ['Tab', 'Choose a gun, or 1 to 0 and minus'], ['R  B', 'Reload, auto or single shots'], ['G', 'Grenade, hold for distance'], ['E', 'Pick up, refill, patch up'], ['F', 'Shoulder without the sight'], ...(mode.keys || []), ['Enter', mode.texts.enter], ['Esc', 'Pause']];
+const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint, or hold breath in the scope'], ['Space', 'Hop, climb over low walls'], ['X  C', 'Crouch, prone'], ['Right mouse', 'Scope or sights'], ['Left mouse', 'Fire'], ['Wheel', 'Scope zoom'], ['T', 'Set the scope to the range you see'], ['Q  E', 'Scope elevation down, up'], ['Tab', 'Choose a gun, or 1 to 0 and minus'], ['R  B', 'Reload, auto or single shots'], ['G', 'Grenade, hold for distance'], ['E', 'Pick up, refill, patch up'], ['F', 'Shoulder without the sight'], ['E  H  V', 'With a friend: help up, give ammo, mark'], ...(mode.keys || []), ['Enter', mode.texts.enter], ['Esc', 'Pause']];
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 export class Overlay {
   constructor(ctx, combat, hud) {

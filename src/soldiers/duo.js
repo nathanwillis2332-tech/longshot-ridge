@@ -2,7 +2,7 @@
 /*
  Two players, one fight. The host's machine runs the hostiles, their trucks and the waves; the guest's machine shows them ("puppets") and tells the host what its player hit.
  Each machine moves its own player, flies its own player's rounds, and decides what a blast or a bullet does to its own player.
-   say    (always arrives): R everybody anew, d somebody is down, p/q a movement, s shots, x explosions, b rounds of the other player, f/t hits, h he hits you, W wave clock ...
+   say    (always arrives): R everybody anew, d somebody is down, p/q a movement, s shots, x explosions, b rounds of the other player, f/t hits, h he hits you, W wave clock ... (all of them, with their rules: ARCHITECTURE.md)
    blurt  (12 to 15 a second): where the hostiles, the trucks and the other player are
 */
 import { MAP_ID } from '../core/map.js';
@@ -13,13 +13,15 @@ import { AMMO, GUN_ORDER } from '../core/ammo.js';
 import { setDifficulty } from '../core/settings.js';
 import { Visibility } from './senses.js';
 import { DuoBase } from '../net/duo.js';
+import { ROLES } from './roles.js';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, _a = new V3(), _b = new V3(), _q = new Q4(), _p = new Q4(), GHOST = { ghost: true }, HOSTILE = { isFighter: true, ghost: true, pos: null };
 const STANCE = ['stand', 'crouch', 'kneel', 'prone', 'bench', 'sit', 'sitOut', 'drive', 'gunner', 'crouchCover', 'high', 'passenger', 'lean'], HOLD = ['low', 'ready', 'shoulder', 'sling', 'none', 'hand'], AMS = Object.keys(AMMO), KIND = ['rifle', 'mounted'], STATE = { unaware: 0, suspicious: 1 };
 const DELAY = 0.13, RATE = 1 / 12, MINE = 1 / 15, clock = () => performance.now() / 1000, idx = (l, v) => Math.max(0, l.indexOf(v));
 
 export class SoldierDuo extends DuoBase {
+  get words() { return { trades: ROLES }; }
   _state(s, info) {
-    const { ctx } = this; if (s === 'joined') { this.up = true; this.heardT = clock(); this._hook(); this.mate ||= new Mate(ctx, this); this.hisIn = false; this.say('hi', { v: 1, map: MAP_ID }); if (this.meIn) this.say('in'); }
+    const { ctx } = this; if (s === 'joined') { this.up = true; this.heardT = clock(); this._hook(); this.mate ||= new Mate(ctx, this); this.hisIn = false; this.judge?.clear(); this.mSeq = this.sSeq = undefined; this.say('hi', { v: 2, map: MAP_ID }); if (this.meIn) this.say('in'); }
     if (s === 'lost') { this.up = this.live = false; this.hisIn = false; this.mate?.show(false); if (this.host) for (const f of this.men) f.tgt = 0; } this.menu?.(s, info);
   }
   // ------------------------------------------------------------------ taking hold of the game, once
@@ -32,7 +34,7 @@ export class SoldierDuo extends DuoBase {
     const boom = B.explode.bind(B); B.explode = (o) => {
       if (!this.up || o.net) return boom(o); if (o.shooter?.ghost) return null;
       if (this.guest) { if (o.ammo === 'fuel' && !o.truck) { say('br', v3(o.pos)); return null; } if (o.shooter !== 'player' || o.truck) return null; }
-      say('x', v3(o.pos), o.ammo || 'rocket', o.size ?? 1, o.normal ? v3(o.normal) : 0, o.shooter === 'player' ? 0 : o.shooter?.isFighter ? 1 : 2, o.truck ? o.truck.id : -1); return boom(o);
+      say('x', v3(o.pos), o.ammo || 'rocket', o.size ?? 1, o.normal ? v3(o.normal) : 0, o.shooter === 'player' ? 0 : o.shooter === 'friend' ? 3 : o.shooter?.isFighter ? 1 : 2, o.truck ? o.truck.id : -1); return boom(o);
     };
     // houses: the host says when one comes down
     const R = ctx.sites?.ruin; if (R?.collapse) { const f = R.collapse.bind(R); R.collapse = (id, by, net) => { if (this.up && this.guest && !net) return false; const r = f(id, by); if (r && this.up && this.host) say('c', id); return r; }; }
@@ -41,17 +43,17 @@ export class SoldierDuo extends DuoBase {
     let rel = false; this.poll = () => { const r = !!C.view.reloading; if (r !== rel) { rel = r; if (r) say('a', 'reload', { dur: C.weapon?.def.reload || 2.5 }); } };
     // trucks
     for (const t of this.trucks) this._hookTruck(t, say);
-    const again = C.hud.restart.bind(C.hud); C.hud.restart = (w) => { if (this.up && this.guest) { say('again', w ?? 0); return; } again(w); };
+    const again = C.hud.restart.bind(C.hud); C.hud.restart = (w) => { if (this.up && this.guest) { this.team.ask('again'); return; } again(w); };
     if (this.guest) return; const dir = ctx.enemies; this.vis2 = new Visibility(ctx);
     // the hostiles: everything somebody else has to see
     for (const f of this.men) this._hookMan(f, say); const G = dir.gun, fire = G.launch.bind(G); G.launch = (f, m, d, o) => { if (this.up) say('s', f.id, v3(m), v3(d), idx(AMS, o.ammo || '7.62x39'), idx(KIND, o.kind || 'rifle'), o.tracer ? 1 : 0, Math.round(o.r || 100)); return fire(f, m, d, o); };
     on('mission:reset', () => { for (const s of dir.squads) s.kn = null; this._muster('mission:reset'); }); on('wave:start', () => { for (const s of dir.squads) s.kn = null; this._muster('wave:start'); }); on('wave:clear', () => this._wave()); on('mission:clear', () => this._wave());
-    on('wave:fled', (e) => say('F', e.n)); for (const n of ['mortar:call', 'mortar:fired', 'mortar:silenced']) on(n, (e) => say('e', n, e.enemy ? e.enemy.id : -1)); on('mortar:shell', (e) => say('w', v3(e.pos)));
+    on('wave:fled', (e) => say('F', e.n)); on('enemy:hit', (e) => { if (e.shooter === 'player' && e.enemy) e.enemy.by = 'player'; }); for (const n of ['mortar:call', 'mortar:fired', 'mortar:silenced']) on(n, (e) => say('e', n, e.enemy ? e.enemy.id : -1)); on('mortar:shell', (e) => say('w', v3(e.pos)));
   }
   _hookMan(f, say) {
     const live = () => this.up && !f.muteNet && !f.benched, A = f.animator, play = A.play.bind(A), stop = A.stop.bind(A), down = f.down.bind(f), knock = f._knockdown.bind(f), drop = f.dropWeapon.bind(f);
     A.play = (n, o) => { if (live() && f.alive && n !== 'recoil') say('p', f.id, n, strip(o) || {}); return play(n, o); }; A.stop = (n) => { if (live() && f.alive && n) say('q', f.id, n); return stop(n); };
-    f.down = (cause, k = {}) => { if (!f.alive) return; if (live()) say('d', f.id, cause, strip(k) || {}, v3(f.pos), +f.S.yaw.toFixed(3)); f.muteNet = true; try { down(cause, k); } finally { f.muteNet = false; } };
+    f.down = (cause, k = {}) => { if (!f.alive) return; if (cause === 'explosion') { const w = this.ctx.combat.explosives.log.at(-1)?.shooter; f.by = w === 'friend' || w === 'player' ? w : null; } if (live()) say('d', f.id, cause, strip(k) || {}, v3(f.pos), +f.S.yaw.toFixed(3), f.by === 'friend' ? 1 : f.by === 'player' ? 2 : 0); f.muteNet = true; try { down(cause, k); } finally { f.muteNet = false; } };
     f._knockdown = (b, d) => { if (live()) say('n', f.id, strip(b), strip(d)); f.muteNet = true; try { knock(b, d); } finally { f.muteNet = false; } };
     f.dropWeapon = (v, d) => { if (live() && f.alive) say('u', f.id); return drop(v, d); };
   }
@@ -59,37 +61,37 @@ export class SoldierDuo extends DuoBase {
   _say(m) {
     const { ctx } = this, C = ctx.combat, M = this.mate, E = ctx.events, f = (id) => this.man(id);
     switch (m[0]) {
-      case 'hi': if (this.guest && m[1]?.map && m[1].map !== MAP_ID) { this.menu?.('map', m[1].map); this.link.close(); } return; case 'in': this.hisIn = true; this.menu?.('hisIn'); return this._go(); case 'beat': return;
+      case 'hi': if (this.guest && m[1]?.map && m[1].map !== MAP_ID) { this.menu?.('map', m[1].map); this.link.close(); } return; case 'in': this.hisIn = true; this.menu?.('hisIn'); return this._go(); case 'beat': case 'gun': return;
       case 'a': if (M?.here && !M.dead) M.animator.play(m[1], full(m[2])); return;
       case 'b': { const pos = un3(m[1]), dir = un3(m[2]); C.bullets.spawn({ pos, dir, ammo: m[4], speed: m[3] || undefined, shooter: 'friend', trailFrom: 3 }); if (m[5]) { ctx.fx?.muzzle?.({ pos: pos.clone(), dir: dir.clone(), kind: m[6] === 'bolt' || m[6] === 'amr' ? 'sniper' : 'rifle' }); E.emit('weapon:fired', { pos, dir, shooter: 'friend', ammo: m[4], weapon: m[6] }); M?.animator.play('recoil', { amount: 0.4 }); if (M) M.speedSeen = 1; } return; }
       case 'k': { const pos = un3(m[2]), v = un3(m[3]), who = m[4] ? HOSTILE : GHOST; if (m[1] === 'throwFrag') C.explosives.throwFrag({ pos, vel: v, shooter: who, cooked: m[5] }); else { const r = m[1] === 'launch'; ctx.fx?.muzzle?.({ pos: pos.clone(), dir: v.clone(), kind: r ? 'rpg' : 'gl' }); ctx.audio?.play?.(r ? 'rocketLaunch' : 'glShot', { pos: pos.clone(), gain: 1 }); C.explosives[m[1]]({ pos, dir: v, shooter: who }); if (!m[4]) E.emit('noise', { pos }); } return; }
-      case 'x': { const pos = un3(m[1]), t = m[6] >= 0 ? this.trucks.find((q) => q.id === m[6]) : null; if (m[2] === 'fuel' && !t) this._drum(pos, true); C.explosives.explode({ net: true, pos, ammo: m[2], size: m[3], normal: m[4] ? un3(m[4]) : null, shooter: this.host ? 'friend' : m[5] === 1 ? { isFighter: true, pos } : m[5] === 0 ? 'friend' : null, truck: t }); return; }
-      case 'h': return this.me.damage(full(m[1])); case 'again': if (this.host) C.hud.restart(m[1] || ctx.waves?.again); return; case 'over': return this._over(true); case 'c': ctx.sites?.ruin?.collapse(m[1], null, true); return;
+      case 'x': { const pos = un3(m[1]), t = m[6] >= 0 ? this.trucks.find((q) => q.id === m[6]) : null; if (m[2] === 'fuel' && !t) this._drum(pos, true); if (m[2] === 'ammobox' && this.guest) this._crate(m[1]); C.explosives.explode({ net: true, pos, ammo: m[2], size: m[3], normal: m[4] ? un3(m[4]) : null, shooter: this.host ? 'friend' : m[5] === 1 ? { isFighter: true, pos } : m[5] === 0 ? 'friend' : m[5] === 3 ? 'player' : null, truck: t }); return; }
+      case 'h': if (this.guest) this.me.damage(full(m[1])); return; case 'over': if (this.guest) this._over(true); return; case 'c': if (this.guest) ctx.sites?.ruin?.collapse(m[1], null, true); return;   /* the host's alone */
     }
     if (this.host) return this._sayHost(m); const g = f(m[1]);
     switch (m[0]) {
       case 'R': return this._anew(m[1]); case 'W': return this._clock(m[1]);
-      case 'd': if (!g?.alive) return; if (!g.seat) { g.pos.set(...m[4]); g.S.yaw = m[5]; } { const k = full(m[3]); k.dir ||= new V3(0, 0, -1); if (g.rising) { g.rising = null; } g.down(m[2], k); } return;
+      case 'd': if (!g?.alive) return; if (!g.seat) { g.pos.set(...m[4]); g.S.yaw = m[5]; } { const k = full(m[3]); k.dir ||= new V3(0, 0, -1); if (g.rising) { g.rising = null; } g.by = m[6] === 1 ? 'player' : m[6] === 2 ? 'friend' : null; g.down(m[2], k); } return;
       case 'p': if (g?.alive && !g.rising) { g.animator.play(m[2], full(m[3])); if (m[2] === 'shout' || m[2] === 'point') ctx.audio?.play?.('shout', { pos: g.eye.clone(), gain: 0.9, pitch: g.traits.pitch }); } return;
       case 'q': if (g?.alive) g.animator.stop(m[2]); return; case 'n': if (g?.alive && !g.rising) { g.seat = null; g.S.seat = null; g._knockdown(full(m[2]), full(m[3])); } return; case 'u': if (g?.alive && g.weapon) { g.dropWeapon(new V3()); g.unarmed = true; } return;
       case 's': if (g?.alive) { const o = un3(m[2]), d = un3(m[3]), kind = KIND[m[5]]; ctx.enemies.gun.launch(g, o, d, { ammo: AMS[m[4]], kind, tracer: !!m[6], r: m[7], harmless: true }); if (kind === 'mounted') { const G = g.truck?.gun; if (G) { G.rv += 1.6; G.shots++; } } else g.animator.play('recoil', { amount: 0.22 + (g.W?.recoil || 0.3) * 0.9 }); } return;
-      case 'T': { const t = this.trucks.find((q) => q.id === m[1]); if (!t) return; const a = m[3].map((v) => (v && v._v ? un3(v._v) : v && typeof v === 'object' ? full(v) : v)); if (m[2] === 'popTyre' && !a[1]) a[1] = null; t.net = true; try { t[m[2]](...a); } finally { t.net = false; } return; }
+      case 'T': { const t = this.trucks.find((q) => q.id === m[1]); if (!t) return; const a = m[3].map((v) => (v && v._v ? un3(v._v) : v && typeof v === 'object' ? full(v) : v)); if (m[2] === 'popTyre' && !a[1]) a[1] = null; t.killer = m[4] === 2 ? 'player' : m[4] === 1 ? 'friend' : null; t.net = true; try { t[m[2]](...a); } finally { t.net = false; } return; }
       case 'F': for (const q of ctx.enemies.list) if (q.alive) q.bench(); ctx.enemies.remaining = 0; E.emit('enemies:remaining', { n: 0 }); E.emit('wave:fled', { n: m[1] }); return;
       case 'e': E.emit(m[1], { enemy: m[2] >= 0 ? f(m[2]) : null }); return; case 'w': { const p = un3(m[1]); ctx.audio?.play?.('shellFall', { pos: p.setY(p.y + 8), gain: 1.1 }); return; }
     }
   }
   _sayHost(m) {
     const { ctx } = this; switch (m[0]) {
-      case 'f': { const g = this.man(m[1]); if (!g || g.benched) return; g.onHit({ net: true, shooter: 'friend', ammo: m[2], speed: m[3], energy: m[4], dir: un3(m[5]), damageScale: m[9] || 1 }, { part: m[6], bone: m[7], point: un3(m[8]) }); return; }
+      case 'f': { const g = this.man(m[1]); if (!g || g.benched) return; if (g.alive) g.by = 'friend'; g.onHit({ net: true, shooter: 'friend', ammo: m[2], speed: m[3], energy: m[4], dir: un3(m[5]), damageScale: m[9] || 1 }, { part: m[6], bone: m[7], point: un3(m[8]) }); return; }
       case 't': { const t = this.trucks.find((q) => q.id === m[1]); if (!t || t.benched) return; const h = { ...m[2], lp: un3(m[3]), ln: un3(m[4]) }, x = { point: un3(m[5]), normal: un3(m[6]), part: m[7], surface: h.surf }; t._hit(h, x, { net: true, shooter: 'player', ammo: m[8], speed: m[9], fragment: !!m[10], dir: un3(m[11]) }); return; }
-      case 'br': this._drum(un3(m[1]), false); return; case 'skip': ctx.waves?.skip(); return;
+      case 'br': this._drum(un3(m[1]), false); return;
     }
   }
   /** A hit of this player on a puppet. */
   hit(f, info, h) { this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), Math.round(info.energy || 1500), v3(info.dir), h.part, h.bone, v3(h.point), info.damageScale ?? 1); }
 
   // ------------------------------------------------------------------ who is there
-  _muster(why) { const { ctx } = this, W = ctx.waves; this.say('R', { why, n: W?.n || 1, diff: ctx.settings.difficulty, men: ctx.enemies.list.map((f) => [f.id, f.arm, f.trade || 0, f.seat && !f.truck?.isBeast ? f.truck.id : -1, f.seat && !f.truck?.isBeast ? this._trucksSeat(f) : -1, +f.pos.x.toFixed(2), +f.pos.y.toFixed(2), +f.pos.z.toFixed(2), +f.S.yaw.toFixed(2)]) }); this._wave(); }
+  _muster(why) { const { ctx } = this, W = ctx.waves; for (const f of this.men) f.by = null; this.say('R', { why, n: W?.n || 1, diff: ctx.settings.difficulty, men: ctx.enemies.list.map((f) => [f.id, f.arm, f.trade || 0, f.seat && !f.truck?.isBeast ? f.truck.id : -1, f.seat && !f.truck?.isBeast ? this._trucksSeat(f) : -1, +f.pos.x.toFixed(2), +f.pos.y.toFixed(2), +f.pos.z.toFixed(2), +f.S.yaw.toFixed(2)]) }); this._wave(); }
   _trucksSeat(f) { return f.truck?.seats?.indexOf(f.seat) ?? -1; }
   _wave() { const W = this.ctx.waves; this.say('W', { n: W?.n || 1, phase: W?.phase || 'fight', t: W ? +W.t.toFixed(2) : 0 }); }
   _anew(o) { const { ctx } = this, W = ctx.waves; this.must = o.men; setDifficulty(ctx, o.diff, false); if (W) { W.n = o.n; W.phase = 'fight'; } for (const f of this.men) f.snap = null; for (const t of this.trucks) t.want = null; if (o.why === 'wave:start') { if (W) W.dip = 1.2; ctx.events.emit('wave:start', { n: o.n, rule: W?.rule }); } else { ctx.events.emit('mission:reset', { wave: o.n }); this._beside(); } }
@@ -105,7 +107,7 @@ export class SoldierDuo extends DuoBase {
   update(dt) {
     const { ctx } = this, P = this.me, H = ctx.combat.hud; if (!this.up) return; this.mate?.update(dt); P.controls = !P.dead && !H.overlay.open && !H.guns?.open && !H.sum.open; if (this.host && ctx.enemies.playerDown && !this.mate.dead && this.mate.here) ctx.enemies.playerDown = false;
     if (this.guest) { const W = ctx.waves; if (W) { if (W.phase === 'break') { W.t = Math.max(0.05, W.t - dt); W.dip = Math.max(0, Math.min(1, 1.25 - W.t / 0.9)); } else if (W.dip > 0) W.dip = Math.max(0, W.dip - dt * 1.6); } }
-    if (P.dead) this._fallen(dt); else { this.back = 0; this._apart(dt); } if (this.safe > 0 && (this.safe -= dt) <= 0) P.healthSys.god = this.wasGod || false;
+    this.team.update(dt); if (P.dead) this._fallen(dt); else this._apart(dt); if (this.safe > 0 && (this.safe -= dt) <= 0) P.healthSys.god = this.wasGod || false;
   }
   /** On its own clock too, so that a hidden or frozen game still says that it is there. */
   tick() {
@@ -115,12 +117,12 @@ export class SoldierDuo extends DuoBase {
   /** Host: all hostiles and trucks in one packet. */
   _show() {
     const E = this.ctx.enemies, L = E.list.filter((f) => f.alive), K = this.trucks.filter((t) => !t.benched), a = new Int16Array(6 + L.length * 13 + K.length * 13); a[0] = 1; a[1] = this.seq++ & 0x7fff; a[2] = L.length; a[3] = K.length; let o = 6;
-    for (const f of L) { const S = f.S, d = S.aimDir, H = S.hurt; a[o] = f.id | idx(STANCE, typeof S.stance === 'string' ? S.stance : 'stand') << 8 | idx(HOLD, S.weaponHold) << 12; a[o + 1] = Math.round((S.aim || 0) * 15) | (S.limp ? 16 | (S.limp.side ? 32 : 0) : 0) | (H?.[0] ? 64 : 0) | (H?.[1] ? 128 : 0) | (STATE[f.state] ?? 2) << 8 | (f.crawl ? 1024 : 0) | (f.strafe ? 2048 : 0) | (f.arm === 'dmr' && f.charge > 0.25 ? 4096 : 0); a[o + 2] = f.seat && !f.truck?.isBeast ? (f.truck.id + 1) * 16 + Math.max(0, this._trucksSeat(f)) : 0;
+    const now = clock(); for (const f of L) { this._trace(f, now); const S = f.S, d = S.aimDir, H = S.hurt; a[o] = f.id | idx(STANCE, typeof S.stance === 'string' ? S.stance : 'stand') << 8 | idx(HOLD, S.weaponHold) << 12; a[o + 1] = Math.round((S.aim || 0) * 15) | (S.limp ? 16 | (S.limp.side ? 32 : 0) : 0) | (H?.[0] ? 64 : 0) | (H?.[1] ? 128 : 0) | (STATE[f.state] ?? 2) << 8 | (f.crawl ? 1024 : 0) | (f.strafe ? 2048 : 0) | (f.arm === 'dmr' && f.charge > 0.25 ? 4096 : 0); a[o + 2] = f.seat && !f.truck?.isBeast ? (f.truck.id + 1) * 16 + Math.max(0, this._trucksSeat(f)) : 0;
       a[o + 3] = i16(f.pos.x * PX); a[o + 4] = i16(f.pos.y * PY); a[o + 5] = i16((f.pos.z + ZO) * PX); a[o + 6] = i16(wrap(S.yaw) * PA); a[o + 7] = i16(Math.atan2(d.x, d.z) * PA); a[o + 8] = i16(Math.asin(Math.max(-1, Math.min(1, d.y))) * PA); a[o + 9] = i16(f.vel.x * PV); a[o + 10] = i16(f.vel.z * PV); a[o + 11] = i16((S.peek || 0) * 1000); a[o + 12] = i16((S.lean || 0) * 1000); o += 13; }
     for (const t of K) { const v = t.v, q = v.quat, g = t.gun; a[o] = t.id | (t.engineOn ? 256 : 0) | (t.state === 'driving' ? 512 : 0); a[o + 1] = i16(v.pos.x * PX); a[o + 2] = i16(v.pos.y * PY); a[o + 3] = i16((v.pos.z + ZO) * PX); a[o + 4] = i16(q.x * 32000); a[o + 5] = i16(q.y * 32000); a[o + 6] = i16(q.z * 32000); a[o + 7] = i16(q.w * 32000); a[o + 8] = i16(v.vel.x * PV); a[o + 9] = i16(v.vel.y * PV); a[o + 10] = i16(v.vel.z * PV); a[o + 11] = i16((g?.yaw || 0) * PA); a[o + 12] = i16((g?.pitch || 0) * PA); o += 13; } this.link.blurt(a.buffer);
   }
   _blurt(b) {
-    if (b.byteLength % 2) return; const a = new Int16Array(b), t = clock(); if (a[0] === 2) { if (((a[1] - (this.mSeq ?? a[1] - 1)) & 0x7fff) > 0x4000) return; this.mSeq = a[1]; this.mate?.heard({ x: a[2] / PX, y: a[3] / PY, z: a[4] / PX - ZO, vx: a[5] / PV, vy: a[6] / PV, vz: a[7] / PV, yaw: a[8] / PA, body: a[9] / PA, pitch: a[10] / PA, st: STANCE[a[11]], aim: a[12] / 100, hold: HOLD[a[13]], gun: GUN_ORDER[a[14]], hp: a[15], dead: !!a[16] }); return; }
+    if (b.byteLength % 2) return; const a = new Int16Array(b), t = clock(); if (a[0] === 2) { if (((a[1] - (this.mSeq ?? a[1] - 1)) & 0x7fff) > 0x4000) return; this.mSeq = a[1]; this._place(a); return; }
     if (a[0] !== 1 || this.host || !this.must) return; if (((a[1] - (this.sSeq ?? a[1] - 1)) & 0x7fff) > 0x4000) return; this.sSeq = a[1]; let o = 6; this.snapAt = t;
     for (let i = 0; i < a[2]; i++, o += 13) { const w = a[o] & 0xffff, f = this.man(w & 255); if (!f) continue; const s = { at: t, st: STANCE[w >> 8 & 15], hold: HOLD[w >> 12 & 7], w: a[o + 1], seat: a[o + 2], x: a[o + 3] / PX, y: a[o + 4] / PY, z: a[o + 5] / PX - ZO, yaw: a[o + 6] / PA, ay: a[o + 7] / PA, ap: a[o + 8] / PA, vx: a[o + 9] / PV, vz: a[o + 10] / PV, peek: a[o + 11] / 1000, lean: a[o + 12] / 1000 }; f.prev = f.snap && t - f.snap.at < 0.6 ? f.snap : s; f.snap = s; }
     for (let i = 0; i < a[3]; i++, o += 13) { const k = this.trucks.find((q) => q.id === (a[o] & 255)); if (!k) continue; const W = (k.want ||= { p: new V3(), q: new Q4(), v: new V3() }); W.at = t; W.p.set(a[o + 1] / PX, a[o + 2] / PY, a[o + 3] / PX - ZO); W.q.set(a[o + 4], a[o + 5], a[o + 6], a[o + 7]).normalize(); W.v.set(a[o + 8] / PV, a[o + 9] / PV, a[o + 10] / PV); W.drive = !!(a[o] & 512); if (!k.exploded) { k.engineOn = !!(a[o] & 256); if (k.gun) { k.gun.wantYaw = a[o + 11] / PA; k.gun.wantPitch = a[o + 12] / PA; } } }
