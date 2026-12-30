@@ -28,8 +28,8 @@ export const T = {
   bolt: { reach: 0.14, lift: 0.27, back: 0.46, eject: 0.44, hold: 0.55, fwd: 0.80, down: 0.96, end: 1.25 },
   reload: { reach: 0.30, out: 0.56, stow: 0.96, pouch: 1.20, up: 1.58, seat: 1.78, tap: 1.96, end: 2.08 },   // + bolt lift..down = ~3.2
   // --- movement
-  jog: 3.6, sprint: 6.2, walkAim: 1.25, walkSights: 2.2, shoulderWalk: 2.0, crouch: 1.9, crawl: 0.62, accel: 8.0, decel: 10.0, turn: 7.5,
-  stamina: 8, staminaRest: 9, staminaDelay: 0.7, tired: 0.28,        // seconds of sprint, seconds to refill, pause before refilling, share needed to sprint again
+  jog: 5.0, sprint: 8.4, walkAim: 1.7, walkSights: 3.1, shoulderWalk: 3.4, crouch: 2.4, crawl: 0.8, accel: 19.0, decel: 17.0, turn: 11,
+  stamina: 12, staminaRest: 6, staminaDelay: 0.5, tired: 0.2,        // seconds of sprint, seconds to refill, pause before refilling, share needed to sprint again
   slope: 38, slideMax: 6.0, step: 0.5, hop: 3.0, gravity: 14, vaultMax: 1.12, vaultMin: 0.34, vaultTime: 0.66, vaultReach: 1.05, fallSafe: 3.2, fallHurt: 15,
   bounds: { soft: 14 }, radius: 0.32, tall: { stand: 1.72, crouch: 1.22, kneel: 1.2, prone: 0.5 },
   eye: { stand: 1.54, crouch: 1.20, kneel: 1.06, prone: 0.45 }, eyeF: { stand: 0.24, crouch: 0.26, kneel: 0.15, prone: 0.62 },   // height and reach of the sighting eye, measured on the animator

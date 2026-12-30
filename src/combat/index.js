@@ -93,6 +93,8 @@ export default async function init(ctx) {
   /** Turn the elevation to the distance under the crosshair (T, or Set range on a touch screen). */
   C.dialRange = () => { if (!arsenal.weapon.sniper || !C.range) return false; const e = clamp(Math.round(C.card.mils(C.range) * 10) / 10, T.elevMin, T.elevMax); C.ranged = (C.ranged || 0) + 1; C.rangedT = 0.8; if (Math.abs(e - K.elev) > 0.04) { A('click', { pos: P.eye, gain: 0.5, pitch: e > K.elev ? 1.04 : 0.97 }); C.elevationMils = K.elev = e; } return true; };
   C.toggleScope = () => { scopeOn = !scopeOn; }; C.reload = () => arsenal.weapon.reload(); C.lower = () => { scopeOn = opened = false; };
+  /** Down with the gun, he runs. Not while the trigger is held. */
+  C.breakOff = () => { if (ctx.input.buttons.has(0) || ctx.input.clicked.has(0) || since < 0.06) return false; scopeOn = opened = hipShot = C.shoulder = C.wantAim = false; hipT = 0; return true; };
   /** Test hook: put the crosshair on a world point (sway and recoil still apply unless `still`). */
   C.debugAim = (pt, still) => { const e = view.eye; e.copy(P.eye); const dx = pt.x - e.x, dy = pt.y - e.y, dz = pt.z - e.z; P.yaw = Math.atan2(dx, dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); rx = P.yaw; ry = P.pitch; vx = vy = 0; C.still = !!still; };
   /** Test hook: put a gun straight into the hands. */
@@ -119,8 +121,8 @@ export default async function init(ctx) {
     inter.update(dt, live && !scopeOn); gren.update(dt, live); if (gren.busy) scopeOn = opened = false;
     // --- trigger. Aimed: at once. From the hip: the gun comes up first
     since += dt; if (since > 0.25) burst = 0; const aimedNow = (view.inScope && view.k > 0.93) || view.a > 0.8, wantHip = !scopeOn && view.k <= 0.05 && view.a < 0.3, auto = w.mode === 'auto', firing = press || (held && auto && w.chambered);
-    if (firing && wantHip) { if (press) hipShot = true; hipT = T.shoulder.hold; } hipT = Math.max(0, hipT - dt); if (w.state === 'bolt' && hipT > 0) hipT = Math.max(hipT, 0.3);
-    const ready = !arsenal.swap && !gren.busy && !P.vaulting; if (ready && firing && aimedNow) pull(press, held); else if (ready && wantHip && P.aim > 0.88 && P.speed < 3.6 && (hipShot || (held && auto && hipT > 0))) { pull(hipShot, held); hipShot = false; } if (hipT <= 0) hipShot = false;
+    if (firing && wantHip) { if (press) hipShot = true; hipT = T.shoulder.hold; } hipT = Math.max(0, hipT - dt); if (!held && since > 0.4 && !hipShot && Math.hypot(P.touchMove.x, P.touchMove.z) + (I.down('KeyW') || I.down('KeyA') || I.down('KeyS') || I.down('KeyD') ? 1 : 0) > 0.3) hipT = 0; /* on the move the gun does not stay up for nothing */ if (w.state === 'bolt' && hipT > 0) hipT = Math.max(hipT, 0.3);
+    const ready = !arsenal.swap && !gren.busy && !P.vaulting; if (ready && firing && aimedNow) pull(press, held); else if (ready && wantHip && P.aim > 0.82 && P.speed < 5.4 && (hipShot || (held && auto && hipT > 0))) { pull(hipShot, held); hipShot = false; } if (hipT <= 0) hipShot = false;
     if (dryT > 0 && (dryT -= dt) <= 0 && live && w.canReload && !w.chambered) w.reload();
     C.shoulder = (hipT > 0 || (live && I.down('KeyF'))) && !scopeOn && ready && !P.dead; view.shoulder = damp(view.shoulder, C.shoulder && w.state !== 'reload' ? 1 : 0, C.shoulder ? 13 : 5, dt); if (view.shoulder < 0.002) view.shoulder = 0;
     w = arsenal.weapon; w.update(dt, held); C.wantAim = scopeOn && ready; for (const o of arsenal.slots) if (o && o !== w && o.cool > 0) o.cool = 0;
@@ -128,7 +130,7 @@ export default async function init(ctx) {
     // --- in and out of the eyepiece or up to the sights
     if (C.wantAim !== wasAim) { wasAim = C.wantAim; A(wasAim ? 'scopeIn' : 'scopeOut', { pos: P.eye, gain: w.sniper ? 1 : 0.8 }); }
     airT = P.grounded === false ? airT + dt : 0; // getting behind the scope needs a settled body; once there, only lowering it, a reload, a gun change or a real fall takes the eye away
-    const steady = ready && !P.dead && !view.reloading, go = scopeOn && w.sniper && steady && (view.k > 0.6 ? airT < 0.45 : airT === 0 && !(ctl.lock > 0.30) && P.speed < 2.2), ga = scopeOn && !w.sniper && ready && !P.dead && (!view.reloading || !w.isTube) && P.speed < 3.4; view.k = clamp(view.k + (go ? dt / T.enter : -dt / T.exit)); view.inScope = view.k >= 0.78; view.a = clamp(view.a + (ga ? dt / T.adsIn : -dt / T.adsOut)); view.ads = view.a > 0.6; C.scoped = Math.max(view.k, view.a);
+    const steady = ready && !P.dead && !view.reloading, go = scopeOn && w.sniper && steady && (view.k > 0.6 ? airT < 0.45 : airT === 0 && !(ctl.lock > 0.30) && P.speed < 2.2), ga = scopeOn && !w.sniper && ready && !P.dead && (!view.reloading || !w.isTube) && P.speed < 5.4; view.k = clamp(view.k + (go ? dt / T.enter : -dt / T.exit)); view.inScope = view.k >= 0.78; view.a = clamp(view.a + (ga ? dt / T.adsIn : -dt / T.adsOut)); view.ads = view.a > 0.6; C.scoped = Math.max(view.k, view.a);
     view.dark = view.k <= 0 || view.k >= 1 ? 0 : view.inScope ? 1 - smoothstep(0.80, 1, view.k) : smoothstep(0.42, 0.77, view.k);
     // --- zoom, eased in stops
     const zt = K.fovs[w.sniper ? K.zi : 0]; K.fov = Math.exp(damp(Math.log(K.fov), Math.log(zt), T.zoomRate, dt)); if (Math.abs(K.fov / zt - 1) < 1e-3) K.fov = zt; const fov = K.fov; view.fov = fov * (1 + 0.035 * recoil.back + 0.05 * (1 - smoothstep(0.78, 1, view.k))); C.zoom = 27 / fov; view.aimFov = (w.def.aimFov || 24) * (1 + 0.02 * gk.b) + 22 * view.gun.rl;
