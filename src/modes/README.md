@@ -17,7 +17,7 @@ A mode is a folder with three files that every mode has, and whatever else only 
 |---|---|---|
 | set up | `setup(ctx)` | before physics and world. Makes `ctx.waves`, `ctx.perks`, its own `ctx.score` |
 | start | `crew` | list of modules `[name, load]` put between trucks and items: who is on the map. Each has `init(ctx)`, `update`, `lateUpdate`, `reset` like every module |
-| | `fighters(ctx, dir, {wake})` | modes with soldiers: who fights this time. Returns `{muster, update?, atOnce?}` |
+| | `fighters(ctx, dir, {wake})` | modes with soldiers: who fights this time. Returns `{muster, update?}` |
 | update | `ctx.waves`, the modules of `crew`, and `update` of whatever `world.setup`, `player`, `combat` and `hudParts` returned | every step |
 | reset | event `mission:reset {wave}`; `wave:start` between two waves | a new try |
 | win | `cleared(ctx)` | the last enemy is down (standard: `mission:clear`) |

@@ -107,6 +107,7 @@ weapon:fired {pos,dir,shooter} | bullet:impact {hit,info} | bullet:pass {pos,dis
 - Bullet hits carry `info.ammo` and `info.speed`. All explosions go through `ctx.combat.explode({pos, ammo: 'rocket'|'frag'|'40mm'|'fuel'|'ammobox', shooter, normal})`: damage with falloff behind cover, fragments, `physics:blast`, picture and sound.
 - The player owns all eleven guns from the start (`arsenal.pool`, `own(id)`, `choose(id)`, `combat.chooseGun(id)`, order GUN_ORDER). Guns on the ground give ammunition.
 - Resolution: `pipeline.resize` renders at the screen's density up to `settings.maxPx`; `dynres.js` sheds hidden costs (`ctx.shed` 0..3) before resolution and never goes under `minPx`.
+- Who fights is settled once the player stands where he begins (`boot:progress` of `player`), on every `mission:reset` and `wave:start`. A soldier's `trade` (heavy, grenadier, radio) is what he is and changes only in a new muster; `role` is what he does for his squad at the moment (`flank`, `there`).
 - Two players: the host runs the game, the guest sends his steps and hits. A guest's game never decides who comes or when a wave ends.
 
 ## Against standstills

@@ -9,11 +9,11 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { serve } from './lib/serve.mjs';
 const HERE = import.meta.dirname, ROOT = path.resolve(HERE, '../..'), a = process.argv.slice(2), opt = (k) => { const i = a.indexOf('--' + k); return i >= 0 ? a[i + 1] : null; }, SLOW = +(process.env.CHECK_SLOW || 1);
 const NODE = ['combat/arsenal.test', 'combat/ballistics.test', 'combat/hits.test', 'combat/pure.test', 'core/dynres.test', 'sites/check', 'motion/sway', 'motion/deaths', 'motion/treads'].map((f) => ({ f, limit: 120 }));
-// f: file, m: modes it is played in, u: address, w h dpr: screen, q: quality, touch: a touch screen, limit: seconds, tries: 2 = measured while the clock runs, so a busy machine may spoil it once
+// f: file, m: modes it is played in, u: address, w h dpr: screen, q: quality, touch: a touch screen, limit: seconds, tries: 2 = measured while the clock runs, so a busy machine may spoil it once, or waits for somebody who mostly but not always acts in time (a rocket man in animals/all: 19 of 20)
 const M = ['mission'], W = ['waves'], Z = ['zombies'], ALL = ['mission', 'waves', 'zombies'], G = '?god=1&seed=5';
 const PAGE = [
-  { f: 'start', m: ALL, limit: 300 },
-  { f: 'animals/all', m: M }, { f: 'civilians/town', m: M }, { f: 'sites/route', m: M }, { f: 'weapons/crate', m: M }, { f: 'weapons/heavy', m: M },
+  { f: 'start', m: ALL, limit: 300 }, { f: 'enemies/first', m: ALL }, { f: 'enemies/first', m: Z, u: '?map=city&seed=1' }, { f: 'enemies/first', m: Z, u: '?map=jungle&seed=1' },
+  { f: 'animals/all', m: M, tries: 2 }, { f: 'civilians/town', m: M }, { f: 'sites/route', m: M }, { f: 'weapons/crate', m: M }, { f: 'weapons/heavy', m: M },
   { f: 'audio/cover', m: M, u: G }, { f: 'audio/mix', m: M, u: G, tries: 2 }, { f: 'audio/noworker', m: M, u: G },
   { f: 'combat/aim', m: M, u: G + '&aim=1', w: 640, h: 360 }, { f: 'combat/guns', m: M }, { f: 'combat/items', m: M }, { f: 'combat/recoil', m: M, u: G }, { f: 'combat/pc', m: M, u: G + '&overlay=1', w: 1280, h: 720 },
   { f: 'combat/scope', m: M, u: '?touch=1&god=1&seed=5&help=0&aim=0', w: 844, h: 390 }, { f: 'combat/touch', m: M, u: '?touch=1&god=1&seed=5&overlay=1', w: 844, h: 390 }, { f: 'touch/layout', m: ALL, u: '?touch=1&god=1&seed=5', w: 844, h: 340 },

@@ -126,5 +126,6 @@ export default async function init(ctx) {
   /** tests: kill(i) | alarm() | census() */
   dir.kill = (i, part = 'torso') => { const f = dir.list[i]; if (f?.alive) f.down('shot', { bone: part === 'head' ? 'head' : 'upperChest', dir: _w.set(0, -0.1, -1).normalize().clone(), force: 1, part }); };
   dir.census = () => { const o = {}; for (const f of dir.list) { const k = f.alive ? f.state + ':' + f.mode : 'down'; o[k] = (o[k] || 0) + 1; } return o; };
-  if (crew.atOnce) dir.reset(); ctx.enemies = dir; return dir;
+  ctx.enemies = dir; { let on = false; const first = () => { if (!on) { on = true; dir.reset(); } }; E.on('boot:progress', (e) => { if (e.name === 'player') first(); }); E.on('boot:done', first); }   // who fights is settled once the player stands where he begins: the distances to him count
+  return dir;
 }

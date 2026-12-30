@@ -30,7 +30,7 @@ Hold out for ten waves: 15 hostiles in the first, 40 in the last, some in trucks
 
 ## Zombies
 
-Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, and after that it never ends. A shot, a sprint or your torch brings them. Between waves there are 20 seconds; a part of your ammunition comes back, crates have more, and you choose one of three upgrades to keep. If you fall you can try the same wave again or start from wave 1.
+Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, and after that it never ends. A few are always close when the night begins. A shot, a sprint or your torch brings them. Between waves there are 20 seconds; a part of your ammunition comes back, crates have more, and you choose one of three upgrades to keep. If you fall you can try the same wave again or start from wave 1.
 
 | Kind | What to know |
 |---|---|

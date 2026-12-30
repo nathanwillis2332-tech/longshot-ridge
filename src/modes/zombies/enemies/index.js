@@ -53,9 +53,9 @@ export default async function init(ctx) {
   // ------------------------------------------------------------------ where they come from
   const posts = {}; for (const s of SITES) posts[s.id] = (ctx.sites?.list?.find((x) => x.id === s.id)?.posts || []).filter((p) => p.kind === 'patrol' || p.indoor || p.kind === 'door');
   /** In a settlement: in the streets, in the rooms, bent over what is left of somebody. */
-  function inTown(P) {
-    const r = dir.rng, near = SITES.filter((s) => { const d = Math.hypot(s.x - P.x, s.z - P.z); return d > 45 && (!CITY && !JUNGLE || d < 260); }).map((s) => ({ s, w: (posts[s.id].length + 3) * (Math.hypot(s.x - P.x, s.z - P.z) < 260 ? 1.6 : 1) })); let t = near.reduce((a, q) => a + q.w, 0) * r(), s = near[0]?.s; for (const q of near) if ((t -= q.w) <= 0) { s = q.s; break; } if (!s) return null;
-    const L = posts[s.id], q = L.length && r() < 0.6 ? L[Math.floor(r() * L.length)] : null, a = r() * 6.283, d = s.r * (0.15 + 0.85 * r()), p = q ? { x: q.x + r.range(-1, 1), y: q.y, z: q.z + r.range(-1, 1) } : ctx.nav?.nearestFree?.(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, 6); if (!p) return null; if (q && !ctx.nav?.free?.(p.x, p.z)) { p.x = q.x; p.z = q.z; } if (Math.hypot(p.x - P.x, p.z - P.z) < 32) return null;
+  function inTown(P, here) {   // here: in the place he is standing in
+    const r = dir.rng, home = here && SITES.filter((s) => Math.hypot(s.x - P.x, s.z - P.z) < s.r), near = (home?.length ? home : SITES).filter((s) => { const d = Math.hypot(s.x - P.x, s.z - P.z); return (d > 45 || d < s.r) && (!CITY && !JUNGLE || d < 260); }).map((s) => { const d = Math.hypot(s.x - P.x, s.z - P.z); return { s, w: (posts[s.id].length + 3) * (d < s.r ? 4 : d < 260 ? 1.6 : 1) }; }); let t = near.reduce((a, q) => a + q.w, 0) * r(), s = near[0]?.s; for (const q of near) if ((t -= q.w) <= 0) { s = q.s; break; } if (!s) return null;
+    const L = posts[s.id], q = L.length && r() < 0.6 ? L[Math.floor(r() * L.length)] : null, a = r() * 6.283, d = s.r * (0.15 + 0.85 * r()), p = q ? { x: q.x + r.range(-1, 1), y: q.y, z: q.z + r.range(-1, 1) } : ctx.nav?.nearestFree?.(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, 6); if (!p) return null; if (q && !ctx.nav?.free?.(p.x, p.z)) { p.x = q.x; p.z = q.z; } { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 32 || (home?.length && d > 62)) return null; }
     return { pos: new V3(p.x, p.y ?? 1e8, p.z), yaw: a, site: s.id };
   }
   /** Round him, r0..r1 metres away, on ground from which there is a way to him; behind something or behind his back if that can be had. */
@@ -78,7 +78,7 @@ export default async function init(ctx) {
     const W = ctx.waves, R = W?.rule || { n: 20, mix: { hoodie: 1 }, feed: 0.5 }, r = dir.rng; dir.rule = R; const L = (dir.toCome = []); for (const k in R.set || {}) for (let i = 0; i < R.set[k]; i++) L.push(k); const keys = Object.keys(R.mix), sum = keys.reduce((a, k) => a + R.mix[k], 0); while (L.length < R.n) { let t = r() * sum, k = keys[0]; for (const q of keys) if ((t -= R.mix[q]) <= 0) { k = q; break; } L.push(k); } for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
     { const bi = L.findIndex((k) => k === 'brute'); if (bi >= 0 && bi < R.n * 0.5) { L.splice(bi, 1); L.splice(Math.floor(R.n * r.range(0.5, 0.75)), 0, 'brute'); } }   // the big one comes when the wave is well under way
     dir.total = dir.remaining = L.length; dir.list.length = 0; for (const f of dir.pool) if (!f.benched) f.bench(); const P = ctx.player?.pos || _v.set(0, 0, 0), first = Math.min(dir.up, Math.ceil(L.length * (R.first ?? 0.55)));
-    for (let i = 0; i < first; i++) { let o = null; for (let k = 0; k < 4 && !o; k++) o = inTown(P); if (!o) o = around(P, 60, 120) || { pos: new V3(SITES[1].x + i, 1e8, SITES[1].z), yaw: 0 }; else o.mode = r() < (R.feed ?? 0.4) ? 'feed' : r() < (R.hunt ?? 0.2) ? 'hunt' : 'wander'; bring(o); } dir.comeT = R.wait ?? 12;
+    for (let i = 0; i < first; i++) { let o = null; for (let k = 0; k < (i < 3 ? 20 : 4) && !o; k++) o = inTown(P, i < 3); /* the first three always near him */ if (!o) o = around(P, 60, 120) || { pos: new V3(SITES[1].x + i, 1e8, SITES[1].z), yaw: 0 }; else o.mode = r() < (R.feed ?? 0.4) ? 'feed' : r() < (R.hunt ?? 0.2) ? 'hunt' : 'wander'; bring(o); } dir.comeT = R.wait ?? 12;
   }
 
   // ------------------------------------------------------------------ what they hear
@@ -109,5 +109,6 @@ export default async function init(ctx) {
   dir.kill = (i, part = 'torso', ammo = '7.62x39') => { const f = dir.list[i]; if (!f?.alive) return; if (part === 'head') f._popHead(_w.set(0, 0, -1), { dmg: 100 }); f.down('shot', { bone: part === 'head' ? 'head' : 'upperChest', dir: _w.set(0, -0.1, -1).normalize().clone(), part, ammo }); };
   dir.killAll = () => { dir.remaining -= dir.toCome.length; dir.toCome.length = 0; for (let i = 0; i < dir.list.length; i++) dir.kill(i, i % 3 ? 'torso' : 'head'); };
   dir.census = () => { const o = {}; for (const f of dir.list) { const k = f.alive ? f.state + ':' + f.mode : 'down'; o[k] = (o[k] || 0) + 1; } return o; }; dir.standing = standing; dir.around = around;
-  dir.reset(); ctx.enemies = dir; return dir;
+  ctx.enemies = dir; { let on = false; const first = () => { if (!on) { on = true; dir.reset(); } }; E.on('boot:progress', (e) => { if (e.name === 'player') first(); }); E.on('boot:done', first); }   // once the player stands where he begins
+  return dir;
 }

@@ -39,5 +39,5 @@ export function fighters(ctx, dir, { wake }) {
   }
   for (const n of ['enemy:hit', 'enemy:down', 'player:hit', 'weapon:fired']) E.on(n, () => { dir.quietT = 0; });
 
-  return { atOnce: true, muster() { dir.pressT = dir.quietT = 0; muster(); }, update(dt) { press(dt); lost(dt); } };
+  return { muster() { dir.pressT = dir.quietT = 0; muster(); }, update(dt) { press(dt); lost(dt); } };
 }
