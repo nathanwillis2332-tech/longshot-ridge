@@ -75,7 +75,7 @@ export const Assault = {
     this.path = b ? this.dir.path(P, b) : null; if (!this.path) { this.S.stance = 'prone'; this.animator.play('throwDown'); this.busy = 1.2; return true; } if (this.spot?.post) this.spot.post.hot = this.dir.time + 20; this.spot = null; this.mode = 'flee'; this.pace = 'run'; this.stuck = 0; this.fleeT = 0; this.hz = hz; this.S.stance = 'stand'; this.S.aim = 0; this.S.look = null; this.S.weaponHold = 'ready'; if (this.state === 'unaware' || this.state === 'suspicious') { this.state = 'alert'; this.squad.alarm(this); } if (r() < 0.6) this.shout(false); return true;
   },
   _fleeing(dt) {
-    const S = this.S, h = this.hz; this.fleeT += dt; if (h.frag && h.t < 0.35 && Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z) < 11 && !this.dove) { this.dove = true; this.path = null; S.stance = 'prone'; this.animator.play('throwDown'); }
+    const S = this.S, h = this.hz; if (this.mode !== 'flee' || !h) return; /* nowhere to run to: he has thrown himself down where he was */ this.fleeT += dt; if (h.frag && h.t < 0.35 && Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z) < 11 && !this.dove) { this.dove = true; this.path = null; S.stance = 'prone'; this.animator.play('throwDown'); }
     if (this.path && this.fleeT < 5) return; const live = this.dir.hazards.includes(h); if (live && h.frag) { if (!this.dove) S.stance = 'crouch'; return; } if (this.dove && (this.fleeW = (this.fleeW || 0) + dt) < 1.2) return; this.dove = false; this.fleeW = 0; S.stance = 'stand'; this._plan(0.8);
   },
 };

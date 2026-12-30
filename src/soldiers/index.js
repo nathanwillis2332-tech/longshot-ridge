@@ -5,13 +5,15 @@
 import * as THREE from 'three';
 import { makeRng, clamp } from '../core/noise.js';
 import { heightAt } from '../world/height.js';
-import { SITES, GARRISON } from '../world/layout.js';
-import { CITY, JUNGLE, DESERT } from '../core/map.js';
+import { SITES, ARMS, HOSTILES } from '../world/layout.js';
+import { CITY, JUNGLE } from '../core/map.js';
 import { Fighter } from './fighter.js';
 import { Mortars } from './roles.js';
 import { Gunfire } from './gunfire.js';
 import { Tactics } from '../enemies/tactics.js';
 import { Houses } from '../enemies/houses.js';
+import { Places } from '../enemies/places.js';
+import { Deploy } from './deploy.js';
 import { Siege } from './assault.js';
 import { Squad } from './squad.js';
 import { Visibility } from './senses.js';
@@ -28,12 +30,12 @@ export default async function init(ctx) {
     ctx, seed, rng: makeRng(seed + 77), time: 0, list: [], squads: [], queue: [], dropped: new Set(), remaining: 0, total: 0, alarmed: false, playerDown: false, cleared: false, noGun: 0, rocketT: -6, grenadeT: -99, difficulty: 1, tac: new Tactics(ctx), gun: null, shotsHeard: 0, slots: 1, guests: 0, hazards: [], endgame: false, hintT: 0, houses: null, siege: null, pool: [], skill: { react: 1, eyes: 1 },
     /** One heavy decision per frame for the whole army. */
     slot() { if (this.slots <= 0) return false; this.slots--; return true; },
-    path(a, b) { return this.houses ? this.houses.route(a, b) : this.tac.path(a, b); },
+    path(a, b, strict) { return this.houses ? this.houses.route(a, b, strict) : this.tac.path(a, b); },
     /** Men on roofs and towers of a site right now. */
     lookouts(site) { let n = 0; for (const f of this.list) if (f.alive && f.job?.post && f.job.post.site === site && (f.job.post.kind === 'roof' || f.job.post.kind === 'tower')) n++; return n; },
     siteNear(p, r) { let b = null, bd = r; for (const s of JUNGLE ? ['village', 'temple', 'sawmill'] : CITY ? ['square', 'south', 'oldtown'] : ['town', 'hamlet']) { const q = SITES.find((x) => x.id === s), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; b = s; } } return b; },
     /** Open places in the nearest settlement where the last men gather. */
-    squares(p) { const s = this.siteNear(p, 1e9), l = (ctx.sites?.list?.find((x) => x.id === s)?.posts || []).filter((q) => q.kind === 'patrol'); return l.length ? l : [{ x: p.x, z: p.z }]; },
+    squares(p) { const s = this.siteNear(p, 1e9), l = ctx.places?.list.filter((q) => q.type === 'street' && q.site === s && q.h < 1.5) || []; return l.length ? l : [{ x: p.x, z: p.z }]; },
     canStep(p, x, z) { _v.set(x, p.y, z); ctx.solids?.resolve?.(_v, 0.32, 1.6); return Math.hypot(_v.x - x, _v.z - z) < 0.05 && Math.abs(this.tac.floor(x, z, p.y + 0.1) - p.y) < 0.35; },
     /** He sees the player: men of other squads within shouting distance learn it too. */
     share(f) { const k = f.squad.known; if (!k) return; for (const s of this.squads) { if (s === f.squad) continue; for (const m of s.members) if (m.alive && m.pos.distanceTo(f.pos) < 38) { this.later(0.5 + this.rng() * 0.5, () => s.alive() && (!s.known || s.known.err > k.err + 4 || this.time - s.known.t > 6) && s.report(k.pos, k.err + 3, false)); break; } } },
@@ -49,7 +51,7 @@ export default async function init(ctx) {
     chat(a, b, dur) { if (a.state !== 'unaware' || b.state !== 'unaware') return; a.S.look = b.eye; b.S.look = a.eye; a.animator.play('chat', { dur, noArm: a.seat?.pose === 'drive', side: 'L' }); ctx.audio?.play?.('chatter', { pos: a.eye.clone(), gain: 0.5, pitch: a.traits.pitch }); this.later(dur * 0.55, () => b.alive && b.state === 'unaware' && b.animator.play(this.rng() < 0.25 ? 'laugh' : 'nod')); this.later(dur + 0.3, () => { if (a.state === 'unaware' && !a.partner) a.S.look = null; if (b.state === 'unaware' && !b.partner) b.S.look = null; }); },
     farPeekers() { let n = 0; for (const f of this.list) if (f.alive && f.mode === 'peek' && f.dist > 250) n++; return n; },
     partnerFor(f) { for (const m of f.squad.members) if (m !== f && m.alive && m.state === 'unaware' && !m.seat && !m.partner && m.mode !== 'travel' && !m.path && m.S.stance !== 'bench' && Math.abs(m.pos.y - f.pos.y) < 1 && !m.holds() && m.pos.distanceTo(f.pos) < 14) return m; return null; },
-    patrolPosts(f) { const s = ctx.sites?.list?.find((s) => s.id === (f.lifeSite || f.o.site)); let l = (s?.posts || []).filter((p) => p.kind === 'patrol' && !p.indoor); if (l.length < 2) l = f.o.route || []; return l; },
+    patrolPosts(f) { if (f.o.round?.length > 1 && !f.lifeSite) return f.o.round; const s = ctx.sites?.list?.find((s) => s.id === (f.lifeSite || f.o.site)); return (s?.posts || []).filter((p) => p.kind === 'patrol' && !p.indoor); },
     alarmConvoy(f) { if (this.alarmed) return; this.alarmed = true; ctx.events.emit('alarm', { pos: f.squad.known?.pos.clone() || f.pos.clone(), confidence: 0.5 }); },
     spreadAlarm(f, r) { for (const m of this.list) if (m !== f && m.alive && m.squad !== f.squad) { const d = m.pos.distanceTo(f.pos); if (d < r) { const k = f.squad.known; this.later(0.4 + d / 343 + this.rng() * 0.6, () => { if (!m.alive) return; if (k && !m.squad.known) m.squad.report(k.pos, k.err + 5, false); m.alarm(0.5); }); } } },
     // --- mounted gun
@@ -71,19 +73,15 @@ export default async function init(ctx) {
     mk('driver', 'drive', 0.36, fl + 0.36, cz, 0); mk('passenger', 'sit', -0.36, fl + 0.40, cz, 0); mk('bed1', 'sit', D.hx - 0.28, D.belt - 0.02, D.z0 + 0.75, -Math.PI / 2); if (i === 1) { mk('gun', 'gunner', 0, D.belt + 0.55, D.z0 + 1.3, 0); } else mk('bed2', 'sit', -D.hx + 0.28, D.belt - 0.02, D.z0 + 1.35, Math.PI / 2); return (t.seats = out);
   };
   let id = 0; const add = (squad, o) => { const f = new Fighter(dir, id++, { ...o, squad }); squad.members.push(f); dir.pool.push(f); f.o0 = f.o; f.arm0 = f.arm; ctx.hit.add(f.hittable); return f; };
-  const trucks = ctx.trucks?.all || ctx.trucks?.list || [], arms = (i, j) => (i === 3 && j === 3 ? 'rpg' : (i * 4 + j) % 4 === 1 ? 'ar' : 'ak'); let hamRpg = false;
-  const armFor = (site, k, p) => ((site === 'watchpost' || (CITY && p?.kind === 'roof') || (JUNGLE && (p?.kind === 'tower' || p?.kind === 'roof'))) ? (k < (DESERT ? mode.rules.towerMarksmen ?? 2 : 2) ? 'dmr' : 'ak') : p?.indoor || p?.kind === 'window' || p?.kind === 'door' ? 'smg' : site === 'hamlet' && !hamRpg && (p?.kind === 'patrol' || p?.kind === 'wall' || k === 5) ? ((hamRpg = true), 'rpg') : k % 3 === 1 ? 'ar' : 'ak');
+  const trucks = ctx.trucks?.all || ctx.trucks?.list || [], arms = (i, j) => (i === 3 && j === 3 ? 'rpg' : (i * 4 + j) % 4 === 1 ? 'ar' : 'ak');
   for (let i = 0; i < 5; i++) {
     const t = trucks[i], sq = new Squad(dir, 'truck' + i, t ? t.root.position : new V3(-40 + i * 15, 0, -430), 85); dir.squads.push(sq);
     if (t) for (const [j, seat] of seatsOf(t, i).slice(0, 4).entries()) add(sq, { truck: t, seat, arm: arms(i, j) }); else { sq.anchor.y = heightAt(sq.anchor.x, sq.anchor.z); for (let j = 0; j < 4; j++) { const x = sq.anchor.x + (j - 1.5) * 1.8, z = sq.anchor.z + (j % 2 ? 1.6 : -0.6); add(sq, { pos: new V3(x, 1e8, z), yaw: j * 1.7, arm: arms(i, j) }); } }
   }
-  for (const g of GARRISON) {
-    const s = SITES.find((x) => x.id === g.site), real = ctx.sites?.list?.find((x) => x.id === g.site), c = new V3(s.x, heightAt(s.x, s.z), s.z), sq = new Squad(dir, g.site, c, s.r + 45); dir.squads.push(sq); const posts = [...(real?.posts || [])]; const order = ['roof', 'tower', 'patrol', 'window', 'door', 'patrol', 'wall', 'patrol']; const route = [0, 1, 2, 3].map((k) => { const a = k * 1.57 + 0.6, r = s.r * 0.7, q = ctx.nav?.nearestFree?.(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, 8) || { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r }; return q; });
-    for (let k = 0; k < g.n; k++) { let p = null; for (let q = 0; q < order.length && !p; q++) { const kind = order[(k + q) % order.length], j = posts.findIndex((x) => x.kind === kind); if (j >= 0) p = posts.splice(j, 1)[0]; } if (p) add(sq, { pos: new V3(p.x, p.y ?? 1e8, p.z), yaw: p.yaw, post: p, site: g.site, route, arm: armFor(g.site, k, p) }); else { const q = route[k % 4], a = k * 2.4; add(sq, { pos: new V3(q.x + Math.cos(a), 1e8, q.z + Math.sin(a)), yaw: a, post: { kind: k % 2 ? 'wall' : 'patrol' }, site: g.site, route, arm: armFor(g.site, k, null) }); } }
-  }
   // the mounted patrol, and one man on a donkey between the farm and the fuel stop
   for (const name of ['patrol', 'courier']) { const l = (ctx.animals?.rides || []).filter((b) => b.ride.name === name); if (!l.length) continue; const sq = new Squad(dir, name, l[0].pos.clone(), 110); dir.squads.push(sq); l.forEach((b, k) => add(sq, { truck: b, seat: b.seats[0], arm: k % 3 === 1 ? 'ar' : k % 3 === 2 ? 'smg' : 'ak' })); }
-  if (DESERT && dir.pool.length < 40) { /* no animals: their riders go on foot */ const sq = dir.squads.find((s) => s.id === 'hamlet'), s = SITES.find((x) => x.id === 'hamlet'); for (let k = 0; sq && dir.pool.length < 40; k++) { const a = k * 1.6 + 0.4, q = ctx.nav?.nearestFree?.(s.x + Math.cos(a) * 34, s.z + Math.sin(a) * 34, 10) || s; add(sq, { pos: new V3(q.x, 1e8, q.z), yaw: a, post: { kind: 'patrol' }, site: 'hamlet', route: [q], arm: k % 2 ? 'ar' : 'ak' }); } }
+  // the rest come on foot: as many as are missing to HOSTILES, each with his weapon; where they stand is settled anew before every run and every wave (deploy.js)
+  if (ctx.nav) { ctx.places = new Places(ctx, dir.tac, dir.houses); if (ctx.params?.has('log')) console.log('places', JSON.stringify(ctx.places.count())); } dir.deploy = new Deploy(dir, ctx.places); { const n = HOSTILES - dir.pool.length, L = []; for (const k in ARMS) for (let i = 0; i < ARMS[k]; i++) L.push(k); for (let k = 0; k < n; k++) add(dir.deploy.squads[k % 6], { pos: new V3(0, -200, 0), yaw: 0, arm: L[k] || 'ak', post: { kind: 'patrol' } }); dir.foot = dir.pool.slice(-n); }
   for (const s of dir.squads) s.all = [...s.members]; dir.list.push(...dir.pool); dir.total = dir.remaining = dir.list.length;
 
   // ------------------------------------------------------------------ what they hear

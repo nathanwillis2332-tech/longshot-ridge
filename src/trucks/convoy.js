@@ -12,7 +12,7 @@ export class Convoy {
   constructor(ctx, trucks, rng) { this.ctx = ctx; this.trucks = trucks; this.rng = rng; this.reset(); }
   reset() {
     this.t = 0; this.mode = 'cruise'; this.alarmT = 0;
-    const S = this.stops; /* a mode may let them halt somewhere else (trucks/index.js) */ this.trucks.forEach((t, i) => { t.ai = { stopX: S?.[i] ?? (S ? S[S.length - 1] + HALT_GAP * (i - S.length + 1) : HALT_X + HALT_GAP * i), lat: 0, latCmd: 0, latGoal: 0, passing: null, decided: new Set(), surge: 0, seed: 11.3 + i * 7.7, coast: 0, drift: 0, stuck: 0, hold: false, brakeA: 1.45, vt: CRUISE, startDelay: 0 }; });
+    const S = this.stops; /* a mode may let them halt somewhere else (trucks/index.js) */ this.trucks.forEach((t, i) => { t.ai = { stopX: (this.shift || 0) + (S?.[i] ?? (S ? S[S.length - 1] + HALT_GAP * (i - S.length + 1) : HALT_X + HALT_GAP * i)), lat: 0, latCmd: 0, latGoal: 0, passing: null, decided: new Set(), surge: 0, seed: 11.3 + i * 7.7, coast: 0, drift: 0, stuck: 0, hold: false, brakeA: 1.45, vt: CRUISE, startDelay: 0 }; });
   }
   active(t) { return t.state === 'driving' || t.state === 'braking'; }
   /** alarm while rolling: short sprint, then stop */

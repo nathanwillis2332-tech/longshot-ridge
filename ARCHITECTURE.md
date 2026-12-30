@@ -21,8 +21,8 @@ Mode and map are chosen when the page loads; choosing another one on the start s
 | `src/human` | bodies, clothes, guns in the hand, animation (`animator.js`, `motion/`), ragdolls |
 | `src/player`, `src/combat`, `src/hud`, `src/weapons` | the player, shooting and explosions, everything on the glass, crates and guns lying about |
 | `src/trucks` | the five pick-ups and the convoy |
-| `src/enemies` | what all enemies use: finding ways round (`tactics.js`), houses, hit volumes, bursting bodies |
-| `src/soldiers` | soldiers, their squads and trades, civilians, camels and donkeys: Mission and Waves |
+| `src/enemies` | what all enemies use: the pool of places on the map (`places.js`), finding ways round (`tactics.js`), houses, hit volumes, bursting bodies |
+| `src/soldiers` | soldiers, who stands where this time (`deploy.js`), their squads and trades, civilians, camels and donkeys: Mission and Waves |
 | `src/waves` | clock, card, keys and result page of modes with waves: Waves and Zombies |
 | `src/net` | two players: connection (`link.js`), packing (`wire.js`), what both kinds of game share (`duo.js`), the friend's body (`mate.js`). The rest is in `soldiers/duo.js` and `modes/zombies/duo.js` |
 | `src/modes` | one folder per mode, see `src/modes/README.md` |
@@ -109,6 +109,29 @@ weapon:fired {pos,dir,shooter} | bullet:impact {hit,info} | bullet:pass {pos,dis
 - Resolution: `pipeline.resize` renders at the screen's density up to `settings.maxPx`; `dynres.js` sheds hidden costs (`ctx.shed` 0..3) before resolution and never goes under `minPx`.
 - Who fights is settled once the player stands where he begins (`boot:progress` of `player`), on every `mission:reset` and `wave:start`. A soldier's `trade` (heavy, grenadier, radio) is what he is and changes only in a new muster; `role` is what he does for his squad at the moment (`flank`, `there`).
 - Two players: the host runs the game, the guest sends his steps and hits. A guest's game never decides who comes or when a wave ends.
+
+## Where the enemies are
+
+**The pool.** `ctx.places` (`src/enemies/places.js`) is made once per map, in 0.1 to 0.5 s, from what is there anyway: the firing posts of the buildings, both sides of walls, wrecks, crates and sandbags, boulders and trunks near the ways, doorways, folds in the ground beside roads and paths, and points along the streets (`WAYS` in the layout of each map). Desert about 800 places, jungle over 1,000, city about 7,000. A place is `{id, type, x, y, z, yaw, h, high, low, q, cov, site, indoor, crowd, post?}`: `type` window, roof, tower, door, wall, corner, wreck, stack, rock, tree, ditch or street (no cover); `h` metres over the ground; `high` hides a standing man, `low` can be fired over; `q` 0..1 how good; `cov` which approach it covers, bits of `COV` (ROAD the convoy, WAY how the player comes, SITE the middle of its settlement).
+
+| Question | Answer |
+|---|---|
+| `near(pos, r, f?)` | all places within r metres that f accepts |
+| `sees(p, point)`, `hides(p, from)` | can one fire at the point from there; is a crouched man there hidden from `from`. A line of sight each, so ask for a few, not for all |
+| `spot(p, threat)` | `{pos, peek, stance, over, post, place}` as fighters take it, or null when there is no shot |
+| `next(f, threat, {r, min, max, toward, around, f, like, spread})` | the next cover of fighter f against where the player really is: one of the best few by chance, never one that is taken or was given up a moment ago. At most seven places are looked at |
+| `flank(from, target, {r, min, side, clear})` | places 50 to 130 degrees round the target as seen from `from`: `[{p, side: -1 or 1, turn}]`, best first |
+| `watching(point, r)` | places that look towards a point, best first: for whoever holds him down |
+| `way(rng, from, {r, n})` | a round through the streets |
+| `choose(rng, list, weight)`, `taken(p, men, me)`, `lost(p)` | one by weight; somebody is there or on his way; gone with its house |
+
+**Another part of it every time.** `shuffle(rng)` leaves two thirds of the map alone (`p.off`, cells of 3 m; three quarters of the places high up, which everybody would choose) for one run or wave. The groups and `next()` keep to the rest, `near`, `flank` and `watching` return everything and say so in `p.off`. `tac.cover` (trucks, single crates) prefers open cells as well.
+
+**Who stands where.** `src/soldiers/deploy.js` runs before every run and every wave, with `dir.rng`: groups of 1 to 5 hold a settlement (`GARRISON`: `w` how much it matters, `main` one of these always, `max` men), lie in wait beside the road or the way down, or walk a round. First a lookout, then men whose fields of fire cross his. Nobody nearer than 95 m to the player, nobody in his sight nearer than 170 m, everybody able to walk away from where he is. The number of men and of each weapon (`ARMS`) never changes. A man's `o` then holds `{pos, yaw, post, site, near, round, place}`. The convoy starts up to 30 m further on and, in Mission, halts up to 20 m to either side. The dead rise from the same pool (`inTown`, `around` in `modes/zombies/enemies`). Two players: only the host draws, `_muster` sends the result.
+
+`?seed=7` repeats a visit exactly: all of this comes from `dir.rng`, `f.rng` and the seed of the trucks.
+
+**The city's open houses.** 75 of 303 can be entered: 18 large ones (`rooms` in `city/plan.js`), the Market Hall (`city/hall.js`) and 56 narrow ones (`city/narrow.js`), each one house of a row whose front stays as it was. `ROWS` names the rows; `openPart` picks the house (no bay window or corner tower in the way, level ground at the door), `narrow` builds hall, stairs, two rooms per floor and posts, up to four floors. A window says so by `open`; `fan` is the glass left at its top. Furniture is a chunk with `floorY`; its mesh is made when somebody comes within 42 m (26 m on a phone) and thrown away again. `sites/plan/fit.js` moves or drops posts that furniture blocks.
 
 ## Against standstills
 
