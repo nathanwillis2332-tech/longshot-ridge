@@ -20,7 +20,7 @@ Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.
 | Mode | Checks |
 |---|---|
 | every mode | `start`, `enemies/first` (who is there when the first game begins, and how near), `touch/layout`, `fx/freeze` (an explosion must not stop the game) |
-| mission | `animals/all`, `civilians/town`, `sites/route`, `weapons/crate`, `weapons/heavy`, `audio/cover`, `audio/mix`, `audio/noworker`, `combat/aim`, `guns`, `items`, `recoil`, `pc`, `scope`, `touch`, `trucks/unit`, `trucks/bump` |
+| mission | `animals/all`, `enemies/rocketview` (a rocket man whose cover hides you looks for a better place), `civilians/town`, `sites/route`, `weapons/crate`, `weapons/heavy`, `audio/cover`, `audio/mix`, `audio/noworker`, `combat/aim`, `guns`, `items`, `recoil`, `pc`, `scope`, `touch`, `trucks/unit`, `trucks/bump` |
 | waves | `waves/edge`, `waves/civil`, `waves/stops` |
 | zombies | `z/hard`, `z/guns`, `z/waves_edge` |
 
