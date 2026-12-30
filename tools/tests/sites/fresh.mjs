@@ -1,6 +1,6 @@
-// Shared by the level tests: serve a private terrain bake (LEVEL_WORLD, default /tmp/level/world) in place of public/assets/world, then reload.
-import fs from 'node:fs'; import path from 'node:path';
-export async function fresh(page, dir = process.env.LEVEL_WORLD || '/tmp/level/world') {
+// Shared by the level tests: serve a private terrain bake (LEVEL_WORLD, default level/world in the system's temp folder) in place of public/assets/world, then reload.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+export async function fresh(page, dir = process.env.LEVEL_WORLD || path.join(os.tmpdir(), 'level/world')) {
   if (!fs.existsSync(dir + '/terrain.dat')) return console.log('fresh: no private bake, using public assets');
   for (const f of ['terrain.dat', 'mask_near.webp', 'mask_far.webp', 'zones.webp']) await page.route('**/assets/world/' + f + '*', (r) => r.fulfill({ path: path.join(dir, f) }));
   await page.reload({ timeout: 240000 }); await page.waitForFunction(() => window.game?.ready || window.game?.failed, null, { timeout: 240000, polling: 200 });

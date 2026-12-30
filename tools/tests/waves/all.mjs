@@ -1,0 +1,13 @@
+// all ten waves by script: who is there, trucks, memory, errors
+export default async ({ ev, log, shot, page }) => {
+  const st = () => ev(() => { const g = game, E = g.enemies, D = {}; for (const f of E.list) { const k = f.o.truck ? 'truck' : f.o.site || 'foot'; D[k] = (D[k] || 0) + 1; } const A = {}; for (const f of E.list) A[f.arm] = (A[f.arm] || 0) + 1; let ne = 1e9; for (const f of E.list) if (!f.o.truck) ne = Math.min(ne, f.pos.distanceTo(g.player.pos)); return { n: g.waves.n, ph: g.waves.phase, list: E.list.length, rem: E.remaining, alive: E.list.filter((f) => f.alive).length, vis: E.pool.filter((f) => f.human.root.visible).length, trucks: g.trucks.list.length, tvis: g.trucks.all.filter((t) => t.root.visible).length, D, A, near: Math.round(ne), diff: +E.difficulty.toFixed(2), foot: document.querySelector('#ui .count').textContent, bodies: g.physics.system?.GetNumBodies?.() ?? g.physics.synced.size, geo: g.renderer.info.memory.geometries, tex: g.renderer.info.memory.textures, kids: g.scene.children.length, voices: g.audio?.stats?.()?.voices, err: g.errors.slice(0, 3), below: g.trucks.list.filter((t) => t.root.position.y < -20).length }; });
+  log(JSON.stringify(await st())); await shot('w1');
+  for (let w = 1; w <= 10; w++) {
+    await ev(() => { game.player.health = 100; game.advance(6); game.draw(); });
+    await ev(() => { const g = game; for (const t of g.trucks.list) if (g.rng() < 0.5) t.explode(); g.advance(1); for (let i = 0; i < g.enemies.list.length; i++) { g.enemies.kill(i, i % 3 ? 'torso' : 'head'); if (i % 6 === 0) g.advance(0.3); } g.advance(3); g.draw(); });
+    log('cleared', JSON.stringify(await st())); if (w === 1) await shot('w1clear');
+    if (w === 10) { await ev(() => game.advance(4)); await shot('wdone'); const objs = () => ev(() => { let n = 0; game.scene.traverse(() => n++); return n; }); const o = []; for (let k = 0; k < 3; k++) { await ev(() => { game.events.emit('mission:reset', { wave: 1 }); game.advance(3); game.draw(); }); o.push([await objs(), (await st()).geo, (await st()).bodies]); await ev(() => { game.events.emit('mission:reset', { wave: 10 }); game.advance(3); game.draw(); for (let i = 0; i < 40; i++) game.enemies.kill(i); game.advance(3); }); } log('objects, geometries, bodies at wave 1 after each time at wave 10', JSON.stringify(o)); break; }
+    await ev((k) => { const g = game; if (k % 2) g.waves.skip(); else g.advance(26); g.advance(2.2); g.draw(); }, w); log('next', JSON.stringify(await st())); if (w === 1) await shot('w2start');
+  }
+};
+export const mode = 'waves'; // opened with ?mode=waves (tools/shot.mjs)

@@ -1,9 +1,9 @@
 // MAP=city node tools/city/bake.mjs   -> public/assets/city/{plan,shade}.webp
 // plan: R distance to the carriageway edge, G distance to the outer edge of the pavement (128 = on it, 16 steps a metre, negative inside), B kind of place. shade: R sun on the ground between the houses, G open sky.
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { streets, bridges } from '../../src/city/map.js'; import { heightAt, roadHalf, canalZ, CANAL_W, onBridge } from '../../src/city/height.js'; import { specs } from '../../src/city/plan.js'; import { smoothstep } from '../../src/core/noise.js';
 const out = path.resolve(import.meta.dirname, '../../public/assets/city'), n = 2048, X0 = -440, Z0 = -800, S = 880, s = S / n, t0 = Date.now(), clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-const save = (name, B, q) => { fs.writeFileSync('/tmp/c.rgb', B); execFileSync('python3', ['-c', `from PIL import Image; Image.frombytes('RGB',(${n},${n}),open('/tmp/c.rgb','rb').read()).save('${out}/${name}.webp',${q})`]); console.log(name, fs.statSync(`${out}/${name}.webp`).size >> 10, 'KB', Date.now() - t0, 'ms'); };
+const save = (name, B, q) => { const raw = path.join(process.env.LR_TMP || os.tmpdir(), 'c.rgb'); fs.writeFileSync(raw, B); execFileSync('python3', ['-c', `import sys; from PIL import Image; Image.frombytes('RGB',(${n},${n}),open(sys.argv[1],'rb').read()).save('${out}/${name}.webp',${q})`, raw]); console.log(name, fs.statSync(`${out}/${name}.webp`).size >> 10, 'KB', Date.now() - t0, 'ms'); };
 const rects = [['sq', 0, -479, 130, 96], ['fore', 0, -640, 132, 36], ['mk', 222, -122, 98, 74]], green = [['hill', 0, 16, 150, 140], ['cem', -262, 4, 330, 118], ['hos', 262, 8, 330, 110], ['park', 225, -472, 136, 80]];
 const box = (r, x, z) => { const a = Math.abs(x - r[1]) - r[3] / 2, b = Math.abs(z - r[2]) - r[4] / 2; return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)); };
 const R = new Float32Array(n * n).fill(99), G = new Float32Array(n * n).fill(99), K = new Uint8Array(n * n).fill(85);

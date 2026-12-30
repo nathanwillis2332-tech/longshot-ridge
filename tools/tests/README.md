@@ -1,0 +1,108 @@
+# Checks
+
+| Command | What it does |
+|---|---|
+| `npm run test:unit` | the checks that need no browser, in seconds |
+| `npm run build`, then `npm test` | those, then the build in `dist/` in a browser (software drawing, one browser at a time: about half an hour) |
+| `node tools/tests/run.mjs --list` | what would run |
+| `node tools/tests/run.mjs --only waves,crate --verbose` | only some, by name or mode, with everything they say |
+| `node tools/tests/run.mjs --base "http://127.0.0.1:8400/{mode}/"` | against builds that are served elsewhere |
+| `node tools/tests/start.mjs waves` | does the build start in this mode, without errors, with a picture |
+
+`CHECK_SLOW=3` triples the time limits. Chromium is looked for in `CHROME_PATH`, `PLAYWRIGHT_BROWSERS_PATH` and the usual places; `npx playwright-core install chromium` fetches one. `LR_SLOTS=1` allows one browser at a time on the whole machine (normally 2).
+
+**A new check** is a file with `export default async ({ page, ev, shot, log, root }) => {}`; `ev(f, x)` runs in the page, where `game` is. Say `ok ...` or `FAIL ...` with `log`; a line that starts with FAIL or BAD, an exception or an entry in `game.errors` makes it fail. Chance (`Math.random`) runs the same way every time. A check of one mode adds `export const mode = 'waves'`. To make `npm test` run it, add a line in `run.mjs`.
+
+## In `npm test`
+
+Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post of the desert can be walked), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not).
+
+| Mode | Checks |
+|---|---|
+| every mode | `start`, `touch/layout`, `fx/freeze` (an explosion must not stop the game) |
+| mission | `animals/all`, `civilians/town`, `sites/route`, `weapons/crate`, `weapons/heavy`, `audio/cover`, `audio/mix`, `audio/noworker`, `combat/aim`, `guns`, `items`, `recoil`, `pc`, `scope`, `touch`, `trucks/unit`, `trucks/bump` |
+| waves | `waves/edge`, `waves/civil`, `waves/stops` |
+| zombies | `z/hard`, `z/guns`, `z/waves_edge` |
+
+What each one looks at stands in its first lines. In `weapons/heavy` a line that says "weak" is left to chance (launchers past 150 m, rounds per truck) and does not count; `ALL=1` makes it count. The mission checks cover the shared game: guns, trucks, sound, controls.
+
+## Not in `npm test`
+
+These make pictures or print numbers for a person to judge. Run them with
+
+    node tools/shot.mjs tools/tests/<file> --q low --w 960 --h 540 [--mode waves] [--base http://127.0.0.1:8080/]
+
+Pictures land in `shots/`. Without `--base` they use the development server (`npm run dev`, started when needed). `dev` = works only there, because it loads files of `src/` by itself. `node` = run it with plain `node`. Files in `z/` and `waves/` open their mode by themselves.
+
+**Known to fail or out of date**
+
+| File | State |
+|---|---|
+| `combat/states` | walks, vaults, stairs, healing: 7 of its lines still expect the speeds, health rules and yard of an early version; the other lines hold |
+| `motion/numeric` (node) | feet and joints in every pose: going prone puts a forearm 4 cm into the ground (limit 3 cm), in the game since before the modes |
+| `motion/ragdoll` (node) | bodies on slopes: joints stretch 4 to 5 cm in 4 cases (limit 4 cm), in the game since before the modes |
+
+**Guns, player, controls**
+
+| File | Shows |
+|---|---|
+| `armory/base`, `armory/lab` (dev), `humans/weapons` | the gun models from every side; `what=ar_R,ar_fp` picks |
+| `armory/hand`, `combat/back` | every gun in the hands, at the sights, reloading; the spare guns on the back. `ONLY=ar,ak` |
+| `armory/items` (dev), `armory/reach` | crates, racks, dropped guns; can each thing on the ground be reached |
+| `combat/first`, `look`, `feel`, `indoor` | every camera, sights and screen state; doors, windows, cover. `ONLY=` picks groups |
+| `combat/eye`, `steady` | eye behind the scope in each stance; how much the aim wanders |
+| `combat/overlay` | start and pause sheet, mouse lock |
+| `combat/boot`, `perf` | what is loaded; milliseconds per module |
+| `combat/bot`, `mission` | a scripted player plays (`--url "?bot=1&god=1"`); `LIM=` seconds, `PICS=1` |
+| `combat/restart` | three deaths and restarts: numbers before and after must match |
+| `player/sprint`, `z/sprint` | seconds from shooting or aiming until he really runs |
+| `combat/env`, `combat/font.py` | parts for others: test ground, letters of the screen |
+
+**Enemies, people, bodies**
+
+| File | Shows |
+|---|---|
+| `enemies/brain`, `life`, `ttk`, `pops`, `deaths`, `navmesh` (node) | decisions in a fight, six situations, how long a player lasts, jumping joints, bodies at rest, paths. `enemies/world` runs the fight without a browser, `probe` counts what looks stupid |
+| `enemies/pics`, `burst`, `wounds` | men using the houses (`PICS=a,b`); men near an explosion; limping, crawling, bleeding |
+| `motion/arsenal`, `balance`, `enemies`, `poses` (node) | blast zones, how long a careless player lasts, the whole fight in numbers, joints per pose. `common`, `hooks` are parts for others |
+| `motion/fight`, `mission`, `reset`, `scene`, `sheets`, `trucks` | the same in the page, with pictures (`SHEETS=stances,gaits`, `--url "?mods=humans,enemies&motionlab=1"`) |
+| `humans/faces`, `line`, `pose` (dev), `range` (dev), `mem` | the people close up, in a row, in poses, at distance; memory (`--url "?mods=world,humans&lineup=1"`) |
+
+**World, buildings, trucks**
+
+| File | Shows |
+|---|---|
+| `sites/api`, `break`, `full`, `full2`, `shot1`, `slice` | building data, breakable things, the town with everything loaded, detail arriving in slices |
+| `sites/cam` (`s.sh`), `rooms` (dev), `views` (dev), `scopes` (dev) | pictures from places you name (`SHOTS=`, `CH=`, `VIEWS=`, `WHO=`); `fresh` is their shared part |
+| `sites/climb`, `tris`, `tune`, `vantage` (node) | rocks that can be climbed, triangles per prop, door positions, every sniping place and what it sees (`vantages` is the list) |
+| `trucks/arms` (dev), `drive` (dev), `ground` (dev), `ride`, `mem` | damage by round, the drive and halt, wheels on the ground, sway, memory |
+| `trucks/near`, `scope` (dev), `show` | the convoy close up, through the scope, one by one (`--url "?mods=world,trucks&truckshow=1"`) |
+| `world/views` (dev), `casc` (dev), `stats` (dev), `mem`, `reset` | landscape pictures (`VIEWS=a,b`), shadow steps, draw calls, memory (Linux), restart |
+| `world/accuracy` (node) | how far the drawn ground is from the ground you walk on |
+
+**Effects, sound, speed**
+
+| File | Shows |
+|---|---|
+| `fx/*` | sheets of effects over time (`shots/fx/*.jpg`): `arsenal`, `arsenal2`, `explosion`, `fire`, `fire2`, `impacts`, `near`, `shot`, `truckhits`, `wind` by name; `checks`, `close`, `final`, `full`, `lowcheck`, `mission`, `mission3`, `round3`, `t1` in the game. Needs `--url "?mods=world,fx&fxlab=1"` where `fxlab` is used. `run.sh` runs one on a private copy, `sheet` is their shared part |
+| `fx/bake/*.py` | make the smoke and fire pictures |
+| `fx2/seq`, `misc`, `streamers`, `perf`, `reset` | explosions at three distances, strikes by surface, blowing sand; cost and leftovers |
+| `audio/browser`, `phone`, `render` (last two node), `analyze.py` | every sound by name; loudness on a phone speaker; sounds as files, and their measurement |
+| `audio/phone48k` (node) | start by one tap with a 48 kHz sound card: `node tools/tests/audio/phone48k.mjs <port or address> <word> <mode>` |
+| `quality/calls`, `cpu`, `mem`, `pass`, `lib` | draw calls, time per module, graphics memory |
+| `quality/tour`, `head`, `people`, `leak`, `shadowdbg`, `etc` (dev) | picture tour (`VIEWS=town,men`), faces, levels of detail, light leaks, shadow steps, texture packing |
+
+**Waves**: `waves/all` (all ten waves in numbers), `waves/phone` (cards and texts on a small screen; add `--touch --w 440 --h 796 --url "?touch=1&phone=1"`).
+
+**Zombies**
+
+| File | Shows |
+|---|---|
+| `z/waves_all`, `z/fair` | ten waves by script (`FROM= TO= RATE= START=town`); can a plain player win (`AIM= HEAD= DIFF=`) |
+| `z/around`, `z/rpg` | where the dead come from; what a rocket takes out of a house |
+| `z/arms`, `back`, `bodies`, `one`, `gore`, `brute`, `horde`, `ruin`, `play`, `world` | pictures: the player with each gun, the dead close up, wounds, the big one, a crowd in the street, a falling house, a round as the player sees it, places |
+| `z/waves_phone` | cards and texts on a small screen (like `waves/phone`) |
+| `z/live`, `z/phone` (node) | the build running by itself and on a phone screen: `node tools/tests/z/live.mjs http://127.0.0.1:8080/` |
+| `z/start` (dev) | an old saved start place must begin in the main street |
+
+`modes/` compares two builds with each other: shaders, a scripted fight, pictures, texts.

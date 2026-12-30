@@ -1,4 +1,4 @@
-import numpy as np, json, os
+import numpy as np, json, os, tempfile
 from kit import *
 STEEL, CHAS, RUB, POLY, BRASS, COPPER, GLASS, WRAP, WOOD, BRIGHT, ANOD, WEB, OLIVE, JUTE, DARK = range(15)
 BY = .065; SY = .125
@@ -166,5 +166,5 @@ def build(lod=0):
 SOCK = dict(socket_muzzle=(0, .065, .882), socket_eject=(-.024, .073, .062), socket_gripR=(0, 0, 0), socket_gripL=(0, .010, .34), socket_butt=(0, .024, -.362), socket_cheek=(0, .0588, -.205), socket_scopeEye=(0, .125, -.10), socket_boltGrab=dict(parent='BoltHandle', pos=(-.055, .055, -.055)), socket_magGrab=dict(parent='Magazine', pos=(0, -.055, .090)), socket_bipod=(0, -.005, .52), socket_footL=dict(parent='BipodL', pos=(.0235 + .243 * .361, -.005 - .243 * .9326, .52)), socket_footR=dict(parent='BipodR', pos=(-.0235 - .243 * .361, -.005 - .243 * .9326, .52)), socket_trigger=dict(parent='Trigger', pos=(0, 0, .039)))
 if __name__ == '__main__':
     out = os.path.join(os.path.dirname(__file__), '../../../public/assets/weapons'); L = [build(i).bake() for i in range(3)]
-    export(L, out + '/sniper.glb', SOCK, dict(kind='sniper')); np.save('/tmp/sniper_bk.npy', np.array([L], dtype=object), allow_pickle=True)
-    s = '/home/claude/longshot/shots/humans/'; preview(L[0], s + 'w_sniper_L.png'); preview(L[0], s + 'w_sniper_R.png', (-1, .25, -.35), c=(0, .05, .05), h=.30, size=(1200, 700)); preview(L[1], s + 'w_sniper_1.png'); preview(L[2], s + 'w_sniper_2.png')
+    export(L, out + '/sniper.glb', SOCK, dict(kind='sniper')); np.save(os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'sniper_bk.npy'), np.array([L], dtype=object), allow_pickle=True)
+    s = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../shots/humans/'); os.makedirs(s, exist_ok=True); preview(L[0], s + 'w_sniper_L.png'); preview(L[0], s + 'w_sniper_R.png', (-1, .25, -.35), c=(0, .05, .05), h=.30, size=(1200, 700)); preview(L[1], s + 'w_sniper_1.png'); preview(L[2], s + 'w_sniper_2.png')

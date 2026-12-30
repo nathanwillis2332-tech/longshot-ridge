@@ -1,5 +1,5 @@
 export default async ({ ev, log }) => log(await ev(async () => {
-  const g = game, V = g.THREE.Vector3, T = g.trucks.list, out = [], ok = (n, c, x = '') => out.push((c ? 'ok   ' : 'FAIL ') + n + ' ' + x); const H = await import('/src/world/height.js');
+  const g = game, V = g.THREE.Vector3, T = g.trucks.list, out = [], ok = (n, c, x = '') => out.push((c ? 'ok   ' : 'FAIL ') + n + ' ' + x); const H = { heightAt: g.fx.groundY };
   let t0 = performance.now(); for (let i = 0; i < 600; i++) g.update(1 / 60); out.push('cpu per step with 5 trucks ms ' + ((performance.now() - t0) / 600).toFixed(2));
   g.trucks.halt(); g.advance(8); ok('halt', T.every((t) => t.state === 'stopped'), T.map((t) => t.state + t.speed.toFixed(2)).join()); const nS = g.solids ? [...g.solids.items].filter((s) => s.truck).length : -1; ok('solids proxies', nS === 10 || nS < 0, nS);
   const t = T[2], L = (x, y, z) => new V(x, y, z).applyMatrix4(t.root.matrixWorld); let p = L(.3, 0, 0); g.trucks.resolve(p, .32, 1.7); let q = p.clone().applyMatrix4(t.root.matrixWorld.clone().invert()); ok('resolve', Math.abs(q.x) > .85 + .3, q.toArray().map((v) => v.toFixed(2))); p = L(3, 0, 0); ok('resolve free', !g.trucks.resolve(p));

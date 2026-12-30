@@ -1,9 +1,9 @@
 // MAP=jungle node tools/jungle/bake.mjs   -> public/assets/jungle/{plan,shade}.webp
 // plan: R bare trodden earth, G grass instead of leaf litter, B wet mud. shade: R sun that comes through the crowns, G open sky, B height of the ground (64 m = 255).
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { heightAt, cover, waterAt, roadDist, roadPoint, roadU, roadLat, T_ } from '../../src/jungle/height.js'; import { trees, KINDS, TREES, clearing } from '../../src/jungle/forest.js'; import { buildings } from '../../src/jungle/map.js'; import { smoothstep, noise2, fbm } from '../../src/core/noise.js';
 const out = path.resolve(import.meta.dirname, '../../public/assets/jungle'), X0 = -440, Z0 = -800, S = 880, t0 = Date.now(), clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-const save = (name, B, n, q) => { fs.writeFileSync('/tmp/j.rgb', B); execFileSync('python3', ['-c', `from PIL import Image; Image.frombytes('RGB',(${n},${n}),open('/tmp/j.rgb','rb').read()).save('${out}/${name}.webp',${q})`]); console.log(name, fs.statSync(`${out}/${name}.webp`).size >> 10, 'KB', Date.now() - t0, 'ms'); };
+const save = (name, B, n, q) => { const raw = path.join(process.env.LR_TMP || os.tmpdir(), 'j.rgb'); fs.writeFileSync(raw, B); execFileSync('python3', ['-c', `import sys; from PIL import Image; Image.frombytes('RGB',(${n},${n}),open(sys.argv[1],'rb').read()).save('${out}/${name}.webp',${q})`, raw]); console.log(name, fs.statSync(`${out}/${name}.webp`).size >> 10, 'KB', Date.now() - t0, 'ms'); };
 { const n = 2048, s = S / n, B = Buffer.alloc(n * n * 3); // ---- plan
   const G = { [T_.low]: 1, [T_.rice]: .75, [T_.reeds]: .55, [T_.scrub]: .6, [T_.open]: .35, [T_.hill]: .22, [T_.young]: .25, [T_.burnt]: 0, [T_.bamboo]: .05 };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = X0 + (i + .5) * s, z = Z0 + (j + .5) * s, h = heightAt(x, z), k = (j * n + i) * 3, wx = x + 5 * noise2(x * .09, z * .09, 401), wz = z + 5 * noise2(x * .09, z * .09, 402), t = cover(wx, wz).t, c = clearing(x, z), e = .45 * noise2(x * .7, z * .7, 403), w = waterAt(x, z);

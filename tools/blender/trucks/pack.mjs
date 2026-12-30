@@ -1,8 +1,8 @@
-// node tools/blender/trucks/pack.mjs   (dev tool; needs `npm i meshoptimizer @gltf-transform/core @gltf-transform/extensions` in /tmp/trk)
-import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
-const req = createRequire('/tmp/trk/package.json'); const imp = (m) => import(pathToFileURL(req.resolve(m)).href);
+// node tools/blender/trucks/pack.mjs   (dev tool; needs `npm i meshoptimizer @gltf-transform/core @gltf-transform/extensions` in <work folder>/trk; LR_TMP, default the system's temp folder)
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+const WORK = path.join(process.env.LR_TMP || os.tmpdir(), 'trk'), req = createRequire(path.join(WORK, 'package.json')); const imp = (m) => import(pathToFileURL(req.resolve(m)).href);
 const { MeshoptSimplifier: S, MeshoptEncoder: E } = await imp('meshoptimizer'); const { Document, NodeIO, Accessor } = await imp('@gltf-transform/core'); const { EXTMeshoptCompression, KHRMeshQuantization } = await imp('@gltf-transform/extensions');
-await S.ready; await E.ready; const RAW = '/tmp/trk/raw', OUT = path.resolve(import.meta.dirname, '../../../public/assets/trucks'); const names = ['scout', 'mule', 'ochre', 'pearl', 'brick'].filter((n) => fs.existsSync(`${RAW}/${n}.json`)); const TARGET = [84000, 19000, 3900], ERR = [0.0035, 0.018, 0.10];
+await S.ready; await E.ready; const RAW = path.join(WORK, 'raw'), OUT = path.resolve(import.meta.dirname, '../../../public/assets/trucks'); const names = ['scout', 'mule', 'ochre', 'pearl', 'brick'].filter((n) => fs.existsSync(`${RAW}/${n}.json`)); const TARGET = [84000, 19000, 3900], ERR = [0.0035, 0.018, 0.10];
 const rd = (f, T) => { const b = fs.readFileSync(f); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 function load(n) { return { P: rd(`${RAW}/${n}.P`, Float32Array), N: rd(`${RAW}/${n}.N`, Float32Array), U: rd(`${RAW}/${n}.U`, Float32Array), J: rd(`${RAW}/${n}.J`, Uint8Array), W: rd(`${RAW}/${n}.W`, Float32Array), I: rd(`${RAW}/${n}.I`, Uint8Array), F: rd(`${RAW}/${n}.F`, Uint32Array) }; }
 function simplify(m, target, err) {

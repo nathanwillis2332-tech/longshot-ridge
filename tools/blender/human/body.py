@@ -1,5 +1,5 @@
 """Anatomical adult body as blended volumes on skeleton.json; hands, feet at finer resolution."""
-import json, os, numpy as np, sys
+import json, os, tempfile, numpy as np, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.sdf import *; from lib.mesh import *; from lib.rt import *
 SK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../src/human/skeleton.json')))
@@ -8,7 +8,7 @@ BONES = [n for n, *_ in SK['center']]
 for s in 'LR':
     for n, p, x, y, z in SK['left']: J[n + s] = np.array([x if s == 'L' else -x, y, z]); PAR[n + s] = p if p in ctr else p + s; BONES.append(n + s)
 BI = {n: i for i, n in enumerate(BONES)}
-CACHE = '/tmp/lr_human'; os.makedirs(CACHE, exist_ok=True); SHOTS = '/home/claude/longshot/shots/humans/'
+CACHE = os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'lr_human'); os.makedirs(CACHE, exist_ok=True); SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../shots/humans/'); os.makedirs(SHOTS, exist_ok=True)
 def L(n): return J[n + 'L']
 def lerp(a, b, t): return np.array(a) * (1 - t) + np.array(b) * t
 def torso(S):

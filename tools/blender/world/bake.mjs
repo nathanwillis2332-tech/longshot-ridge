@@ -1,7 +1,7 @@
 // Bakes the static terrain: node tools/blender/world/bake.mjs [maps|mesh]. Re-run whenever height.js, drift.js or sun.js change.
 //  mask_near.png / mask_far.png : R sun visibility of the bare terrain, G gravel, B hollow/crest (0.5 = flat), A unused(255)
 //  terrain.dat                  : gzip of JSON header + quantised chunk heights and normals
-import fs from 'node:fs'; import zlib from 'node:zlib'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import zlib from 'node:zlib'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { heightAt, gravelAt, roadDist, roadZ, roadDzDx } from '../../../src/world/height.js'; import { groundAt } from '../../../src/world/ground.js'; import { wadiMask, wadiDist, trailAt, SITES } from '../../../src/world/layout.js'; import { smoothstep, noise2, fbm } from '../../../src/core/noise.js';
 import { MAPS, terrainChunks, stripChunks, chunkHeight } from '../../../src/world/terrainLayout.js';
 const out = path.resolve(import.meta.dirname, '../../../public/assets/' + (process.env.MAP && process.env.MAP !== 'desert' ? process.env.MAP : 'world')), what = process.argv[2] || 'all', S = [-0.82, 0.31, 0.44], hl = Math.hypot(S[0], S[2]), TAN = S[1] / hl, DX = S[0] / hl, DZ = S[2] / hl;
@@ -18,14 +18,14 @@ function map(name, R) {
     const cur = (at(i - w, j) + at(i + w, j) + at(i, j - w) + at(i, j + w)) / 4 - h;
     B[k * 3] = 255 * (1 - smoothstep(TAN - 0.022, TAN + 0.018, m)) + 0.5; B[k * 3 + 1] = 255 * G(i, j) + 0.5; B[k * 3 + 2] = Math.max(0, Math.min(255, 127.5 + 127 * cur / (bump * w * w * s)));
   }
-  fs.writeFileSync('/tmp/' + name + '.rgb', B); execFileSync('python3', ['-c', `from PIL import Image; Image.frombytes('RGB',(${n},${n}),open('/tmp/${name}.rgb','rb').read()).save('${out}/${name}.webp',quality=93,method=4)`]); fs.unlinkSync('/tmp/' + name + '.rgb');
+  const raw = path.join(process.env.LR_TMP || os.tmpdir(), name + '.rgb'); fs.writeFileSync(raw, B); execFileSync('python3', ['-c', `import sys; from PIL import Image; Image.frombytes('RGB',(${n},${n}),open(sys.argv[1],'rb').read()).save('${out}/${name}.webp',quality=93,method=4)`, raw]); fs.unlinkSync(raw);
   console.log(name, lo, hi, (Date.now() - t0) / 1000 + 's', fs.statSync(out + '/' + name + '.webp').size >> 10, 'KB');
 }
 function zones() { // R wadi: 0..0.5 bank, 0.5..1 bed; G trail; B trampled ground at sites
   const n = 1024, R = MAPS.near, s = R.size / n, B = Buffer.alloc(n * n * 3);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = R.x0 + (i + 0.5) * s, z = R.z0 + (j + 0.5) * s, k = (j * n + i) * 3; B[k] = 255 * wadiMask(x, z) + 0.5;
     const t = trailAt(x, z); B[k + 1] = t ? 255 * (1 - smoothstep(0.55, 1.9, t.d + 0.5 * noise2(x * 0.35, z * 0.35, 95))) : 0; let b = 0; for (const q of SITES) { const d = Math.hypot(x - q.x, z - q.z) / q.r; if (d < 1.15) b = Math.max(b, 1 - smoothstep(0.55, 1.15, d + 0.18 * noise2(x * 0.09, z * 0.09, 96))); } B[k + 2] = 255 * b; }
-  fs.writeFileSync('/tmp/zones.rgb', B); execFileSync('python3', ['-c', `from PIL import Image; Image.frombytes('RGB',(${n},${n}),open('/tmp/zones.rgb','rb').read()).save('${out}/zones.webp',quality=92,method=4)`]); fs.unlinkSync('/tmp/zones.rgb'); console.log('zones');
+  const raw = path.join(process.env.LR_TMP || os.tmpdir(), 'zones.rgb'); fs.writeFileSync(raw, B); execFileSync('python3', ['-c', `import sys; from PIL import Image; Image.frombytes('RGB',(${n},${n}),open(sys.argv[1],'rb').read()).save('${out}/zones.webp',quality=92,method=4)`, raw]); fs.unlinkSync(raw); console.log('zones');
 }
 function mesh() {
   const t0 = Date.now(), all = [...terrainChunks(), ...stripChunks()], parts = [], head = [];

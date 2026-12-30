@@ -1,7 +1,7 @@
 """Tiling fabric maps and the ghillie leaf/jute card atlas (all drawn here)."""
 import numpy as np, cv2, os
 from PIL import Image
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/assets/human/'); rg = np.random.default_rng(11)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/assets/human/'); SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../shots/humans/'); os.makedirs(SHOTS, exist_ok=True); rg = np.random.default_rng(11)
 def noise(n, lo, hi, p=1.):
     f = np.fft.fftfreq(n) * n; r = np.hypot(f[:, None], f[None]); A = np.where((r > lo) & (r < hi), 1 / np.maximum(r, 1) ** p, 0); z = np.real(np.fft.ifft2(np.fft.fft2(rg.normal(size=(n, n))) * A)); z -= z.mean(); return z / z.std()
 def normal(h, k): gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k; gy = (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * k; n = np.stack([-gx, -gy, np.ones_like(h)], -1); return n / np.linalg.norm(n, axis=-1, keepdims=True)
@@ -64,7 +64,7 @@ def foliage():
     for i, f in enumerate(cells): r, c = divmod(i, 4); big[r * C:(r + 1) * C, c * C:(c + 1) * C] = cell(f)
     rgb, a = big[..., :3], big[..., 3]; rgb = rgb / np.maximum(a[..., None], 1e-3); m = a > .35; k = m.astype(np.float32); acc = rgb * k[..., None]
     for s in (2, 5, 14, 40): w = cv2.GaussianBlur(k, (0, 0), s); b = cv2.GaussianBlur(acc, (0, 0), s) / np.maximum(w, 1e-4)[..., None]; fill = (~m) & (w > .002); rgb[fill] = b[fill]; m |= fill
-    im = np.concatenate([np.clip(rgb, 0, 1), np.clip(a, 0, 1)[..., None]], -1); Image.fromarray((im * 255).astype(np.uint8), 'RGBA').save(OUT + 'foliage.webp', quality=86, method=6, exact=True); v = im[..., :3] * im[..., 3:] + .75 * (1 - im[..., 3:]); Image.fromarray((v * 255).astype(np.uint8)).save('/home/claude/longshot/shots/humans/foliage.png')
+    im = np.concatenate([np.clip(rgb, 0, 1), np.clip(a, 0, 1)[..., None]], -1); Image.fromarray((im * 255).astype(np.uint8), 'RGBA').save(OUT + 'foliage.webp', quality=86, method=6, exact=True); v = im[..., :3] * im[..., 3:] + .75 * (1 - im[..., 3:]); Image.fromarray((v * 255).astype(np.uint8)).save(SHOTS + 'foliage.png')
 def hair():
     """strand cells for shell hair: R = per strand height, G = tone, tile 256"""
     n = 512; r = np.zeros((n, n), np.float32); g = np.zeros((n, n), np.float32) + .5

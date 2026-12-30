@@ -1,0 +1,59 @@
+# Every push and pull request: builds the three modes, starts each of them, and runs all checks. See tools/tests/README.md.
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build and start ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [mission, waves, zombies]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:${{ matrix.mode }}
+      - run: npx playwright-core install --with-deps chromium
+      # no graphics card on these machines: Chromium draws in software, so the limit is generous
+      - run: node tools/tests/start.mjs ${{ matrix.mode }}
+        env:
+          CHECK_WAIT: 900
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-${{ matrix.mode }}
+          path: shots/start_*.png
+          if-no-files-found: ignore
+          retention-days: 7
+  test:
+    name: All checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm test
+        env:
+          CHECK_SLOW: 3

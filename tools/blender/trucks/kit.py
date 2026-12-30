@@ -410,8 +410,8 @@ def pbd():
     _pbd = run; return run
 def cloth(B, sx, sz, M, colliders, mat='tarp', key='tarp', res=(46, 40), frames=55, thick=.006, seed=1, stiff=6.0, tag='cargo', pins=None, twosided=False, mass=.35, wind=(0, 0), wall=None):
     """a sheet of sx * sz thrown at transform M over the load. colliders = (gx, gz, H)"""
-    import hashlib, os
-    nx, nz = res; gx, gz, H = colliders; fn = f'/tmp/trk/pbd_{hashlib.md5(repr((sx, sz, M.round(4).tolist(), res, seed, stiff, wind, float(H.sum()))).encode()).hexdigest()}.npy'
+    import hashlib, os, tempfile; work = os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'trk'); os.makedirs(work, exist_ok=True)
+    nx, nz = res; gx, gz, H = colliders; fn = f'{work}/pbd_{hashlib.md5(repr((sx, sz, M.round(4).tolist(), res, seed, stiff, wind, float(H.sum()))).encode()).hexdigest()}.npy'
     if os.path.exists(fn): G = np.load(fn)
     else:
         g = np.stack(np.meshgrid(np.linspace(-sx / 2, sx / 2, nx), np.linspace(-sz / 2, sz / 2, nz), indexing='ij'), -1).reshape(-1, 2); P = np.stack([g[:, 0], .025 * vnoise(np.stack([g[:, 0] * 5, g[:, 1] * 5, 0 * g[:, 0]], -1), seed), g[:, 1]], -1); P = xf(M @ R('y', 4 * np.sin(seed * 3.3)), P); P *= 1.0

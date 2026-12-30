@@ -1,5 +1,5 @@
 # Every plant of the jungle as triangles with detail levels -> public/assets/jungle/plants.dat (gzip: header json, then arrays)
-import numpy as np,json,gzip,struct,sys,math
+import numpy as np,json,gzip,struct,sys,math,os
 CELL={n:i for i,n in enumerate(['small0','small1','small2','island0','island1','pach0t','pach1t','pach2t','pach1','palm','banana','bamboo','reeds','grass','vines','rice','fern0','anth1','cala0','nettle0'])}
 def cell(n,u,v): i=CELL[n]; return ((i%4)+.01+np.asarray(u)*.98)/4,(5-1-(i//4)+.01+np.asarray(v)*.98)/5      # v up; the texture is flipped on loading
 unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
@@ -126,7 +126,7 @@ T['bush0']=bush(81,2.9,2.4,PA,1.15,(60,22)); T['bush1']=bush(82,3.4,2.7,S3,1.35,
 T['reeds']=tuft(91,'reeds',5,1.7,2.35,.9,.8); T['grass']=tuft(92,'grass',4,1.15,.80,.5,.8); T['rice']=tuft(93,'rice',4,.95,.85,.5,.85,.9); T['dead0']=dead(95,6.5); T['dead1']=dead(96,4.2)
 def scans():
     """the scanned plants, rocks and logs, thinned out in Blender"""
-    import bpy; sys.path.insert(0,'.'); from cells import clear,load
+    import bpy; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from cells import clear,load
     def grab(o,ratio,quad,scale,kind,ground=True,ao0=.45,sway=.6,tr=.55,h=None):
         wd=o.modifiers.new('w','WELD'); wd.merge_threshold=.0004*max(o.dimensions)
         d=o.modifiers.new('d','DECIMATE'); d.ratio=ratio; d.use_collapse_triangulate=True; me=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); me.calc_loop_triangles(); n=len(me.loop_triangles); L=np.empty(n*3,np.int32); me.loop_triangles.foreach_get('loops',L); vi=np.empty(len(me.loops),np.int32); me.loops.foreach_get('vertex_index',vi); co=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)@np.array(o.matrix_world)[:3,:3].T; uv=np.empty(len(me.loops)*2); me.uv_layers[0].data.foreach_get('uv',uv); uv=uv.reshape(-1,2)%1.0000001; cn=np.array([list(c.vector) for c in me.corner_normals])@np.array(o.matrix_world)[:3,:3].T
@@ -151,4 +151,4 @@ if __name__=='__main__':
         for m in L:
             P,N,U,K,I=m.out(); P=np.stack([P[:,0],P[:,2],-P[:,1]],1); N=np.stack([N[:,0],N[:,2],-N[:,1]],1); assert len(P)<65536; blobs=[P.astype('<f4').tobytes(),np.concatenate([np.round(N*127),np.zeros((len(N),1))],1).astype('i1').tobytes(),U.astype('<f4').tobytes(),np.clip(np.round(K*[1,255,255,255]),0,255).astype('u1').tobytes(),pad(I.astype('<u2').tobytes())]; e['lods'].append([at,len(P),len(I)]); b=b''.join(blobs); body.append(b); at+=len(b)
         P=L[0].out()[0]; e['r']=round(float(np.abs(P[:,:2]).max()),2); e['h']=round(float(P[:,2].max()),2); e['R']=round(float(np.linalg.norm(P-[0,0,P[:,2].max()/2],axis=1).max()),2); head.append(e); print(n,[len(m.out()[4])//3 for m in L],e['r'],e['h'])
-    h=json.dumps(head).encode(); h+=b' '*(-len(h)%4); raw=struct.pack('<I',len(h))+h+b''.join(body); open('/home/claude/jungle/public/assets/jungle/plants.dat','wb').write(gzip.compress(raw,9)); print(len(raw)>>10,'KB raw',len(gzip.compress(raw,9))>>10,'KB')
+    h=json.dumps(head).encode(); h+=b' '*(-len(h)%4); raw=struct.pack('<I',len(h))+h+b''.join(body); open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../public/assets/jungle/')+'plants.dat','wb').write(gzip.compress(raw,9)); print(len(raw)>>10,'KB raw',len(gzip.compress(raw,9))>>10,'KB')

@@ -12,8 +12,9 @@ def load(p):
         return np.frombuffer(B,t,a['count']*c,o).reshape(-1,c).copy()
     pr=j['meshes'][0]['primitives'][0]; A=pr['attributes']; imgs=[]
     for im in j['images']: v=j['bufferViews'][im['bufferView']]; imgs.append(B[v.get('byteOffset',0):v.get('byteOffset',0)+v['byteLength']])
-    m=j['materials'][pr['material']]; T=lambda k:imgs[j['textures'][k['index']]['source']] if k else None; pbr=m['pbrMetallicRoughness']
-    return acc(A['POSITION']).astype(float),acc(A['NORMAL']).astype(float),acc(A['TEXCOORD_0']).astype(float),acc(pr['indices']).reshape(-1,3).astype(int),dict(color=T(pbr.get('baseColorTexture')),normal=T(m.get('normalTexture')),orm=T(pbr.get('metallicRoughnessTexture')))
+    m=j['materials'][pr['material']]; XF=os.environ.get('FACEX'); T=lambda k:imgs[j['textures'][k['index']]['source']] if k else None; pbr=m['pbrMetallicRoughness']
+    rot=(lambda v:np.stack([-v[:,2],v[:,1],v[:,0]],1)) if XF else (lambda v:v) # FACEX: the model looks along +X, turn it to +Z
+    return rot(acc(A['POSITION']).astype(float)),rot(acc(A['NORMAL']).astype(float)),acc(A['TEXCOORD_0']).astype(float),acc(pr['indices']).reshape(-1,3).astype(int),dict(color=T(pbr.get('baseColorTexture')),normal=T(m.get('normalTexture')),orm=T(pbr.get('metallicRoughnessTexture')))
 BN,PAR,TP=[],{},{}
 for n,p,*q in SK['center']: BN.append(n); PAR[n]=p; TP[n]=np.array(q,float)
 ctr=set(BN)
@@ -64,6 +65,7 @@ def joints(V,F,H,ov={}):
                 mm=np.where(np.abs(dt-a)<.004)[0]
                 if len(mm)<4: continue
                 C.append((a,ring(V[hand[mm]])))
+            if len(C)<3: C=[(0.,V[hand[i]]),(reach/2,V[hand[i]]+(wc-V[hand[i]])*(reach/2/max(.05,np.linalg.norm(wc-V[hand[i]])))),(reach,V[hand[i]]+(wc-V[hand[i]])*(reach/max(.05,np.linalg.norm(wc-V[hand[i]]))))]
             aa=np.array([c[0] for c in C]); cc=np.array([c[1] for c in C]); f=lambda x: np.array([np.interp(x,aa,cc[:,b]) if x<=aa[-1] else cc[-1,b]+(cc[-1,b]-cc[len(cc)//2,b])/(aa[-1]-aa[len(cc)//2])*(x-aa[-1]) for b in range(3)])
             J[nme+'End'+s]=V[hand[i]]; acc=np.cumsum(ln*hk); 
             for nn,a in zip('321',acc): J[nme+nn+s]=f(a)
@@ -75,7 +77,7 @@ def joints(V,F,H,ov={}):
         hp=np.array([sg*.095*k,.935*k,th[2]]); J['thigh'+s]=hp; ft=V[(V[:,1]<.09*k)&(X>0)]; toe=ft[np.argmax(ft[:,2])]; heel=ft[np.argmin(ft[:,2])]; fl=toe[2]-heel[2]; dirx=(toe[0]-an[0]); J['toesEnd'+s]=np.array([toe[0],.022,toe[2]-.012]); J['toes'+s]=np.array([an[0]+dirx*.62,.026,heel[2]+fl*.70])
     fg=[f+n for f in('thumb','index','middle','ring','pinky') for n in('1','2','3','End')]
     for s,o in(('L','R'),('R','L')):
-        if J['_n'+s]<5<=J['_n'+o]:
+        if J['_n'+s]<5<=J['_n'+o] or os.environ.get('MIRROR')==s:
             print('mirroring hand',o,'->',s); m=np.array([-1,1,1]); 
             for f in fg: J[f+s]=(J[f+o]-J['hand'+o])*m+J['hand'+s]
     z=lambda y,x=.05:ring(V[(np.abs(V[:,1]-y)<.012)&(np.abs(V[:,0])<x)])[2]
@@ -84,11 +86,17 @@ def joints(V,F,H,ov={}):
     hd=V[V[:,1]>1.62*k]; J['neck']=np.array([0,1.495*k,z(1.50*k)-.012]); hz=ring(V[(np.abs(V[:,1]-1.66*k)<.01)&(np.abs(V[:,0])<.1)])[2]; J['head']=np.array([0,1.590*k,hz-.012]); J['jaw']=np.array([0,1.612*k,hz+.018]); J['headEnd']=np.array([0,1.78*k,hz]); 
     for s,sg in (('L',1),('R',-1)): J['eye'+s]=np.array([sg*.032,1.665*k,hz+.075])
     J.update({a:np.array(b,float) for a,b in ov.items()}); return J,G
+def dense(V,F,n):
+    """light models have too few vertices to take rings from: split every triangle in four, n times (used for finding the joints only)"""
+    for _ in range(n):
+        E=np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),axis=1); u,inv=np.unique(E,axis=0,return_inverse=True); inv=inv.reshape(-1)+len(V); m=len(F); a,b,c=inv[:m],inv[m:2*m],inv[2*m:]
+        V=np.concatenate([V,(V[u[:,0]]+V[u[:,1]])/2]); F=np.concatenate([np.stack([F[:,0],a,c],1),np.stack([a,F[:,1],b],1),np.stack([c,b,F[:,2]],1),np.stack([a,b,c],1)])
+    return V,F
 if __name__=='__main__':
     ov=json.loads(sys.argv[sys.argv.index('--ov')+1]) if '--ov' in sys.argv else {}
     V,N,U,F,img=load(sys.argv[1]); H=float(sys.argv[sys.argv.index('--h')+1]) if '--h' in sys.argv else 1.80
     k=H/np.ptp(V[:,1]); V=V*k; V[:,1]-=V[:,1].min(); V[:,0]-=np.median(V[(V[:,1]>.95)&(V[:,1]<1.4)&(np.abs(V[:,0])<.2),0]); q=np.round(V/1e-5).astype(np.int64); _,first,inv=np.unique(q,axis=0,return_index=True,return_inverse=True); inv=inv.reshape(-1); W=V[first]; FW=inv[F]; ok=(FW[:,0]!=FW[:,1])&(FW[:,1]!=FW[:,2])&(FW[:,0]!=FW[:,2]); FW=FW[ok]
-    J,G=joints(W,FW,H,ov); print('verts',len(V),'welded',len(W)); 
+    DV,DF=dense(W,FW,int(os.environ.get('DENSE','0'))); J,G=joints(DV,DF,H,ov); print('verts',len(V),'welded',len(W)); 
     for s in 'LR': print(s,'tips',J['_tips'+s].round(3).tolist(),'arm',np.linalg.norm(J['upperArm'+s]-J['foreArm'+s]).round(3),np.linalg.norm(J['foreArm'+s]-J['hand'+s]).round(3))
     np.savez(sys.argv[2],V=V,N=N,U=U,F=F,W=W,FW=FW,inv=inv,names=np.array(BN),J=np.array([J[b] for b in BN]),T=np.array([TP[b] for b in BN]),P=np.array([BN.index(PAR[b]) if PAR[b] else -1 for b in BN]))
     for k2,b in img.items():

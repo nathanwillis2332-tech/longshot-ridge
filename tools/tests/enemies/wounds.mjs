@@ -1,5 +1,6 @@
 // Wounds: limp, crawl, hanging arm, dropped gun, blood trail, bleeding out; restart heals everybody.
-export default async ({ev,log,page,out='/tmp/lead'})=>{
+import fs from 'node:fs'; import path from 'node:path';
+export default async ({ev,log,page,out=path.resolve(import.meta.dirname,'../../../shots/enemies')})=>{ fs.mkdirSync(out,{recursive:true});
  const pic=async(n)=>{await ev(()=>game.draw());await page.screenshot({path:`${out}/wo_${n}.png`})};
  await ev(async()=>{await game.combat?.hud?.ready;const P=game.player;P.health.god=true;if(P.healthSys)P.healthSys.god=true;P.damage=()=>{};game.advance(1);const T=game.THREE;
   window.__c=new T.Vector3(20,0,-196);__c.y=game.solids.floorAt(__c.x,__c.z,60);

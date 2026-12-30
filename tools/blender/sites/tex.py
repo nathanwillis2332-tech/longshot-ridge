@@ -1,11 +1,11 @@
 # Tileable surface textures for the sites (numpy only). One colour webp + one grey webp holding [nx, ny, height] stacked, per layer.
 # python3 tex.py [layer ...]
-import numpy as np, sys, os, json
+import numpy as np, sys, os, json, tempfile
 from numpy.fft import fft2, ifft2, fftfreq
 from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 from PIL import Image
-N=1024; OUT=os.path.join(os.path.dirname(__file__),'../../../public/assets/sites'); os.makedirs(OUT,exist_ok=True)
+N=1024; OUT=os.path.join(os.path.dirname(__file__),'../../../public/assets/sites'); os.makedirs(OUT,exist_ok=True); WORK=os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(),'sites')
 fy=fftfreq(N)[:,None]*N; fx=fftfreq(N)[None,:]*N
 def R(s): return np.random.default_rng(s)
 def band(seed,lo,hi,beta=1.0,ax=1.0,ay=1.0):  # periodic noise, unit std, cycles per tile between lo and hi; ax/ay stretch (bigger = higher frequency along that axis)
@@ -37,7 +37,7 @@ def save(name,c,h,tile,amp,size=N,q=86,qn=50):  # h in metres*amp: height field 
     ci=Image.fromarray((srgb(c)*255+.5).astype(np.uint8)); st=np.concatenate([nx*.5+.5,-ny*.5+.5,hh],0)
     if size!=N: ci=ci.resize((size,size),Image.LANCZOS); st=np.concatenate([np.asarray(Image.fromarray((a*255).astype(np.float32)).resize((size,size),Image.LANCZOS))/255 for a in np.split(st,3)],0)
     ci.save(f'{OUT}/{name}_c.webp',quality=q,method=6); Image.fromarray((np.clip(st,0,1)*255+.5).astype(np.uint8)).convert('L').save(f'{OUT}/{name}_n.webp',quality=qn,method=6)
-    print(name,os.path.getsize(f'{OUT}/{name}_c.webp')//1024,os.path.getsize(f'{OUT}/{name}_n.webp')//1024,'kB mean',c.mean((0,1)).round(3)); os.makedirs('/tmp/sites',exist_ok=True); Image.fromarray(np.concatenate([(srgb(c)*255).astype(np.uint8)[::1],np.repeat((st[:size]*255).astype(np.uint8)[...,None],3,2) if size==N else (srgb(c)*0).astype(np.uint8)],1)).save(f'/tmp/sites/{name}.png')
+    print(name,os.path.getsize(f'{OUT}/{name}_c.webp')//1024,os.path.getsize(f'{OUT}/{name}_n.webp')//1024,'kB mean',c.mean((0,1)).round(3)); os.makedirs(WORK,exist_ok=True); Image.fromarray(np.concatenate([(srgb(c)*255).astype(np.uint8)[::1],np.repeat((st[:size]*255).astype(np.uint8)[...,None],3,2) if size==N else (srgb(c)*0).astype(np.uint8)],1)).save(f'{WORK}/{name}.png')
 
 def plaster(): # mud render with chopped straw, hand-trowelled, hairline shrinkage cracks
     T=2.0; w1,w2=band(1,2,8),band(2,2,8); und=band(3,2,9,1.6); tro=warp(band(4,3,60,.9,ax=.45,ay=2.2),w1*.02,w2*.02); mid=band(5,14,90,1.0); fine=band(6,90,420,.6); grit=band(7,150,500,.2)
