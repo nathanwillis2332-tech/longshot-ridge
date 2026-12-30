@@ -1,5 +1,5 @@
 // The same places on every map in every build: draw calls, triangles and a picture of each, to lay two builds side by side. Works against a finished build.
-//   node tools/shot.mjs tools/tests/quality/views.mjs --q high --w 960 --h 540 --url "?map=city&seed=7"      OUT=before (folder under shots/views)  VIEWS=long1,quay  PICS=0 (numbers only)  PEOPLE=0 (without soldiers and civilians, who stand elsewhere in every build)
+//   node tools/shot.mjs tools/tests/quality/views.mjs --q high --w 960 --h 540 --url "?map=city&seed=7"      OUT=before (folder under shots/views)  VIEWS=long1,quay  PICS=0 (numbers only)  LOOK=1 (near places)  PEOPLE=0 (without soldiers and civilians, who stand elsewhere in every build)
 import fs from 'node:fs'; import path from 'node:path';
 // name: eye x, height over the floor, z, looked-at x, height, z, field of view
 export const VIEWS = {
@@ -7,10 +7,16 @@ export const VIEWS = {
   jungle: { start: null, camp: [-14, 1.7, 14, 0, 0, -80, 60], village: [-90, 1.7, -372, -100, 2, -400, 65], road: [176, 1.7, -560, 150, 3, -590, 62], ferry: [140, 1.7, -580, 165, 3, -575, 65], swamp: [-300, 1.7, -400, -330, 2, -420, 62], dugouts: [-318, 1.7, -690, -318, 2, -665, 65], strip: [240, 1.7, -712, 300, 3, -690, 62], temple: [-160, 1.7, -575, -200, 8, -562, 62], bamboo: [120, 1.7, -190, 144, 2, -176, 62] },
   desert: { start: null, valley: [-32, 1.7, -122, 0, 0, -430, 55], road: [-60, 1.7, -420, 30, 2, -470, 62], town: [29, 1.7, -454, 30, 1.6, -484, 62], hamlet: [-128, 1.7, -436, -128, 2, -474, 60], farm: [104, 1.7, -240, 126, 2, -258, 62], wreck: [72, 1.7, -552, 92, 2, -566, 62], stop: [170, 1.7, -400, 190, 2, -390, 62] },
 };
+// near places, to judge how things are made: LOOK=1 takes these instead (what is measured stays comparable with older builds)
+export const LOOK = {
+  city: { door: [9, 1.7, -340, 14.9, 2.0, -346, 62], corner: [3, 1.7, -361, 14.9, 7, -349, 62], windows: [8, 1.7, -330, 14.9, 8, -334, 62], shop: [-8.5, 1.7, -84, -14.6, 2.0, -78, 62], tower: [-3, 1.7, -62, -14.6, 9, -76, 60], eaves: [2, 12, -112, 16, 12, -104, 62], brick: [214, 1.7, -190, 200, 5, -201, 62], cobbles: [3, 1.7, -120, 3, 0, -130, 62], old: [-225, 1.7, -367, -250, 4, -372, 65], alley: [-207, 1.7, -327, -212, 3, -350, 65], hill: [-6, 1.7, -78, -40, 6, -52, 62] },
+  desert: { sand: [24, 1.7, -436, 30, 0, -452, 62], walls: [29, 1.7, -470, 36, 1.8, -478, 62], far: [0, 22, -330, 10, 0, -460, 50] },
+  jungle: { bank: [112, 1.7, -584, 98, -.6, -577, 62], post: [108, 1.6, -580, 101, 0, -576, 50], ford: [23, 1.7, -213, 6, 0, -200, 62], river: [74, 12, -505, 60, 0, -470, 62] },
+};
 export default async ({ ev, log, root }) => {
-  const map = await ev(() => game.params.get('map') || 'desert'), want = process.env.VIEWS?.split(','), dir = path.join(root, 'shots/views', process.env.OUT || 'now'), sum = [0, 0]; fs.mkdirSync(dir, { recursive: true });
+  const map = await ev(() => game.params.get('map') || 'desert'), T = process.env.LOOK ? LOOK : VIEWS, want = process.env.VIEWS?.split(','), dir = path.join(root, 'shots/views', process.env.OUT || 'now'), sum = [0, 0]; fs.mkdirSync(dir, { recursive: true });
   const info = await ev(async () => { await game.combat?.hud?.ready; if (game.player) game.player.healthSys.god = true; const m = performance.memory?.usedJSHeapSize; return { q: game.settings.quality, heap: Math.round(m / 1048576), sites: Math.round((game.sites.render.memory?.().geometry || 0) / 1048576) }; }); log(`${map} ${info.q}  heap ${info.heap} MB, building meshes ${info.sites} MB`);
-  for (const [n, v] of Object.entries(VIEWS[map])) { if (want && !want.includes(n)) continue;
+  for (const [n, v] of Object.entries(T[map])) { if (want && !want.includes(n)) continue;
     const r = await ev(([v, pic, hide]) => { const g = game, c = g.camera, V = g.THREE.Vector3; if (v) { const fl = (x, z) => g.solids.floorAt(x, z, 1e9); g.freeCam = true; c.up.set(0, 1, 0); const y = fl(v[0], v[2]); c.position.set(v[0], y + v[1], v[2]); c.lookAt(v[3], (v[1] > 8 ? y : fl(v[3], v[5])) + v[4], v[5]); c.fov = v[6]; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
       const people = () => { if (hide) for (const f of [...(g.enemies?.pool || g.enemies?.list || []), ...(g.civilians?.list || [])]) if (f.human) f.human.root.visible = false; }; for (let i = 0; i < 4; i++) { g.advance(0.2); people(); g.draw(1 / 60); } people(); g.draw(1 / 60); const s = g.pipeline.stats, d = pic ? document.getElementById('view').toDataURL('image/jpeg', 0.9) : ''; void V; return { calls: s.calls, all: s.allCalls, tri: s.triangles, d }; }, [v, process.env.PICS !== '0', process.env.PEOPLE === '0']);
     if (r.d) fs.writeFileSync(path.join(dir, `${map}-${info.q}-${n}.jpg`), Buffer.from(r.d.split(',')[1], 'base64')); sum[0] += r.all ?? r.calls; sum[1] += r.tri; log(`${n.padEnd(11)} calls ${String(r.calls).padStart(4)} with shadows ${String(r.all).padStart(4)}  triangles ${(r.tri / 1000).toFixed(0).padStart(5)}k`); }

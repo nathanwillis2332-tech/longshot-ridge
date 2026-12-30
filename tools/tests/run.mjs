@@ -8,7 +8,7 @@
    One browser at a time. CHECK_SLOW=2 doubles every time limit (slow machines). What each check looks at stands at the top of its file; README.md lists the rest, which only makes pictures or prints numbers. */
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { serve } from './lib/serve.mjs';
 const HERE = import.meta.dirname, ROOT = path.resolve(HERE, '../..'), a = process.argv.slice(2), opt = (k) => { const i = a.indexOf('--' + k); return i >= 0 ? a[i + 1] : null; }, SLOW = +(process.env.CHECK_SLOW || 1);
-const NODE = ['combat/arsenal.test', 'combat/ballistics.test', 'combat/hits.test', 'combat/pure.test', 'core/dynres.test', 'sites/check', 'motion/sway', 'motion/deaths', 'motion/treads'].map((f) => ({ f, limit: 120 })).concat(['desert', 'city', 'jungle'].flatMap((map) => [...(map === 'city' ? [{ f: 'sites/check', map, limit: 180 }, { f: 'sites/open', map, limit: 120 }] : []), { f: 'enemies/deploy.test', map, limit: 240 }]), ['mission', 'waves', 'zombies'].map((game) => ({ f: 'enemies/same.test', map: 'city', game, limit: 240 })));   // map, game: which map and which mode a check without a browser looks at
+const NODE = ['combat/arsenal.test', 'combat/ballistics.test', 'combat/hits.test', 'combat/pure.test', 'core/dynres.test', 'sites/check', 'motion/sway', 'motion/deaths', 'motion/treads'].map((f) => ({ f, limit: 120 })).concat(['desert', 'city', 'jungle'].flatMap((map) => [...(map === 'city' ? [{ f: 'sites/check', map, limit: 180 }, { f: 'sites/open', map, limit: 120 }, { f: 'sites/kit', map, limit: 240 }] : []), { f: 'enemies/deploy.test', map, limit: 240 }]), ['mission', 'waves', 'zombies'].map((game) => ({ f: 'enemies/same.test', map: 'city', game, limit: 240 })));   // map, game: which map and which mode a check without a browser looks at
 // f: file, m: modes it is played in, u: address, w h dpr: screen, q: quality, touch: a touch screen, limit: seconds, tries: 2 = measured while the clock runs, so a busy machine may spoil it once
 const M = ['mission'], W = ['waves'], Z = ['zombies'], ALL = ['mission', 'waves', 'zombies'], G = '?god=1&seed=5';
 const PAGE = [
@@ -20,6 +20,7 @@ const PAGE = [
   { f: 'fx/freeze', m: ALL, q: 'high', u: '?phone=1&seed=3', w: 393, h: 760, touch: true },
   { f: 'trucks/unit', m: M }, { f: 'trucks/bump', m: M },
   ...['desert', 'city', 'jungle'].map((map) => ({ f: 'enemies/places', m: ALL, u: `?map=${map}&seed=7`, limit: 900 })),
+  { f: 'sites/near', m: [...M, ...Z], u: '?map=city&seed=7' },
   { f: 'waves/edge', m: W }, { f: 'waves/civil', m: W }, { f: 'waves/stops', m: W },
   { f: 'z/hard', m: Z }, { f: 'z/guns', m: Z }, { f: 'z/waves_edge', m: Z },
 ].flatMap((c) => c.m.map((mode) => ({ w: 480, h: 270, limit: 420, q: 'low', u: '?seed=7', ...c, mode })));
