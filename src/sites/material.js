@@ -5,6 +5,7 @@ import { assetUrl } from '../core/assets.js';
 import { CITY, JUNGLE } from '../core/map.js';
 import { mode } from '../core/mode.js';
 import { kitUniforms, cutUniforms, HIDE, HIDE_DECL } from '../city/trim.js';
+import { courses } from './repeat.js';
 import { roomUniforms, ROOM_DECL, ROOM_FRAG } from '../city/rooms.js';
 const OWN = mode.look.walls;   // a mode with walls of its own (colours, damage): modes/zombies/walls.js
 export const LAYERS = ['plaster', 'brick', 'dirt', 'stone', 'concrete', 'wood', 'metal', 'alu', 'cloth', 'bark', 'reed', 'rug', ...(CITY ? [null, null, null, null, '../city/plaster', '../city/brick', '../city/asphalt', '../city/stone', '../city/roof', '../city/slate', '../city/paving', '../city/shutter', '../city/cobble', null] : JUNGLE ? [null, null, null, null, ...['litter', 'mud', 'grass', 'rock', 'thatch', 'bamboo', 'planks', 'bank', 'temple'].map((n) => '../jungle/' + n)] : OWN?.layers || [])];   // the city adds its own surfaces from 16 on; 25 is window glass, made in the shader
@@ -64,12 +65,16 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
       float siH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float siV(highp vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(siH(i), siH(i + vec3(1, 0, 0)), f.x), mix(siH(i + vec3(0, 1, 0)), siH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(siH(i + vec3(0, 0, 1)), siH(i + vec3(1, 0, 1)), f.x), mix(siH(i + vec3(0, 1, 1)), siH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
       vec3 siN; float siR, siM, siAO; vec3 siGlow = vec3(0.0);${CITY ? '\n      #ifdef SITE_ROOMS\n      ' + ROOM_DECL + '\n      #endif' : ''}
+      ${courses(...(CITY ? ['brick', 'stone', 'cobble'] : OWN || JUNGLE ? [] : ['mud']))}
+      highp vec2 siU(int L, highp vec2 u) {                                  // the same picture in another place: see repeat.js
+        ${CITY ? 'if (L == 17) return rpCourse_brick(u); if (L == 19) return rpCourse_stone(u); if (L == 24) return rpCourse_cobble(u);' : OWN || JUNGLE ? '' : 'if (L == 1) return rpCourse_mud(u);'}
+        if (L == 0 || L == 16) { float a = siV(vec3(u * 0.9, 2.5)), b = siV(vec3(u.yx * 0.7, 8.5)); return u + (vec2(a, b) - 0.5) * 0.75; } return u; }
       struct Srf { vec4 c; vec3 p; };                                     // colour + height, normal offset in local space
       Srf siTri(int L, highp vec3 P, highp vec3 dx, highp vec3 dy, vec3 n, float dk) {
         float k = SITE_TILE[L]; vec3 w = abs(n); w = w * w * w; w *= w; w /= w.x + w.y + w.z; w = max(w - 0.06, 0.0); w /= w.x + w.y + w.z; Srf r; r.c = vec4(0.0); r.p = vec3(0.0); P *= k; dx *= k; dy *= k;
-        if (w.x > 0.0) { highp vec2 u = P.zy + 0.37, q = u; vec2 t = siTB(q, L, dx.zy, dy.zy); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.zy * 5.3, dy.zy * 5.3); r.c += w.x * siTA(q, L, dx.zy, dy.zy); r.p += w.x * vec3(0.0, t.y, t.x); }
+        if (w.x > 0.0) { highp vec2 u = P.zy + 0.37, q = siU(L, u); vec2 t = siTB(q, L, dx.zy, dy.zy); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.zy * 5.3, dy.zy * 5.3); r.c += w.x * siTA(q, L, dx.zy, dy.zy); r.p += w.x * vec3(0.0, t.y, t.x); }
         if (w.y > 0.0) { highp vec2 u = P.xz + 0.11; vec2 t = siTB(u, L, dx.xz, dy.xz); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.xz * 5.3, dy.xz * 5.3); r.c += w.y * siTA(u, L, dx.xz, dy.xz); r.p += w.y * vec3(t.x, 0.0, t.y); }
-        if (w.z > 0.0) { highp vec2 u = P.xy, q = u; vec2 t = siTB(q, L, dx.xy, dy.xy); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.xy * 5.3, dy.xy * 5.3); r.c += w.z * siTA(q, L, dx.xy, dy.xy); r.p += w.z * vec3(t.x, t.y, 0.0); }
+        if (w.z > 0.0) { highp vec2 u = P.xy, q = siU(L, u); vec2 t = siTB(q, L, dx.xy, dy.xy); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.xy * 5.3, dy.xy * 5.3); r.c += w.z * siTA(q, L, dx.xy, dy.xy); r.p += w.z * vec3(t.x, t.y, 0.0); }
         return r; }`)
     .replace('#include <map_fragment>', /* glsl */`{
       int L = vLay & 15, pt = vLay >> 6;
