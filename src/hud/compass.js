@@ -23,7 +23,7 @@ export class Compass {
   reset() { this.t = 0; this.goal = null; this.ammo = this.aid = null; this.last = null; this.sig = ''; this.o = 0; this.groups = null; }
   /** Every half second: who is left where, and what is close by. */
   _think() {
-    const { ctx, c } = this, P = ctx.player.pos, E = ctx.enemies?.list || [], G = new Map(); for (const e of E) { if (!e.alive) continue; const k = mode.group ? mode.group(e) : e.o?.site || 'convoy'; let g = G.get(k); if (!g) G.set(k, (g = { id: k, n: 0, x: 0, z: 0 })); g.n++; g.x += e.pos.x; g.z += e.pos.z; }
+    const { ctx, c } = this, P = ctx.player.pos, E = ctx.enemies?.list || [], G = new Map(); for (const e of E) { if (!e.alive) continue; const k = mode.group ? mode.group(e) : e.o?.site || e.o?.near || 'convoy'; let g = G.get(k); if (!g) G.set(k, (g = { id: k, n: 0, x: 0, z: 0 })); g.n++; g.x += e.pos.x; g.z += e.pos.z; }
     for (const g of G.values()) { g.x /= g.n; g.z /= g.n; g.name = mode.texts.groups?.[g.id] || (g.id === 'convoy' ? 'Convoy' : 0) || PLACE[g.id] || g.id; g.d = Math.hypot(g.x - P.x, g.z - P.z); }
     if (this.groups && !this.hud.quiet) for (const [k, g] of this.groups) if (!G.has(k) && G.size) ctx.events.emit('group:clear', { id: k, name: g.name }); this.groups = G;
     let best = null; for (const g of G.values()) { const s = g.d * (this.goal?.id === g.id ? 0.6 : 1); if (!best || s < best.s) best = { s, g }; } this.goal = best?.g || null;

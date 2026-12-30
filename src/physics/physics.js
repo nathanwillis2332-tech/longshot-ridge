@@ -9,7 +9,7 @@ const PAIRS = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 1], [1, 2], [1, 3], [2, 2], [
 
 export async function createPhysics(ctx) {
   const Jolt = await initJolt();
-  const N = 5, s = new Jolt.JoltSettings(); s.mMaxWorkerThreads = 0; s.mMaxBodies = JUNGLE ? 14336 : CITY ? (mode.sites?.hollow ? 12288 : 10240) : 4096; s.mMaxBodyPairs = 8192; s.mMaxContactConstraints = 4096;
+  const N = 5, s = new Jolt.JoltSettings(); s.mMaxWorkerThreads = 0; s.mMaxBodies = JUNGLE ? 14336 : CITY ? (mode.sites?.hollow ? 15360 : 13312) : 4096; s.mMaxBodyPairs = 8192; s.mMaxContactConstraints = 4096;
   const pair = new Jolt.ObjectLayerPairFilterTable(N); for (const [a, b] of PAIRS) pair.EnableCollision(a, b);
   const bp = new Jolt.BroadPhaseLayerInterfaceTable(N, 2), S = new Jolt.BroadPhaseLayer(0), M = new Jolt.BroadPhaseLayer(1);
   bp.MapObjectToBroadPhaseLayer(0, S); for (let i = 1; i < N; i++) bp.MapObjectToBroadPhaseLayer(i, M);

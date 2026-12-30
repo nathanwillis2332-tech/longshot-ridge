@@ -22,11 +22,11 @@ Needs Node.js 20 or newer. The game opens at http://127.0.0.1:8080. Use Chrome o
 
 ## Mission
 
-Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks, 4 riders on camels and donkeys and 16 guarding the town, the hamlet, the farm and the outposts. If you die, the mission restarts. After the last one a sheet shows your time, accuracy and longest hit next to the best results kept on this device.
+Stop the convoy and clear the valley: 40 hostiles, 20 in five trucks, 4 riders on camels and donkeys and 16 guarding the town, the hamlet, the farm and the outposts. If you die, the mission restarts. Who guards what is different every time: other places held, other windows and roofs, men lying in wait beside the road, others on their rounds. After the last one a sheet shows your time, accuracy and longest hit next to the best results kept on this device.
 
 ## Waves
 
-Hold out for ten waves: 15 hostiles in the first, 40 in the last, some in trucks and some on foot. Each wave aims better, reacts faster and comes looking for you sooner. There are 30 seconds between waves, with health and ammunition filled, unless you killed civilians. If you die you can try the same wave again or start from wave 1.
+Hold out for ten waves: 15 hostiles in the first, 40 in the last, some in trucks and some on foot. Each wave aims better, reacts faster and comes looking for you sooner, and the men on foot come from other places every time. There are 30 seconds between waves, with health and ammunition filled, unless you killed civilians. If you die you can try the same wave again or start from wave 1.
 
 ## Zombies
 

@@ -11,6 +11,7 @@ import { CITY, JUNGLE } from '../../../core/map.js';
 import { Zombie } from './zombie.js';
 import { Tactics } from '../../../enemies/tactics.js';
 import { Houses } from '../../../enemies/houses.js';
+import { Places } from '../../../enemies/places.js';
 import { Spit } from './spit.js';
 import { TYPES } from './types.js';
 const V3 = THREE.Vector3, _v = new V3(), _w = new V3();
@@ -48,20 +49,21 @@ export default async function init(ctx) {
       if (this.remaining === 0 && !this.cleared) { this.cleared = true; if (ctx.waves) ctx.waves.clear(); else E.emit('mission:clear', {}); }
     },
   };
-  dir.spit = new Spit(dir);  if (ctx.sites?.plan) dir.houses = new Houses(ctx, dir.tac); { let id = 0; const C = lite ? POCKET : CAST, only = ctx.params?.get('kind'); for (const k in C) for (let i = 0; i < C[k]; i++) { const f = new Zombie(dir, id++, only && TYPES[only] && !TYPES[only].mesh ? only : k); dir.pool.push(f); ctx.hit.add(f.hittable); } }
+  dir.spit = new Spit(dir);  if (ctx.sites?.plan) dir.houses = new Houses(ctx, dir.tac); if (ctx.nav) ctx.places = new Places(ctx, dir.tac, dir.houses); { let id = 0; const C = lite ? POCKET : CAST, only = ctx.params?.get('kind'); for (const k in C) for (let i = 0; i < C[k]; i++) { const f = new Zombie(dir, id++, only && TYPES[only] && !TYPES[only].mesh ? only : k); dir.pool.push(f); ctx.hit.add(f.hittable); } }
 
   // ------------------------------------------------------------------ where they come from
-  const posts = {}; for (const s of SITES) posts[s.id] = (ctx.sites?.list?.find((x) => x.id === s.id)?.posts || []).filter((p) => p.kind === 'patrol' || p.indoor || p.kind === 'door');
+  // out of the pool of places (enemies/places.js): streets, rooms, doorways, behind corners and wrecks, ditches, the edge of the trees; never a roof or a tower
+  const posts = {}, WILD = { street: 1, window: 0.35, door: 1.4, corner: 0.7, wreck: 1.6, stack: 0.7, ditch: 1.6, tree: 0.9, rock: 0.8, wall: 0.25 }, wild = (p) => WILD[p.type] && (p.h < 1.5 || p.indoor) ? WILD[p.type] * (p.off ? 0.15 : 1) : 0; for (const s of SITES) posts[s.id] = (ctx.places?.list || []).filter((p) => p.site === s.id && wild(p));
   /** In a settlement: in the streets, in the rooms, bent over what is left of somebody. */
   function inTown(P, here) {   // here: in the place he is standing in
-    const r = dir.rng, home = here && SITES.filter((s) => Math.hypot(s.x - P.x, s.z - P.z) < s.r), near = (home?.length ? home : SITES).filter((s) => { const d = Math.hypot(s.x - P.x, s.z - P.z); return (d > 45 || d < s.r) && (!CITY && !JUNGLE || d < 260); }).map((s) => { const d = Math.hypot(s.x - P.x, s.z - P.z); return { s, w: (posts[s.id].length + 3) * (d < s.r ? 4 : d < 260 ? 1.6 : 1) }; }); let t = near.reduce((a, q) => a + q.w, 0) * r(), s = near[0]?.s; for (const q of near) if ((t -= q.w) <= 0) { s = q.s; break; } if (!s) return null;
-    const L = posts[s.id], q = L.length && r() < 0.6 ? L[Math.floor(r() * L.length)] : null, a = r() * 6.283, d = s.r * (0.15 + 0.85 * r()), p = q ? { x: q.x + r.range(-1, 1), y: q.y, z: q.z + r.range(-1, 1) } : ctx.nav?.nearestFree?.(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, 6); if (!p) return null; if (q && !ctx.nav?.free?.(p.x, p.z)) { p.x = q.x; p.z = q.z; } { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 32 || (home?.length && d > 62)) return null; }
+    const r = dir.rng, home = here && SITES.filter((s) => Math.hypot(s.x - P.x, s.z - P.z) < s.r), near = (home?.length ? home : SITES).filter((s) => { const d = Math.hypot(s.x - P.x, s.z - P.z); return (d > 45 || d < s.r) && (!CITY && !JUNGLE || d < 260); }).map((s) => { const d = Math.hypot(s.x - P.x, s.z - P.z); return { s, w: (Math.min(40, posts[s.id].length) + 3) * (d < s.r ? 4 : d < 260 ? 1.6 : 1) }; }); let t = near.reduce((a, q) => a + q.w, 0) * r(), s = near[0]?.s; for (const q of near) if ((t -= q.w) <= 0) { s = q.s; break; } if (!s) return null;
+    const L = posts[s.id].filter((p) => { const d = Math.hypot(p.x - P.x, p.z - P.z); return !p.off && d > 32 && (!home?.length || d < 62); }), q = L.length && r() < 0.8 * L.length / (L.length + 12) ? ctx.places.choose(r, L, wild) : null, /* where there are few of them the open ground has its share */ a = r() * 6.283, d = s.r * (0.15 + 0.85 * r()), p = q ? { x: q.x + r.range(-1, 1), y: q.y, z: q.z + r.range(-1, 1) } : ctx.nav?.nearestFree?.(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, 6); if (!p) return null; if (q && !ctx.nav?.free?.(p.x, p.z)) { p.x = q.x; p.z = q.z; } { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 32 || (home?.length && d > 62)) return null; }
     return { pos: new V3(p.x, p.y ?? 1e8, p.z), yaw: a, site: s.id };
   }
   /** Round him, r0..r1 metres away, on ground from which there is a way to him; behind something or behind his back if that can be had. */
   function around(P, r0, r1, who = ctx.player) {
     const r = dir.rng, eye = who?.eye || _w.copy(P).setY(P.y + 1.6), cam = ctx.camera, L = []; if (who?.mate) _w.copy(who.aimDir); else cam.getWorldDirection(_w); const fx = _w.x, fz = _w.z;
-    for (let i = 0; i < 14; i++) { const a = r() * 6.283, d = r.range(r0, r1), q = ctx.nav?.nearestFree?.(P.x + Math.cos(a) * d, P.z + Math.sin(a) * d, 5); if (!q || q.x < MAP.x0 + 10 || q.x > MAP.x1 - 10 || q.z < MAP.z0 + 10 || q.z > MAP.z1 - 6) continue; const y = dir.tac.floor(q.x, q.z, P.y + 30), ahead = (Math.cos(a) * fx + Math.sin(a) * fz) > 0.3, seen = dir.tac.clear(eye, _v.set(q.x, y + 1.2, q.z)), slope = Math.abs(heightAt(q.x + 0.8, q.z) - heightAt(q.x - 0.8, q.z)) + Math.abs(heightAt(q.x, q.z + 0.8) - heightAt(q.x, q.z - 0.8)); L.push({ q, y, seen: seen && ahead, s: (seen ? (ahead ? 5 : 1.5) : 0) + slope * 2 + r() * 3 }); }
+    const pool = ctx.places ? ctx.places.near(P, r1, (p) => wild(p) && Math.hypot(p.x - P.x, p.z - P.z) > r0) : []; for (let i = 0; i < 14; i++) { const c = i & 1 && pool.length ? ctx.places.choose(r, pool, wild) : null, a = c ? Math.atan2(c.z - P.z, c.x - P.x) : r() * 6.283, d = c ? 0 : r.range(r0, r1), q = c ? { x: c.x, z: c.z } : ctx.nav?.nearestFree?.(P.x + Math.cos(a) * d, P.z + Math.sin(a) * d, 5); if (!q || q.x < MAP.x0 + 10 || q.x > MAP.x1 - 10 || q.z < MAP.z0 + 10 || q.z > MAP.z1 - 6) continue; const y = c ? c.y : dir.tac.floor(q.x, q.z, P.y + 30), ahead = (Math.cos(a) * fx + Math.sin(a) * fz) > 0.3, seen = dir.tac.clear(eye, _v.set(q.x, y + 1.2, q.z)), slope = Math.abs(heightAt(q.x + 0.8, q.z) - heightAt(q.x - 0.8, q.z)) + Math.abs(heightAt(q.x, q.z + 0.8) - heightAt(q.x, q.z - 0.8)); L.push({ q, y, seen: seen && ahead, s: (seen ? (ahead ? 5 : 1.5) : 0) + (c?.indoor ? 0 : slope * 2) + r() * 3 }); }
     L.sort((a, b) => a.s - b.s); for (const c of L.slice(0, 5)) { const pos = new V3(c.q.x, c.y, c.q.z), way = dir.path(pos, P); if (!way?.length) continue; let l = 0, x = pos.x, z = pos.z; for (const w of way) { l += Math.hypot(w.x - x, w.z - z); x = w.x; z = w.z; } if (l > 60 + r1 * 3.2) continue; const soil = Math.abs(c.y - heightAt(c.q.x, c.q.z)) < 0.08; return { pos, yaw: Math.atan2(P.x - pos.x, P.z - pos.z), mode: soil && (c.seen || r() < 0.55) ? 'dig' : 'hunt' }; } return null;
   }
   const meshOf = (kind) => TYPES[kind].mesh || kind, score = (f) => (f.benched ? 1e6 : f.alive ? -1 : f.downT < 5 ? -1 : f.downT * 1 + (f.inView ? 0 : 200) + (f.dist || 0));
@@ -74,7 +76,7 @@ export default async function init(ctx) {
   function muster() {
     if (ctx.duo?.guest && ctx.duo.muster(dir)) return; dir.mustering = true; try { gather(); } finally { dir.mustering = false; }
   }
-  function gather() {
+  function gather() { ctx.places?.shuffle(dir.rng);
     const W = ctx.waves, R = W?.rule || { n: 20, mix: { hoodie: 1 }, feed: 0.5 }, r = dir.rng; dir.rule = R; const L = (dir.toCome = []); for (const k in R.set || {}) for (let i = 0; i < R.set[k]; i++) L.push(k); const keys = Object.keys(R.mix), sum = keys.reduce((a, k) => a + R.mix[k], 0); while (L.length < R.n) { let t = r() * sum, k = keys[0]; for (const q of keys) if ((t -= R.mix[q]) <= 0) { k = q; break; } L.push(k); } for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
     { const bi = L.findIndex((k) => k === 'brute'); if (bi >= 0 && bi < R.n * 0.5) { L.splice(bi, 1); L.splice(Math.floor(R.n * r.range(0.5, 0.75)), 0, 'brute'); } }   // the big one comes when the wave is well under way
     dir.total = dir.remaining = L.length; dir.list.length = 0; for (const f of dir.pool) if (!f.benched) f.bench(); const P = ctx.player?.pos || _v.set(0, 0, 0), first = Math.min(dir.up, Math.ceil(L.length * (R.first ?? 0.55)));

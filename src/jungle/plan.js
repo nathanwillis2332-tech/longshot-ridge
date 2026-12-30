@@ -4,6 +4,7 @@ import { buildings } from './map.js';
 import { heightAt } from './height.js';
 import { Hut, timber, tower, pier, walkway, SKIN, J } from './build.js';
 import { makeRng } from '../core/noise.js';
+import { fit } from '../sites/plan/fit.js';
 const PI = Math.PI, SITE = { camp: 'camp', mill: 'mill', falls: 'mill', roots: 'roots', terraces: 'terraces', crest: 'crest', gardens: 'gardens', village: 'village', walk: 'walk', bamboo: 'bamboo', gorge: 'gorge', swamp: 'swamp', burnt: 'burnt', temple: 'temple', sawmill: 'sawmill', ferry: 'ferry', dugout: 'dugout', beach: 'beach', field: 'field', thumb: 'thumb' };
 const siteOf = (id, x, z) => SITES.find((s) => s.id === SITE[id]) || SITES.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b));
 const R = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 65521; return makeRng(h); };
@@ -65,5 +66,5 @@ export function jungle() {
   Y('camp', 'camp', (c, r, p, L) => { p('crateL', -26, 34); p('crate', -25, 35); p('table', -18, 38, { yaw: .3 }); p('stool', -17, 39); p('firepit', -14, 36); p('bench', -12, 38, { yaw: 2.6 }); p('barrel', -8, 47); p('sandbags', -20, 14, { yaw: PI }); p('sandbags', -17.8, 13.8, { yaw: PI }); L(-6, 15, .1, 4, 2); p('sandbags', 27.8, 3.2, { yaw: PI - .2 }); p('sandbags', 25.7, 3.8, { yaw: PI - .35 }); p('sandbags', 34.4, 2.4, { yaw: PI + .1 }); L(39.5, 3.4, -.2, 3.2, 2); p('crate', 28.4, 6.4); p('bedroll', 33.6, 6.6, { yaw: .3 }); });
   Y('burnt', 'burnt', (c, r, p, L) => { L(-132, -458, .6, 4, 2); p('cart', -144, -472); p('jarL', -140, -466); }); Y('gardens', 'gardens', (c, r, p, L) => { p('hay', -44, -262); p('basket', -62, -262); L(-66, -290, .2, 4.5, 2); L(-38, -218, 1.2, 4.5, 2); p('cart', -70, -300); p('sandbags', -64, -250, { yaw: 0 }); L(-40, -300, 1.4, 5, 2); L(-66, -246, 1.5, 4.5, 2); });
   Y('gorge', 'gorge', (c, r, p, L) => { p('sandbags', 236, -234, { yaw: PI }); p('sandbags', 233, -297, { yaw: 0 }); L(244, -232, .6, 4, 2); p('crate', 230, -222); const s = SITES.find((q) => q.id === 'gorge'); walkway(c, [0, 29.05 - s.h, -238.5 - s.z], [0, 29.05 - s.h, -292.5 - s.z], 1.7, 1.5, 0); }); Y('walk', 'walk', (c, r, p) => { p('crate', 34, -352); p('sacks', 38, -350); p('barrel', 30, -350); }); Y('dugout', 'dugout', (c, r, p, L) => { p('crate', -312, -668); p('firepit', -316, -676); L(-306, -676, .5, 4, 2); p('sandbags', -300, -664, { yaw: P0 }); }); Y('beach', 'beach', (c, r, p, L) => { L(-60, -742, .3, 5, 2); p('basket', -64, -732); p('crate', -70, -730); });
-  return out;
+  for (const c of out) fit(c, true); return out;
 }
