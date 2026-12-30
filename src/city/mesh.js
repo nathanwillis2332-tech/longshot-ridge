@@ -4,13 +4,13 @@ export const TILE = { 4: 2, 5: .8, 6: 1, 8: .28, 16: 2, 17: 1.5, 18: 3, 19: 2, 2
 const code = (l) => (l & 15) | (l > 15 ? 64 : 0);
 const INN = 16, TRI = 32;
 export class Mesh {
-  constructor() { this.P = []; this.N = []; this.U = []; this.A = []; this.C = []; this.I = []; this.n = 0; }
+  constructor() { this.P = []; this.N = []; this.U = []; this.A = []; this.C = []; this.I = []; this.n = 0; this.ox = this.oy = this.oz = 0; /* where the house being drawn stands inside its row */ }
   /** m: {l: layer, c: [r, g, b], tri: false for uv mapping, inn, dust}; corners a b c d counter clockwise from outside, n = normal, uv = [[u, v] x 4], ao = number or 4 numbers, brk likewise */
   quad(a, b, c, d, n, m, uv = null, ao = 1, brk = 0) {
-    const lay = code(m.l) | (m.inn ? INN : 0) | (uv ? 0 : TRI), k = this.n, q = [a, b, c, d]; for (let i = 0; i < 4; i++) { this.P.push(q[i][0], q[i][1], q[i][2]); this.N.push(n[0], n[1], n[2]); this.U.push(uv ? uv[i][0] : 0, uv ? uv[i][1] : 0); const o = typeof ao === 'number' ? ao : ao[i], w = typeof brk === 'number' ? brk : brk[i]; this.A.push(lay, Math.round(255 * w), Math.round(255 * (m.dust || 0)), Math.round(255 * o)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); }
+    const lay = code(m.l) | (m.inn ? INN : 0) | (uv ? 0 : TRI), k = this.n, q = [a, b, c, d]; for (let i = 0; i < 4; i++) { this.P.push(q[i][0] + this.ox, q[i][1] + this.oy, q[i][2] + this.oz); this.N.push(n[0], n[1], n[2]); this.U.push(uv ? uv[i][0] : 0, uv ? uv[i][1] : 0); const o = typeof ao === 'number' ? ao : ao[i], w = typeof brk === 'number' ? brk : brk[i]; this.A.push(lay, Math.round(255 * w), Math.round(255 * (m.dust || 0)), Math.round(255 * o)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); }
     this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); this.n += 4;
   }
-  tri(a, b, c, n, m, ao = 1) { const k = this.n; for (const p of [a, b, c]) { this.P.push(...p); this.N.push(...n); this.U.push(0, 0); this.A.push(code(m.l) | TRI, 0, 0, Math.round(255 * ao)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); } this.I.push(k, k + 1, k + 2); this.n += 3; }
+  tri(a, b, c, n, m, ao = 1) { const k = this.n; for (const p of [a, b, c]) { this.P.push(p[0] + this.ox, p[1] + this.oy, p[2] + this.oz); this.N.push(...n); this.U.push(0, 0); this.A.push(code(m.l) | TRI, 0, 0, Math.round(255 * ao)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); } this.I.push(k, k + 1, k + 2); this.n += 3; }
   /** axis aligned or turned box: centre, half sizes, yaw */
   box(x, y, z, hx, hy, hz, yaw, m, ao = 1, skip = '') {
     const c = Math.cos(yaw), s = Math.sin(yaw), p = (a, b, d) => [x + a * hx * c + d * hz * s, y + b * hy, z - a * hx * s + d * hz * c], r = (a, d) => [a * c + d * s, 0, -a * s + d * c];
