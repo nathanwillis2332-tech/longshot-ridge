@@ -35,7 +35,7 @@ Update `README.md`, `ARCHITECTURE.md` and the version label of every mode that c
 ## Limits
 
 - Under 450 draw calls and 2.5 million triangles in any view, on High and on Low. People: 24,000, 7,000 and 1,800 triangles for near, middle and far.
-- No file over 15 MB, textures 2048 pixels at most. `public/assets` is already larger than the 45 MB once planned: do not make a player's download larger without saying so first, and give the numbers before and after (`npm run build` prints them per mode and map).
+- No file over 15 MB, textures 2048 pixels at most. There is no limit for all assets together any more (it was 45 MB until 30 December 2026). Still give a player's download before and after (`npm run build` prints it per mode and map): most people play on a phone.
 - Blender jobs under 3 minutes and 1.5 GB. No `__pycache__` in the repository.
 - Chance in the game comes from `ctx.rng` or `makeRng(seed)`, never from `Math.random()`. (What only you see or hear, such as raindrops and the pitch of a sound, may use it.)
 
