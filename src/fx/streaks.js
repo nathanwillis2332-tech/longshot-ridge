@@ -60,7 +60,7 @@ void main() {
 const FS = FX_GLSL + /* glsl */`
 varying vec2 vP; flat varying vec4 vC; flat varying vec4 vD; varying highp float vZ; flat varying vec3 vTr, vHz, vLit;
 void main() {
-  float r = vD.y, al; if (vD.z > 0.5) { float v = vP.y / r, end = vD.x > r * 2.5 ? step(0.0, vP.x) * step(vP.x, vD.x) : exp(-pow(max(max(-vP.x, vP.x - vD.x), 0.0) / r, 2.0) * 1.6); al = exp(-v * v * 1.6) * end; if (vD.z > 1.5) { float u = vP.x / max(vD.x, 1.0); al *= (1.0 - smoothstep(0.25, 1.0, u)) * smoothstep(-0.02, 0.08, u); } }
+  float r = vD.y, al; if (vD.z > 0.5) { float v = vP.y / r, end = vD.x > r * 2.5 && vC.w <= 0.0 ? step(0.0, vP.x) * step(vP.x, vD.x) : exp(-pow(max(max(-vP.x, vP.x - vD.x), 0.0) / r, 2.0) * 1.6); al = exp(-v * v * 1.6) * end; if (vD.z > 1.5) { float u = vP.x / max(vD.x, 1.0); al *= (1.0 - smoothstep(0.25, 1.0, u)) * smoothstep(-0.02, 0.08, u); } }
   else { vec2 q = vec2(vP.x - clamp(vP.x, 0.0, vD.x), vP.y); al = clamp(r - length(q) + 0.5, 0.0, 1.0); }
   if (vC.w > 0.0 && vD.z < 0.5) al *= mix(0.12, 1.0, smoothstep(-r, vD.x + r, vP.x)); al *= vD.w * clamp((fxSceneZ() - vZ) / (0.02 + vZ * 0.0006) + 1.0, 0.0, 1.0) * smoothstep(0.06, 0.35, vZ); if (al < 0.002) discard;
   vec3 em = vC.w > 0.0 ? vC.rgb * vC.w : vec3(0.0); gl_FragColor = vec4((vC.rgb * vLit * vTr + vHz) * al * (vC.w > 0.0 ? 0.0 : 1.0) + em * al * vTr, vC.w > 0.0 ? 0.0 : al);

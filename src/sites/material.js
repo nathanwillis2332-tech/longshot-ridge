@@ -37,8 +37,8 @@ const SWAY = /* glsl */`
 export function siteDepthMaterial(ctx, H = null) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.name = 'siteDepth'; m.side = THREE.DoubleSide; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY).replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vCut = (aMat.x == 34.0 || aMat.x == 2.0) ? aMat.y : (aMat.x == 8.0 && aMat.y > 253.0) ? 255.0 : 0.0;').replace('void main() {', 'varying float vCut;\nvoid main() {'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vCut;\nvoid main() { if (vCut > 1.0) discard;'); if (H) { Object.assign(s.uniforms, H); s.vertexShader = s.vertexShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;').replace('vCut = (', 'vHp = position; vCut = ('); s.fragmentShader = s.fragmentShader.replace('varying float vCut;', 'varying float vCut; varying highp vec3 vHp;' + RUIN).replace('if (vCut > 1.0) discard;', 'if (vCut > 1.0 || ruinAt(vHp) < 1.0) discard;'); } }; m.customProgramCacheKey = () => 'siteDepth5' + (H ? 'H' : ''); return m; }
 
 export function siteMaterial(ctx, T, H = null) {
-  const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; if (low) m.defines = { ...m.defines, SITE_LOW: 1 };
-  m.customProgramCacheKey = () => 'site16' + (low ? 'L' : '') + (H ? 'H' : ''); if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
+  const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; const lean = low || ctx.settings.phone; if (low) m.defines = { ...m.defines, SITE_LOW: 1 }; if (lean) m.defines = { ...m.defines, SITE_LEAN: 1 };
+  m.customProgramCacheKey = () => 'site18' + (low ? 'L' : lean ? 'P' : '') + (H ? 'H' : ''); if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + 'flat varying int vLay; varying vec3 vLp, vLn, vTint; varying vec2 vSuv; varying vec3 vMk;\n#ifdef USE_INSTANCING\nflat varying mat3 vIm;\n#endif')
       .replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vLay = int(aMat.x + 0.5); vLp = position; vLn = normal; vTint = aTint.rgb * 2.0; vSuv = uv; vMk = aMat.yzw / 255.0;\n#ifdef USE_INSTANCING\nvIm = mat3(instanceMatrix);\n#endif');
@@ -78,7 +78,18 @@ export function siteMaterial(ctx, T, H = null) {
         float ru = ruinAt(vLp); if (ru < 1.0) discard; float rn = siV(vLp * 9.0) * 0.5; Mk.x = max(Mk.x, 1.0 - smoothstep(1.03, 1.30, ru - rn * 0.45)); float soot = 1.0 - smoothstep(1.0, 1.9, ru - rn * 0.5);
       #endif
       float h = a.c.a, ao = clamp(vMk.z, 0.0, 1.0);
-      float gl = 0.0; vec3 tint = vTint; vec3 bare = vec3(dot(vTint, vec3(0.3333)) * 0.92);
+      float gl = 0.0, wst = 0.0, wfo = 0.0, wlo = 0.5;
+      float h0 = a.c.a;
+      #ifndef USE_INSTANCING
+      if ((L == 0 || L == 1 || L == 4) && !inn && abs(n.y) < 0.6) {      // weather on outside walls: runs of rain and dust from the top, a scoured and splashed foot, broad patches of older and newer render
+        highp vec3 q = vLp; bool sx = abs(n.x) > abs(n.z); float al = sx ? q.z + 31.0 : q.x, sd = sx ? 5.0 * sign(n.x) : 11.0 * sign(n.z); wlo = siV(vec3(al * 0.55 + 7.0, q.y * 0.7, sd)); float r1 = siV(vec3(al * 4.6, q.y * 0.42, sd)), r2 = h0;
+        #ifndef SITE_LEAN
+        wlo = 0.65 * wlo + 0.35 * siV(vec3(al * 1.9, q.y * 2.1, sd + 3.0)); r2 = siV(vec3(al * 17.0, q.y * 0.9, sd + 9.0));
+        #endif
+        float yy = q.y > 3.1 ? q.y - 3.0 : q.y;
+        wst = smoothstep(0.50, 0.86, r1 * 0.55 + r2 * 0.45 + 0.16 * (wlo - 0.5) + 0.10 * (h0 - 0.5)) * smoothstep(0.2, 1.6, yy); wfo = 1.0 - smoothstep(0.05, 0.62 + 0.5 * (r1 - 0.5), q.y); if (L == 0) Mk.x = clamp(Mk.x + wfo * (0.62 * smoothstep(0.42, 0.72, siV(q * vec3(2.3, 3.1, 2.3)) * 0.7 + r2 * 0.3)) + 0.30 * smoothstep(0.62, 0.82, wlo), 0.0, 1.0); }
+      #endif
+      vec3 tint = vTint; vec3 bare = vec3(dot(vTint, vec3(0.3333)) * 0.92);
       if (pt > 0) {                                                      // limewash and oil paint: a coloured band to chest height, worn at the foot, on corners and in patches
         highp vec3 q = vLp * vec3(0.9, 1.1, 0.9); float n1 = siV(q * 1.3) * 0.6 + siV(q * 4.1) * 0.4, n2 = siV(q * 17.0), y = vLp.y; if (inn) y = y > 2.98 ? y - 3.02 : y - 0.12; else if (y > 2.6) y = 2.6;
         float cov = smoothstep(0.30, 0.52, n1 * 0.75 + n2 * 0.18 + (h - 0.5) * 0.35 + (inn ? 0.02 : -0.10) + 0.22 * smoothstep(0.05, 0.60, y) - 0.6 * Mk.x), ed = y + (n2 - 0.5) * 0.014, band = pt < 3 ? 1.0 - smoothstep(1.105, 1.115, ed) : 0.0, line = pt < 3 ? smoothstep(1.105, 1.112, ed) * (1.0 - smoothstep(1.140, 1.148, ed)) : 0.0;
@@ -89,6 +100,7 @@ export function siteMaterial(ctx, T, H = null) {
         alb = mix(alb * (1.0 + 0.10 * lip), b.c.rgb * (1.0 - 0.38 * sh), k); if (pt > 0) tint = mix(tint, bare, k); a.p = mix(a.p, b.p, k); h = mix(h, b.c.a, k); ao *= 1.0 - 0.30 * sh; }
       else if (L != 0 && L != 2 && Mk.x > 0.02) alb *= 1.0 - 0.35 * Mk.x;
       alb *= clamp(tint, 0.0, 2.0) * SITE_ALB[L];
+      alb *= mix(0.74, 1.16, smoothstep(0.18, 0.82, wlo)) * (1.0 - vec3(0.34, 0.375, 0.41) * wst); alb = mix(alb, alb * vec3(0.72, 0.655, 0.59), wfo * 0.75 * (0.35 + h));
       #ifdef SITE_HOLES
         alb *= 1.0 - 0.42 * soot;
       #endif

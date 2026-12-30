@@ -41,7 +41,7 @@ export class SunShadows {
   sees(i, x, y, z, r) { const b = this.boxes[i], X = this.xAxis, Y = this.yAxis; return Math.abs(x * X.x + y * X.y + z * X.z - b.x) < b.hx + r && Math.abs(x * Y.x + y * Y.y + z * Y.z - b.y) < b.hy + r; }
   /** When frames are short (ctx.shed), the wider cascades are redrawn every second or fourth frame and keep their old fit in between. */
   _due(cam) {
-    const sh = this.ctx.shed || 0, n = this.n, jump = !this._ld || cam.fov !== this._lf || _d.dot(this._ld) < Math.cos(Math.min(0.04, cam.fov * 0.0021)) || _c.distanceToSquared(this._lc) > 1; this._k = (this._k || 0) + 1; (this._ld ||= new THREE.Vector3()).copy(_d); (this._lc ||= new THREE.Vector3()).copy(_c); this._lf = cam.fov;
+    const sh = Math.max(this.ctx.shed || 0, this.ctx.settings.phone ? 1 : 0), n = this.n, jump = !this._ld || cam.fov !== this._lf || _d.dot(this._ld) < Math.cos(Math.min(0.04, cam.fov * 0.0021)) || _c.distanceToSquared(this._lc) > 1; this._k = (this._k || 0) + 1; (this._ld ||= new THREE.Vector3()).copy(_d); (this._lc ||= new THREE.Vector3()).copy(_c); this._lf = cam.fov;
     for (let i = 0; i < n; i++) { const every = !i || !sh ? 1 : cam.fov < 16 ? 2 : i === n - 1 && n > 2 ? (sh > 2 ? 6 : 4) : 2, // through the scope a driving truck would visibly run away from a shadow that is four frames old
       due = every === 1 || (this._k + i) % every === 0 || (cam.fov < 16 && jump) || (this._k < 4); const s = this.lights[i].shadow; s.autoUpdate = false; s.needsUpdate = due; this.due[i] = due; }
   }

@@ -48,6 +48,7 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.los
 
 async function boot() {
   ctx.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  ctx.renderer.debug.onShaderError = (gl, prog, vs, fs) => { const e = [vs, fs].map((x) => gl.getShaderInfoLog(x) || '').join(' ').trim() || gl.getProgramInfoLog(prog); ctx.errors.push('shader: ' + String(e).slice(0, 300)); console.error('shader', e); };   // a surface that does not compile is simply not drawn; the checks must see it
   ctx.assets = new Assets(ctx.renderer); const bar = document.querySelector('#load i'), prog = (k) => { if (bar) bar.style.transform = `scaleX(${k})`; };
   ctx.assets.pack = await loadPacks((k) => prog(k * 0.6)); let nMod = 0; ctx.input = new Input(canvas); ctx.wind = new Wind(ctx.rng); ctx.hit = new Hittables();
   ctx.physics = await createPhysics(ctx); ctx.solids = new Solids(ctx); ctx.nav = new Nav(ctx);

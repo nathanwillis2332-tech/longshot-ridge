@@ -44,7 +44,7 @@ export class SiteRender {
     for (const c of this.chunks) { if (c.gone) continue; const s = c.s, d = Math.max(0, Math.hypot(s.center.x - x, s.center.y - y, s.center.z - z) - Math.min(s.radius * .8, 9)) / k; let l = c.lod; if (d < near * (l === 0 ? 1.12 : 1)) l = 0; else if (d < LOD_DIST[1] * (l <= 1 ? 1.12 : 1)) l = 1; else l = 2; if (this.force != null) l = this.force;
       if (l === 0) c.used = now; else if (c.lods[0] && now - c.used > 8 && d > near * 2) this.drop(c, 0);                                     // full detail only stays near the player
       if (!c.lods[l]) { if (sync || (l && budget-- > 0)) this.build(c, l); else { if (!l && budget-- > 0) this.slice(c); if (!c.lods[l]) l = c.lods[1] ? 1 : c.lod; } } else if (l === 1 && d < near * 1.5 && !c.lods[0] && budget > 0 && k <= 1.5) { budget--; c.used = now; this.slice(c); }
-      this.layers(c, d < 40 && l < 2);
+      this.layers(c, !pocket && d < 40 && l < 2);   // on a phone the wider shadows come from the coarse meshes
       if (l !== c.lod || !c.lods[l].visible) { c.lod = l; for (let i = 0; i < 3; i++) if (c.lods[i]) c.lods[i].visible = i === l; } }
   }
   pouch(k = 1) { const H = this.head; if (H?.props?.pouch) { const m = new THREE.Mesh(merge(H, { nt: 0 }, [['pouch', 0, 0, 0, 0, 1.15, k, k, 1, 1, 1]], 0), this.material); m.castShadow = m.receiveShadow = true; m.name = 'fieldDressing'; return m; }

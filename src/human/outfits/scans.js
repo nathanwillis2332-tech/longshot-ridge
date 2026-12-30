@@ -22,12 +22,12 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // dye = [r,g,b (linear), strength]; skin = rgb multiplier
 const DYES = [[.30, .235, .150], [.215, .195, .120], [.150, .150, .085], [.245, .175, .105], [.34, .30, .225], [.130, .115, .080], [.20, .165, .125], [.265, .245, .185], [.175, .130, .080], [.120, .135, .095]];
 // people of the town: washed white, sky blue, saffron, brick, sage, sand, wine
-const PALE = [[.60, .57, .50], [.46, .39, .28], [.30, .27, .23], [.24, .28, .33], [.52, .47, .38]];
-const BRIGHT = [[.62, .59, .52], [.22, .33, .44], [.55, .38, .13], [.42, .16, .10], [.27, .36, .25], [.56, .46, .32], [.33, .12, .15], [.66, .64, .60], [.16, .29, .33]];
+const PALE = [[.46, .43, .37], [.37, .315, .225], [.235, .21, .175], [.175, .20, .235], [.41, .37, .30]];
+const BRIGHT = [[.47, .44, .385], [.165, .215, .275], [.36, .265, .135], [.26, .130, .090], [.205, .240, .175], [.41, .345, .245], [.185, .095, .090], [.52, .50, .455], [.125, .185, .200], [.30, .27, .22]];
 const SKINS = [[1.0, .98, .93], [.82, .76, .69], [.66, .58, .50], [.92, .87, .80], [.74, .67, .58], [.54, .46, .39]];
 const FRAG_PARS = /* glsl */`
 uniform vec4 uTop, uLeg, uScarf; uniform vec3 uSkinT; uniform vec2 uDusty; uniform float uChar, uGore; uniform vec4 uWound[4]; varying vec3 vRestP; float gRgn, gSkin, gRough;
-vec3 lrDye(vec3 c, vec4 d, float k) { float l = dot(c, vec3(.30, .59, .11)); vec3 t = mix(vec3(dot(d.rgb, vec3(.30, .59, .11))), d.rgb, .72); return mix(c, t * min(l / .150, 1.45) * mix(vec3(1.), c / max(l, 1e-3), .30), d.a * k); }
+vec3 lrDye(vec3 c, vec4 d, float k) { float l = dot(c, vec3(.30, .59, .11)); vec3 t = mix(vec3(dot(d.rgb, vec3(.30, .59, .11))), d.rgb, .72); float q = l / .150; q = q < .9 ? q : .9 + .42 * (1. - exp(-(q - .9) / .42)); return mix(c, t * q * mix(vec3(1.), c / max(l, 1e-3), .38), d.a * k); } /* folds keep their light and dark, nothing burns out */
 vec3 lrPerson(vec3 c, float scarf, float top, float leg, float skin) {
   c = lrDye(c, uTop, top); c = lrDye(c, uLeg, leg); c = lrDye(c, uScarf, scarf); vec3 s = c * vec3(.98, 1.05, .95); s.g = max(s.g, s.r * .50); s.b = max(s.b, s.r * .30); s.r = min(s.r, s.g * 1.95); s *= uSkinT; c = mix(c, s, skin);
   float d = uDusty.x * smoothstep(.75, .02, vRestP.y) * (1. - skin); c = mix(c, vec3(.36, .27, .175) * (.55 + dot(c, vec3(1.6))), d); c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * (gl_FrontFacing ? .30 : .02), uChar);
@@ -55,7 +55,7 @@ function material(tex, u) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 1.28; reflectedLight.directSpecular *= mix(.28, .7, gSkin); reflectedLight.indirectSpecular *= mix(.5, 1., gSkin); // woven cloth has no silver rim against the sun; sunlit sand all around throws light up into shaded cloth and faces')
       .replace('#include <lights_physical_pars_fragment>', () => { const a = THREE.ShaderChunk.lights_physical_pars_fragment, i = a.indexOf('void RE_Direct_Physical'); return a.slice(0, i) + a.slice(i).replace(/vec3 irradiance = dotNL \* directLight\.color;/, 'float wNL = dot(geometryNormal, directLight.direction); vec3 wr = vec3(.09, .050, .036) * gSkin; vec3 irradiance = mix(vec3(dotNL), saturate((vec3(wNL) + wr) / ((1. + wr) * (1. + wr * .6))), gSkin) * directLight.color;'); });
   };
-  m.customProgramCacheKey = () => 'lr-person-7' + (tex ? 't' : 'v'); return m;
+  m.customProgramCacheKey = () => 'lr-person-8' + (tex ? 't' : 'v'); return m;
 }
 export async function loadScans(ctx, list = BASES) {
   const q = ctx.settings.quality, out = []; const [c, n, k] = ctx.settings.phone ? (q === 'low' ? [768, 512, 256] : [1024, 768, 512]) : q === 'high' ? [0, 0, 0] : q === 'medium' ? [0, 1024, 512] : [1024, 512, 512];
