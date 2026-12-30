@@ -45,6 +45,10 @@ Hold out as long as you can: 16 of the dead in the first wave, 72 in the tenth, 
 
 Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap or click fast to tear loose. In every wave a flare goes up: there in time means supplies, too late and they all go wild. Buildings break: grenades and rockets blow holes, heavy rounds chew through walls, and when too much of the ground floor is gone the house comes down on whoever is inside. You are Mara or Dex.
 
+## The places
+
+The city's houses have real window frames, shutters, doors, shop fronts, balconies, cornices and chimneys, with worn edges and knocked-off corners; behind closed windows you look into deserted rooms, some with curtains, a few with a lamp (in Zombies it flickers). Nobody is ever in those: whoever shoots at you stands in a window without glass. Rubble, bricks, paper, leaves and weeds lie in the corners of city and desert town. The jungle river is clear at the bank and dark in the middle, with foam where rocks and posts stand in it.
+
 In all modes you choose the difficulty (on Easy and Normal aim help is on, on Hard it is off), and behind Settings sound, aim help, blood, look and scope speed, camera shake and graphics. The choices are remembered. Play with a friend makes a link for a second player.
 
 ### With a friend

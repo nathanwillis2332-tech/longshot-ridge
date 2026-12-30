@@ -15,7 +15,7 @@ Mode and map are chosen when the page loads; choosing another one on the start s
 | Folder | What is in it |
 |---|---|
 | `src/core` | mode, map, settings, ammunition and guns (`ammo.js`: the only table), assets and packs, input, solids, navigation, hits, points and ranks |
-| `src/world`, `src/city`, `src/jungle` | ground, sky, sun, air, plants, water, streets and houses of the maps; `world/layout.js` picks the plan of the map |
+| `src/world`, `src/city`, `src/jungle` | ground, sky, sun, air, plants, water, streets and houses of the maps, small things near the viewer (`world/pieces.js`); `world/layout.js` picks the plan of the map |
 | `src/sites` | buildings of the desert and all furniture; `ruin.js` lets walls break and houses fall, `breakables.js` what can be shot to pieces |
 | `src/fx`, `src/audio`, `src/physics` | particles, fire, marks; synthesised sound (made in a worker); Jolt |
 | `src/human` | bodies, clothes, guns in the hand, animation (`animator.js`, `motion/`), ragdolls |
@@ -173,6 +173,21 @@ Not possible here: two real phones in two networks. The checks run two pages of 
 - `src/hud/tally.js` counts for the page: rounds fired, rounds that hit (a bullet carries `at`, the moment it left, and `gun`; `enemy:hit` brings the `bullet`), the longest shot, kills by weapon, and the best moment, weighed by `mode.rules.moment`. A death by explosion belongs to the newest entry of `combat.explosives.log` (`t`, `n`), because people fall before the event `explosion` goes round; the points in both `score.js` files ask the same list.
 - `src/hud/summary.js` is the page (best moment, table, kills by weapon, rank, buttons; two columns, one on an upright phone; only the middle would ever scroll), the class of the mode fills the table.
 - Zombies, wave 10: `wave:clear` -> `modes/zombies/hud/victory.js` holds the clock of the break and shows the card -> keep going: the upgrade (`picker.js`), then the break; finish: `waves.finish()` (phase `done`, `mission:clear`) and the page of a won run. Two players: the host decides and sends `night:on` or `night:won`.
+
+## What stands near the viewer
+
+**One call for all of it.** `src/world/pieces.js` draws thousands of small modelled things in one draw call. Every piece is cut into groups of 32 triangles that lie in one integer texture; what is drawn is one list of groups with place, size, turn and colour, written anew when the viewer has gone half a metre or turned (`Near`, about 0.3 ms). Another piece or another level of detail costs no draw call. The pieces wear the surface shader of the buildings, so light, air and shadows are the same; they cast no shadow. Two sources fill the list:
+
+- `src/city/kit.js`: details of the city's houses, modelled in Blender (`tools/blender/city/facade.py` makes `city/kit.dat`): surrounds, sashes, shutters, doors, shop fronts, balconies, brackets, corner stones, pipes, chimney pots, gable tops. Three levels, to 7, 16 and 24 m on High, less below that and on phones, farther through a scope.
+- `src/world/litter.js`: what lies on the ground of city and desert town (`tools/blender/city/litter.py` makes `sites/litter.dat`). It follows from the place alone and has no collision; `mode.sites.litter` changes how much.
+
+**The plain form.** `houseMesh()` still draws its simple form of each detail and marks it with its anchor (`src/city/trim.js`: `anchor()`, `piece()`, `free()`). The vertex shader folds the simple form up while its anchor is within reach, and the list holds the modelled piece in its place; both use the same numbers (`uKit`), so there is no gap and no double. Shadows come from the simple form. A hole in a wall is cut into the house's own mesh, so `render.kit.cut(e, x, y, z, r)` keeps the simple form around it; both kinds of ruins call it.
+**Ledges, gutters, bays, corner towers, round dormers** make the outline of a house and are part of its mesh (levels 0 and 1): mouldings drawn along the wall and mitred at the corners (`mould`, `ledge`), house edges a little round with pieces broken off (`corner`), a tower of 24 sides.
+**Rooms behind closed windows** (`src/city/rooms.js`): the glass finds in one picture sheet what the look through it meets, one read per pixel, to about 25 to 90 m depending on zoom and screen. Twelve rooms made by `tools/blender/city/rooms.py`, nobody in them. `mode.look.rooms` sets lamps and daylight.
+**No repeats** (`src/sites/repeat.js`): each course of bricks, stones or setts takes its place in the picture from another course; render, sand and asphalt are pulled a little to and fro. No picture is read more often than before.
+**Foam in the river** (`foamStrips` in `src/jungle/water.js`): a strip round everything that stands in the water, part of the water's own mesh.
+**Shadows of far houses.** The widest shadow step draws all houses of a square of 110 m as one mesh while none of them is damaged (`block()` in `src/sites/render.js`): the fixed city views went from 230 to 630 draw calls down to 130 to 280 on High.
+Checks: `sites/kit`, `world/litter` (node), `sites/near` (page).
 
 ## Against standstills
 
