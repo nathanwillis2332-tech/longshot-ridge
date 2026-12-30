@@ -1,0 +1,9 @@
+"""Pictures of the pieces, rendered by Blender (Cycles) as seen from the street."""
+import bpy, math, numpy as np
+def sheet(R,out,cols=7):
+    sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.device='CPU'; w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.62,.72,1); w.node_tree.nodes['Background'].inputs[1].default_value=.55
+    s=bpy.data.lights.new('s','SUN'); s.energy=3.2; s.angle=.02; so=bpy.data.objects.new('s',s); so.rotation_euler=(math.radians(52),0,math.radians(38)); sc.collection.objects.link(so)
+    mat=bpy.data.materials.new('m'); mat.use_nodes=True; b=mat.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.62,.60,.56,1); b.inputs['Roughness'].default_value=.8; names=list(R); rows=math.ceil(len(names)/cols); S=2.6
+    for i,k in enumerate(names):
+        m=R[k][0]; lo=m.P.min(0); hi=m.P.max(0); f=2.1/max((hi-lo)[0],(hi-lo)[1]); c=(lo+hi)/2; X=(i%cols)*S; Y=-(i//cols)*S; me=bpy.data.meshes.new(k); P=(m.P-c)*f; me.from_pydata([(p[0]+X,-(p[2]),p[1]+Y) for p in P],[],[tuple(t) for t in m.F]); me.normals_split_custom_set_from_vertices([(n[0],-n[2],n[1]) for n in m.N]); me.materials.append(mat); o=bpy.data.objects.new(k,me); o.rotation_euler=(0,0,0); sc.collection.objects.link(o)
+    cam=bpy.data.cameras.new('c'); cam.type='ORTHO'; cam.ortho_scale=max(cols*S,rows*S*1.0); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); cx=(cols-1)*S/2; cy=-(rows-1)*S/2; co.location=(cx-14,-30,cy+12); d=np.array([cx,0,cy])-np.array(co.location); import mathutils; co.rotation_euler=mathutils.Vector(d).to_track_quat('-Z','Y').to_euler(); sc.camera=co; sc.render.resolution_x=1900; sc.render.resolution_y=int(1900*rows/cols*1.02); sc.render.filepath=out; sc.render.image_settings.file_format='JPEG'; sc.view_settings.view_transform='Standard'; bpy.ops.render.render(write_still=True)

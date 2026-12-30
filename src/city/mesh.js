@@ -1,16 +1,30 @@
 // Vertex buffers in the layout of the site material (see sites/material.js): position, normal, uv, aMat = layer + flags / broken plaster / dust / open sky, aTint = colour / sway.
+import { KIT } from './trim.js';
 export const L = { concrete: 4, wood: 5, metal: 6, cloth: 8, plaster: 16, brick: 17, asphalt: 18, stone: 19, roof: 20, slate: 21, paving: 22, shutter: 23, cobble: 24, glass: 25, soot: 26 };   // 0-15 the common set, 16-31 the city's own
 export const TILE = { 4: 2, 5: .8, 6: 1, 8: .28, 16: 2, 17: 1.5, 18: 3, 19: 2, 20: 2.6, 21: 1.5, 22: 1.8, 23: 2, 24: 2, 25: 1 };
 const code = (l) => (l & 15) | (l > 15 ? 64 : 0);
-const INN = 16, TRI = 32;
+const INN = 16, TRI = 32, OFF = 128;   // OFF: this part folds up while its modelled form is drawn instead (trim.js)
 export class Mesh {
-  constructor() { this.P = []; this.N = []; this.U = []; this.A = []; this.C = []; this.I = []; this.n = 0; this.ox = this.oy = this.oz = 0; /* where the house being drawn stands inside its row */ }
+  constructor() { this.P = []; this.N = []; this.U = []; this.A = []; this.C = []; this.I = []; this.n = 0; this.ox = this.oy = this.oz = 0; /* where the house being drawn stands inside its row */ this.kit = null; this.det = null; this.near = false; }
+  /** Modelled details (trim.js), only while `kit` is set: what is drawn between anchor() and free() is the plain form of the pieces put there with piece(). */
+  anchor(F, s, y) { if (this.kit) { const p = F.p(s, y); this.det = this.kit.anchor(p[0] + this.ox, p[1] + this.oy, p[2] + this.oz); } }
+  free() { this.det = null; }
+  /** Something that stays although it belongs to an opening. */
+  real(f) { const d = this.det; this.det = null; f(); this.det = d; }
+  piece(n, F, s, y, d, sx, sy, sz, c, turn = 0) { const p = F.p(s, y, d); this.kit?.put(n, p[0] + this.ox, p[1] + this.oy, p[2] + this.oz, Math.atan2(-F.uz, F.ux) + turn, sx, sy, sz, c); }
+  /** A modelled piece as part of this mesh, for what makes the outline of a house. */
+  bake(n, level, x, y, z, yaw, sx, sy, sz, m) {
+    const g = KIT.mesh[n]?.[level]; if (!g) return; const c = Math.cos(yaw), s = Math.sin(yaw), k = this.n, v = g.P.length / 3; for (let i = 0; i < v; i++) { const a = g.P[i * 3] * sx, b = g.P[i * 3 + 2] * sz; let e = g.N[i * 4] / sx, f = g.N[i * 4 + 1] / sy, h = g.N[i * 4 + 2] / sz; const l = Math.hypot(e, f, h) || 1; e /= l; f /= l; h /= l; this.P.push(x + a * c + b * s + this.ox, y + g.P[i * 3 + 1] * sy + this.oy, z - a * s + b * c + this.oz); this.N.push(e * c + h * s, f, -e * s + h * c); this.U.push(0, 0); this.A.push(code(m.l) | TRI, 0, 0, g.A[i * 4 + 3]); for (let j = 0; j < 3; j++) this.C.push(Math.min(255, Math.round(g.C[i * 4 + j] * m.c[j]))); this.C.push(0); }
+    for (let i = 0; i < g.I.length; i++) this.I.push(k + g.I[i]); this.n += v;
+  }
+  /** Four corners with a normal each. */
+  quadN(a, b, c, d, na, nb, nc, nd, m, ao = 1, brk = 0) { const k = this.n, lay = code(m.l) | (m.inn ? INN : 0) | TRI | (this.det ? OFF : 0), Q = [a, b, c, d], N = [na, nb, nc, nd]; for (let i = 0; i < 4; i++) { this.P.push(Q[i][0] + this.ox, Q[i][1] + this.oy, Q[i][2] + this.oz); this.N.push(...N[i]); this.U.push(this.det ? this.det[0] : 0, this.det ? this.det[1] : 0); this.A.push(lay, Math.round(255 * (typeof brk === 'number' ? brk : brk[i])), Math.round(255 * (m.dust || 0)), Math.round(255 * (typeof ao === 'number' ? ao : ao[i]))); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); } this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); this.n += 4; }
   /** m: {l: layer, c: [r, g, b], tri: false for uv mapping, inn, dust}; corners a b c d counter clockwise from outside, n = normal, uv = [[u, v] x 4], ao = number or 4 numbers, brk likewise */
   quad(a, b, c, d, n, m, uv = null, ao = 1, brk = 0) {
-    const lay = code(m.l) | (m.inn ? INN : 0) | (uv ? 0 : TRI), k = this.n, q = [a, b, c, d]; for (let i = 0; i < 4; i++) { this.P.push(q[i][0] + this.ox, q[i][1] + this.oy, q[i][2] + this.oz); this.N.push(n[0], n[1], n[2]); this.U.push(uv ? uv[i][0] : 0, uv ? uv[i][1] : 0); const o = typeof ao === 'number' ? ao : ao[i], w = typeof brk === 'number' ? brk : brk[i]; this.A.push(lay, Math.round(255 * w), Math.round(255 * (m.dust || 0)), Math.round(255 * o)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); }
+    const lay = code(m.l) | (m.inn ? INN : 0) | (uv ? 0 : TRI) | (this.det && !uv ? OFF : 0), k = this.n, q = [a, b, c, d], det = this.det; for (let i = 0; i < 4; i++) { this.P.push(q[i][0] + this.ox, q[i][1] + this.oy, q[i][2] + this.oz); this.N.push(n[0], n[1], n[2]); this.U.push(uv ? uv[i][0] : det ? det[0] : 0, uv ? uv[i][1] : det ? det[1] : 0); const o = typeof ao === 'number' ? ao : ao[i], w = typeof brk === 'number' ? brk : brk[i]; this.A.push(lay, Math.round(255 * w), Math.round(255 * (m.dust || 0)), Math.round(255 * o)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); }
     this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); this.n += 4;
   }
-  tri(a, b, c, n, m, ao = 1) { const k = this.n; for (const p of [a, b, c]) { this.P.push(p[0] + this.ox, p[1] + this.oy, p[2] + this.oz); this.N.push(...n); this.U.push(0, 0); this.A.push(code(m.l) | TRI, 0, 0, Math.round(255 * ao)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); } this.I.push(k, k + 1, k + 2); this.n += 3; }
+  tri(a, b, c, n, m, ao = 1) { const k = this.n, det = this.det; for (const p of [a, b, c]) { this.P.push(p[0] + this.ox, p[1] + this.oy, p[2] + this.oz); this.N.push(...n); this.U.push(det ? det[0] : 0, det ? det[1] : 0); this.A.push(code(m.l) | TRI | (det ? OFF : 0), 0, 0, Math.round(255 * ao)); this.C.push(...m.c.map((v) => Math.min(255, Math.round(v * 127.5))), 0); } this.I.push(k, k + 1, k + 2); this.n += 3; }
   /** axis aligned or turned box: centre, half sizes, yaw */
   box(x, y, z, hx, hy, hz, yaw, m, ao = 1, skip = '') {
     const c = Math.cos(yaw), s = Math.sin(yaw), p = (a, b, d) => [x + a * hx * c + d * hz * s, y + b * hy, z - a * hx * s + d * hz * c], r = (a, d) => [a * c + d * s, 0, -a * s + d * c];
