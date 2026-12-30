@@ -37,6 +37,7 @@ vec3 skyFull(vec3 dir) {
 }` },
   lights: { uniforms: lampUniforms, loop: LAMP_LOOP, decl: LAMP_DECL },
   indoor: '0.40, 0.40, 0.42',
+  rooms: { share: .05, lamp: .5, flicker: 1, day: 1.2 },                    // behind the city's closed windows: a few lamps are still on, and none of them burns steadily
   ambient: 1.6,                                                             // how strongly sky and ground light everything
   exposure: (s) => (s.phone ? 1.38 : 1.06),                                 // phones are looked at in lit rooms
   wood: 'vec3(0.42, 0.45, 0.50)',
