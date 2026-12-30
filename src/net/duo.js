@@ -130,7 +130,7 @@ export class Duo {
   update(dt) {
     const { ctx } = this, P = this.me, H = ctx.combat.hud; if (!this.up) return; this.mate?.update(dt); P.controls = !P.dead && !H.overlay.open && !H.guns?.open && !H.sum.open; if (this.host && ctx.enemies.playerDown && !this.mate.dead && this.mate.here) ctx.enemies.playerDown = false;
     if (this.guest) { const W = ctx.waves; if (W) { if (W.phase === 'break') { W.t = Math.max(0.05, W.t - dt); W.dip = Math.max(0, Math.min(1, 1.25 - W.t / 0.9)); } else if (W.dip > 0) W.dip = Math.max(0, W.dip - dt * 1.6); } }
-    if (P.dead) this._fallen(dt); else this.back = 0; if (this.safe > 0 && (this.safe -= dt) <= 0) P.healthSys.god = this.wasGod || false;
+    if (P.dead) this._fallen(dt); else { this.back = 0; this._apart(dt); } if (this.safe > 0 && (this.safe -= dt) <= 0) P.healthSys.god = this.wasGod || false;
   }
   lateUpdate(dt) { this.mate?.lateUpdate(dt); }
   /** On its own clock too, so that a hidden or frozen game still says that it is there. */
@@ -182,7 +182,9 @@ export class Duo {
   }
 
   // ------------------------------------------------------------------ down and up again
-  _fallen(dt) { const P = this.me, M = this.mate; void dt; if (P.dead.over) return; if (M.dead) { if (this.host && P.dead.t > (this.ctx.waves ? 2.5 : 3.6)) this._over(false); return; } const left = Math.ceil(REVIVE - P.dead.t); if (left !== this.back) { this.back = left; this.menu?.('note', left > 0 ? `You are down. Your friend is still up: back beside him in ${left}` : ''); } if (P.dead.t > REVIVE) this._rise(); }
+  _fallen(dt) { const P = this.me, M = this.mate; void dt; if (P.dead.over) return; if (M.dead) { if (this.host && P.dead.t > (this.ctx.waves ? 2.5 : 3.6)) this._over(false); return; } const left = Math.ceil(REVIVE - P.dead.t); if (left !== this.back) { this.back = left; this.menu?.('note', left > 0 ? `You are down. Your friend is still up. Back in ${left}` : ''); } if (P.dead.t > REVIVE) this._rise(); }
+  /** Two men do not stand in one another. */
+  _apart(dt) { const P = this.me, M = this.mate; if (!M?.here || M.dead || P.vaulting || Math.abs(P.pos.y - M.pos.y) > 1.2) return; let dx = P.pos.x - M.pos.x, dz = P.pos.z - M.pos.z, d = Math.hypot(dx, dz); if (d > 0.62) return; if (d < 0.02) { dx = this.host ? 1 : -1; dz = 0; d = 1; } const k = Math.min(0.62 - Math.min(d, 0.6), 1.6 * dt) / d; P.pos.x += dx * k; P.pos.z += dz * k; this.ctx.solids?.resolve?.(P.pos, 0.3, 1.6); }
   /** The guest begins a step to the side of the host. */
   _beside() { const { ctx } = this, P = this.me, s = Math.sin(P.bodyYaw), c = Math.cos(P.bodyYaw); for (const [a, b] of [[1.7, 0.3], [-1.7, 0.3], [1.2, -1.2], [-1.2, -1.2]]) { const x = P.pos.x - c * a + s * b, z = P.pos.z + s * a + c * b, y = ctx.solids.floorAt(x, z, P.pos.y + 0.6); if (Math.abs(y - P.pos.y) > 0.5 || (ctx.nav && !ctx.nav.free(x, z) && ctx.nav.free(P.pos.x, P.pos.z))) continue; P.pos.set(x, y, z); P.debugSet({ y }); return; } }
   _over(heard) { this.menu?.('note', ''); const P = this.me, H = this.ctx.combat.hud; if (!heard) this.say('over'); if (P.dead) { P.dead.over = P.dead.done = true; } if (H.sum.fallen) H.sum.fallen(); else if (this.host) H.restart(); }
