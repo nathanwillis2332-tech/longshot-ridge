@@ -100,3 +100,9 @@ The client now wants a LARGER WALKABLE MAP with more enemies, buildings to enter
 - Resolution: `pipeline.resize` renders at the screen's density up to `settings.maxPx`; `dynres.js` sheds hidden costs (`ctx.shed` 0..3) before resolution and never goes under `minPx`.
 - People: Higgsfield scans in `src/human/outfits/scans.js`, built by `tools/blender/scan`.
 - Working together: several agents share this folder. Edit only files you own. `git add` only your own paths and commit often. At most 2 headless browsers run at a time (tools/shot.mjs takes a slot), so keep runs short.
+
+# Version 25 (against standstills)
+- `src/fx/fireball.js`: phones march at most 3 fires in 44,000 pixels together (one alone 64,000) with 26 steps or fewer; `warm()` builds the shader behind the loading screen (`src/core/warm.js`).
+- `src/core/dynres.js`: three frames in a row over 0.4 s switch everything expensive off and go to the smallest size at once.
+- `src/main.js`: in the live game every part runs on its own, a part that fails is noted once in `game.errors` and the rest goes on. `ctx.frameOnce(gap)` is one turn. The longest stop is kept under `lr.stop` and shown in Settings.
+- Tests: `node tools/tests/core/dynres.test.mjs`, `node tools/shot.mjs tools/tests/fx/freeze.mjs --q high --w 393 --h 760 --touch --url "?phone=1&seed=3"`.

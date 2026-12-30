@@ -10,5 +10,6 @@ export async function warmUp(ctx, step = () => {}) {
     // a mesh can be the parent of others: keep parents visible but without drawing them, by layer
     try { for (let i = 0; i < reps.length; i += 6) { const part = reps.slice(i, i + 6), shown = [], hooks = part.map((o) => [o, Object.prototype.hasOwnProperty.call(o, 'onBeforeRender') ? o.onBeforeRender : null]); for (const [o, h] of hooks) if (h) o.onBeforeRender = () => {}; for (const o of part) { let q = o; while (q && q !== scene) { if (!q.visible) { q.visible = true; shown.push(q); } q = q.parent; } o.frustumCulled = false; } try { r.setRenderTarget(target); r.setScissorTest(false); r.shadowMap.autoUpdate = scene === ctx.scene; r.render(scene, cam); } catch (e) { fail.push(String(e).slice(0, 120)); } for (const q of shown) q.visible = false; for (const [o, h] of hooks) if (h) o.onBeforeRender = h; step((i + 6) / reps.length); await rest(); } } finally { for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } void on; void layers; }
   }
+  try { ctx.fx?.balls?.warm(r); } catch (e) { fail.push(String(e).slice(0, 120)); } await rest();
   r.shadowMap.autoUpdate = auto; r.setRenderTarget(null); if (fail.length) console.warn('warm-up', fail.length, fail[0]); ctx.warmed = { ms: Math.round(performance.now() - t0), programs: r.info.programs?.length };
 }
