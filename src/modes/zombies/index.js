@@ -46,7 +46,7 @@ export default {
   texts: {
     enter: 'Start the next wave now', over: 'Start over from wave 1', killed: 'You were eaten', killer: 'They will be busy with you for a while', tip: 'Aim for the head. Arms and legs only slow them', he: 'It', them: 'of them', one: 'One of them', camp: 'Camp', groups: { foot: 'The dead' },
     done: ['Hold out for ten waves', 'Hold out for ten waves. Esc shows every control'],
-    levels: { easy: 'They are slower, bites hurt less', normal: 'They mean to eat you', hard: 'They are faster, bites hurt more, no hit marks' },
+    levels: { easy: 'From few sides, slower. Bites hurt less', normal: 'They mean to eat you', hard: 'From all sides, faster. Bites hurt more, no hit marks' },
     label: ({ waves: W }, n) => (W.phase === 'done' ? 'You held the night' : W.phase === 'break' ? `Wave ${W.n + 1} in ${Math.max(0, Math.ceil(W.t))}` : `Wave ${W.n}, ${n} left`),
     objective(ctx, paused) { const w = ctx.waves, n = ctx.enemies?.remaining ?? w.rule.n, name = w.rule.name ? `, ${w.rule.name.toLowerCase()}` : ''; if (w.phase === 'done') return 'You held the night. Nobody comes any more.'; if (w.phase === 'break') return `Wave ${w.n + 1} is coming: ${w.next.n} of the dead. Fill up and find a good place.`; return paused ? `Wave ${w.n}${name}: ${n} of the dead left.` : `Stay alive. Wave ${w.n}${name}: put down ${w.rule.n} of the dead, and reach every flare before it burns out.`; },
     stat: (ctx) => { const best = ctx.score?.best; return best ? `Best score ${best.toLocaleString('en-US')}` : ''; },

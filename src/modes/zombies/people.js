@@ -12,7 +12,7 @@ export const KINDS = ['nurse', 'hoodie', 'office', 'fat', 'riot', 'brute'];
 export const SURVIVORS = { mara: 'woman', dex: 'man' };
 const cutU = () => ({ uCutA: { value: new THREE.Vector4(9, 9, -9, -9) }, uCutB: { value: new THREE.Vector4(9, 0, 0, 0) } });
 export const people = {
-  bases: KINDS, parentsFirst: true,
+  bases: KINDS,
   /** Who plays, and with a friend who the friend is: [name, body]. */
   heroes(ctx) { const me = ctx.settings.survivor === 'dex' ? 'dex' : 'mara', o = me === 'dex' ? 'mara' : 'dex'; return { me: [me, SURVIVORS[me]], other: [o, SURVIVORS[o]] }; },
   heroUniforms: () => ({ uRot: { value: new THREE.Vector4(0, 0, 0, 0) }, uEye: { value: new THREE.Vector4(0, 0, 0, 0) }, uEyeC: { value: V3(0, 0, 0) }, ...cutU() }),

@@ -12,6 +12,7 @@ import { Last } from './last.js';
 import { ScoreHud } from './score.js';
 import { HOSTILES } from '../world/layout.js';
 import { T } from '../combat/tuning.js';
+import { PressureEdge } from '../player/pressure.js';
 import { clamp, smoothstep } from '../core/noise.js';
 import { mode, SAVE } from '../core/mode.js';
 const CSS = `
@@ -42,7 +43,7 @@ export class Hud {
     this.ctx = ctx; this.c = combat; this.root = document.getElementById('ui') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ui' }));
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this.eb = this.root.appendChild(Object.assign(document.createElement('div'), { className: 'eb' })); this.cv = this.root.appendChild(document.createElement('canvas')); this.cv.className = 'ret'; this.g = this.cv.getContext('2d'); this.cv.style.display = 'none';
-    const mk = (c, p = this.root, t = 'div') => p.appendChild(Object.assign(document.createElement(t), { className: c })); this.smear = mk('smear'); this.hurt = mk('hurt'); this.dot = mk('dot'); this.hp = mk('hp'); this.hpB = mk('', this.hp, 'b'); this.hpI = mk('', this.hp, 'i'); this.pr = mk('prompt'); this.gun = mk('gun'); this.below = mode.hudBelow?.(ctx, this); this.fadeEl = mk('fade'); this.end = mk('end'); this.end.textContent = mode.texts.killed; this.why = mk('why'); this.pow = mk('pow'); this.powI = mk('', this.pow, 'i'); this.hv = 1; this.ht = 1; this.el = mk('count'); this.sig = ''; this.pending = null; this.fade = 0; this.wind = null; this.checkT = -1;
+    const mk = (c, p = this.root, t = 'div') => p.appendChild(Object.assign(document.createElement(t), { className: c })); this.edge = new PressureEdge(this.root); this.smear = mk('smear'); this.hurt = mk('hurt'); this.dot = mk('dot'); this.hp = mk('hp'); this.hpB = mk('', this.hp, 'b'); this.hpI = mk('', this.hp, 'i'); this.pr = mk('prompt'); this.gun = mk('gun'); this.below = mode.hudBelow?.(ctx, this); this.fadeEl = mk('fade'); this.end = mk('end'); this.end.textContent = mode.texts.killed; this.why = mk('why'); this.pow = mk('pow'); this.powI = mk('', this.pow, 'i'); this.hv = 1; this.ht = 1; this.el = mk('count'); this.sig = ''; this.pending = null; this.fade = 0; this.wind = null; this.checkT = -1;
     this.most = mode.rules.hostiles ?? HOSTILES; this.total = () => (mode.rules.hostiles == null && ctx.enemies?.list?.length) || this.most; this.set(ctx.enemies?.remaining ?? this.most, true);
     ctx.events.on('enemies:remaining', (e) => this.set(e?.n ?? ctx.enemies?.remaining ?? 0)); ctx.events.on('mission:clear', () => this.set(0, !!mode.hudParts)); mode.hudEvents?.(ctx, combat, this); ctx.events.on('resize', () => { this.sig = ''; });
     this.ready = loadFont().then(() => { this.sig = ''; });
@@ -89,7 +90,7 @@ export class Hud {
     if (this.checkT > 0 && (this.checkT -= dt) <= 0) this._verify();
     if (this.pending && (this.fade -= dt) <= 0) { this.el.textContent = this.pending; this.pending = null; this.el.style.opacity = 1; }
     const hide = ctx.freeCam && !ctx.params.has('hud'), W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
-    this._body(dt, hide, W, H); this.below?.update(dt, hide); this.last.update(dt, hide, W, H); this.compass.update(dt, hide); this.marks.update(dt, hide, W, H); this.extra?.update(dt, hide, W, H); this.guide.update(dt, hide); this.sum.update(dt); if (!mode.ownScore) this.score.update(dt, hide);
+    this._body(dt, hide, W, H); this.edge.update(ctx.player?.pressure?.k || 0, hide || !!ctx.player?.dead); this.below?.update(dt, hide); this.last.update(dt, hide, W, H); this.compass.update(dt, hide); this.marks.update(dt, hide, W, H); this.extra?.update(dt, hide, W, H); this.guide.update(dt, hide); this.sum.update(dt); if (!mode.ownScore) this.score.update(dt, hide);
     // --- eyepiece shadow
     const rc = c.recoil, d = hide ? 0 : v.dark, e = v.inScope && !hide ? rc.eyebox : 0, fl = v.inScope && !hide ? c.flash || 0 : 0;
     if (d > 0.004 || e > 0.01) {

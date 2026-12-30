@@ -16,6 +16,7 @@ import { Places } from '../enemies/places.js';
 import { Deploy } from './deploy.js';
 import { Siege } from './assault.js';
 import { Squad } from './squad.js';
+import { Command } from './command.js';
 import { Visibility } from './senses.js';
 import { trail, print } from './bt.js';
 import { BRAIN, PLACE } from './brain.js';
@@ -60,12 +61,12 @@ export default async function init(ctx) {
     gunGrips(t) { const g = t.gun.grips; if (!g) return null; const L = g.L || g.left || g[0] || t.root.getObjectByName('gripL'), R = g.R || g.right || g[1] || t.root.getObjectByName('gripR'); return L?.isObject3D && R?.isObject3D ? { L, R, kind: 'spade' } : null; },
     wheelGrips(t, seat) { const g = seat.grips || t.wheelGrips; if (g?.L?.isObject3D) return { L: g.L, R: g.R, kind: 'wheel' }; const w = t.steeringWheel || t.root.getObjectByName('steeringWheel') || t.root.getObjectByName('SteeringWheel'); const mk = (x) => { const o = new THREE.Object3D(); if (w) { o.position.set(x * 0.18, 0.02, 0.0); w.add(o); } else { o.position.set(x * 0.18, 0.33, 0.42); o.rotation.x = -0.5; seat.node.add(o); } return o; }; seat.grips = { L: mk(1), R: mk(-1) }; return { ...seat.grips, kind: 'wheel' }; },
     onDown(f, cause, driver, gunner) {
-      this.remaining = this.list.reduce((n, x) => n + (x.alive ? 1 : 0), 0); if (driver) f.truck.onDriverDown?.(); if (gunner) f.truck._gunT = this.time + this.rng.range(6, 13);
+      this.remaining = this.list.reduce((n, x) => n + (x.alive ? 1 : 0), 0); this.command.fell(f); if (driver) f.truck.onDriverDown?.(); if (gunner) f.truck._gunT = this.time + this.rng.range(6, 13);
       ctx.events.emit('enemy:down', { enemy: f, cause }); ctx.events.emit('enemies:remaining', { n: this.remaining }); for (const m of f.squad.members) if (m.alive && m.pos.distanceTo(f.pos) < 25) { m.supp = clamp(m.supp + 0.3, 0, 1); if (m.state === 'unaware' || m.state === 'suspicious') this.later(0.35 + this.rng() * 0.6, () => m.alarm(0.8)); }
       if (this.remaining === 0 && !this.cleared) { this.cleared = true; (mode.cleared || ((c) => c.events.emit('mission:clear', {})))(ctx); }
     },
   };
-  dir.gun = new Gunfire(ctx, makeRng(seed + 5)); if (ctx.sites?.plan) dir.houses = new Houses(ctx, dir.tac); dir.siege = new Siege(dir); dir.mortars = new Mortars(dir); dir.vis = new Visibility(ctx); dir.tree = () => print(BRAIN); dir.think = (f) => `#${f.id} ${f.squad.id} ${f.arm} hp ${Math.round(f.hp)}: ${trail(f)}`; void PLACE;
+  dir.gun = new Gunfire(ctx, makeRng(seed + 5)); if (ctx.sites?.plan) dir.houses = new Houses(ctx, dir.tac); dir.siege = new Siege(dir); dir.mortars = new Mortars(dir); dir.command = new Command(dir); dir.vis = new Visibility(ctx); dir.tree = () => print(BRAIN); dir.think = (f) => `#${f.id} ${f.squad.id} ${f.arm} hp ${Math.round(f.hp)}: ${trail(f)}`; void PLACE;
 
   // --- seats: real ones from TRUCKS, stand-ins while that module is unfinished
   const seatsOf = (t, i) => {
@@ -102,7 +103,7 @@ export default async function init(ctx) {
   E.on('explosion', (e) => { if (e.kind === 'fuel' && e.size !== 1) dir.hazard({ pos: e.pos, r: 4, dur: 9 }); });
   E.on('player:down', () => { if (ctx.duo?.mate?.here && !ctx.duo.mate.dead) return; /* the other one still stands */ dir.playerDown = true; dir.gun.clear(); for (const f of dir.list) if (f.alive && !f.seat) { f.S.aim = 0; f.path = null; f.mode = 'stood'; } });
   const crew = mode.fighters(ctx, dir, { wake }); /* who fights this time, and with what: modes/mission/fighters.js, modes/waves/fighters.js */ E.on('mission:reset', () => dir.reset()); E.on('wave:start', () => dir.reset());
-  dir.reset = () => { dir.queue.length = 0; dir.houses?.reset(); dir.siege.reset(); dir.mortars.reset(); dir.lobT = -99; dir.hazards.length = 0; dir.guests = 0; dir.endgame = false; dir.hintT = 0; dir.time = 0; dir.alarmed = dir.playerDown = dir.cleared = false; dir.shotsHeard = 0; dir.noGun = 0; dir.rocketT = -6; dir.grenadeT = -99; dir.gun.clear(); for (const t of ctx.trucks?.all || ctx.trucks?.list || []) { t._gunner = t._want = null; t._gunT = -99; for (const s of t.seats || []) s.occupant = null; } for (const s of dir.squads) s.reset(); for (const f of dir.pool) f.weaponGroup?.removeFromParent(); if (!ctx.duo?.guest || !ctx.duo.muster(dir)) crew.muster(); for (const f of dir.list) { f.weaponGroup?.removeFromParent(); f.weaponStill = false; f.slumped = false; f.reset(); } dir.remaining = dir.total; E.emit('enemies:remaining', { n: dir.remaining }); };
+  dir.reset = () => { dir.queue.length = 0; dir.houses?.reset(); dir.siege.reset(); dir.mortars.reset(); dir.lobT = -99; dir.hazards.length = 0; dir.guests = 0; dir.endgame = false; dir.hintT = 0; dir.time = 0; dir.alarmed = dir.playerDown = dir.cleared = false; dir.shotsHeard = 0; dir.noGun = 0; dir.rocketT = -6; dir.grenadeT = -99; dir.gun.clear(); dir.command.level(); for (const t of ctx.trucks?.all || ctx.trucks?.list || []) { t._gunner = t._want = null; t._gunT = -99; for (const s of t.seats || []) s.occupant = null; } for (const s of dir.squads) s.reset(); for (const f of dir.pool) { f.weaponGroup?.removeFromParent(); f.squad = f.o0.squad; /* the last ones of a team may have joined another squad */ } if (!ctx.duo?.guest || !ctx.duo.muster(dir)) crew.muster(); for (const f of dir.list) { f.weaponGroup?.removeFromParent(); f.weaponStill = false; f.slumped = false; f.reset(); } dir.command.reset(); dir.remaining = dir.total; E.emit('enemies:remaining', { n: dir.remaining }); };
 
   /** Live grenades count as hazards; burning things until they burn out. */
   function hazards(dt) {
@@ -118,7 +119,7 @@ export default async function init(ctx) {
   dir.update = (dt) => { const duo = ctx.duo;
     if (duo?.guest) { dir.time += dt; for (let i = dir.queue.length - 1; i >= 0; i--) if (dir.queue[i].t <= dir.time) { const q = dir.queue[i]; dir.queue[i] = dir.queue[dir.queue.length - 1]; dir.queue.pop(); q.f(); } if (dir.star?.visible && dir.time - dir.starT > 0.05) dir.star.visible = false; duo.puppets(dir, dt); dir.gun.update(dt); return; } duo?.eyes(dt);
     dir.time += dt; dir.slots = 1; dir.vis.update(dt); hazards(dt); endgame(dt); crew.update?.(dt); dir.siege.update(dt); dir.mortars.update(dt); for (let i = dir.queue.length - 1; i >= 0; i--) if (dir.queue[i].t <= dir.time) { const q = dir.queue[i]; dir.queue[i] = dir.queue[dir.queue.length - 1]; dir.queue.pop(); q.f(); }
-    if (dir.playerDown && ctx.player && ctx.player.health > 0 && !ctx.player.dead) { dir.playerDown = false; } if (dir.star?.visible && dir.time - dir.starT > 0.05) dir.star.visible = false; for (const s of dir.squads) s.update(dt); if (duo) for (const f of dir.list) duo.turn(f, dt); else for (const f of dir.list) f.update(dt); dir.gun.update(dt);
+    if (dir.playerDown && ctx.player && ctx.player.health > 0 && !ctx.player.dead) { dir.playerDown = false; } if (dir.star?.visible && dir.time - dir.starT > 0.05) dir.star.visible = false; for (const s of dir.squads) s.update(dt); if (duo) for (const f of dir.list) duo.turn(f, dt); else for (const f of dir.list) f.update(dt); dir.command.update(dt); dir.gun.update(dt);
   };
   dir.lateUpdate = (dt) => { for (const f of dir.list) f.lateUpdate(dt); };
   /** tests: kill(i) | alarm() | census() */
