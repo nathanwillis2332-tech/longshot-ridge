@@ -68,7 +68,7 @@ The six people, the camel and the donkey were generated for this game with Higgs
 
 ## Made for this game
 
-Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and textures not listed above were made in code and in Blender (scripts in `tools/blender`). All sounds are synthesised in the browser (`src/audio/synth.js`); no recordings are used.
+Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and textures not listed above were made in code and in Blender (scripts in `tools/blender` and `tools/textures`). All sounds are synthesised in the browser (`src/audio/synth.js`); no recordings are used.
 
 ## Software
 

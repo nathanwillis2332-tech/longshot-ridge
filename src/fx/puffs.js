@@ -19,20 +19,21 @@ export const KIND = {
   streamer: { l: L_DUST,   fr: [10, 46], fp: 0.9, gp: 0.8, fi: 0.25, fo: 0.45, drag: 3.0, wind: 1.15, rise: 0.0, er: [0.12, 0.42], soft: 0.5, hug: 0.10, turb: 0.15, axis: 2 },
 };
 const KN = Object.keys(KIND); KN.forEach((k, i) => (KIND[k].id = i)); const KL = KN.map((k) => KIND[k]);
+const LARGE = 0.12; // screens: from this size on a puff counts as a sheet of smoke
 const ST = 38; // floats per particle
 const X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, S0 = 8, S1 = 9, ROT = 10, RV = 11, AL = 12, CR = 13, CG = 14, CB = 15, KD = 16, SEED = 17, GY = 18, RISE = 19, AX = 20, AY = 21, AZ = 22, STR = 23, EM = 24, WK = 25, FOFF = 26, FLIP = 27, SD = 28, DRAG = 29, SZ = 30, DEP = 31, PRI = 32, ERO = 33, IN = 34, SUN = 35, GST = 36;
 export class Puffs {
   constructor(ctx, atlas, rng, space) {
     this.space = space;
     this.ctx = ctx; this.rng = rng; this.max = Math.round(4200 * ctx.settings.particles) + 300; this.p = new Float32Array(this.max * ST); this.n = 0; this.extra = 420; const cap = this.max + this.extra;
-    this.keys = new Float32Array(cap); this.idx = new Uint32Array(cap); this.tmpI = new Uint32Array(cap); this.cnt = new Uint32Array(1024); this.tr = new Float32Array(this.extra * 20); this.tn = 0; this.wind = new THREE.Vector3(); this.wat = new THREE.Vector3(); this.pp = new THREE.Vector3(); this.tick = 0;
+    this.keys = new Float32Array(cap); this.idx = new Uint32Array(cap); this.tmpI = new Uint32Array(cap); this.cnt = new Uint32Array(1024); this.tr = new Float32Array(this.extra * 20); this.tn = 0; this.wind = new THREE.Vector3(); this.wat = new THREE.Vector3(); this.pp = new THREE.Vector3(); this.tick = 0; this.ut = -1; this.ux = this.uz = this.uy = 0;
     this.B = instanced(cap, [['iPos', 4], ['iAxis', 4], ['iTex', 4], ['iCol', 4], ['iMisc', 4]]);
     const matO = { uniforms: { tA: { value: atlas.A }, tB: { value: atlas.B }, tM: { value: atlas.M }, mvS: { value: [...atlas.mvScale] }, uScope: { value: 0 } }, vertexShader: VS, fragmentShader: FS }; this.mat = fxMaterial(matO); this.matLow = fxMaterial({ ...matO, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(this.B.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.matrixAutoUpdate = false; ctx.fxScene.add(this.mesh); this.pxArea = 0;
     // everything farther than an active raymarched fireball goes into a second small draw underneath it
     this.B2 = instanced(1400, [['iPos', 4], ['iAxis', 4], ['iTex', 4], ['iCol', 4], ['iMisc', 4]]); this.mesh2 = new THREE.Mesh(this.B2.g, this.mat); this.mesh2.frustumCulled = false; this.mesh2.renderOrder = 14; this.mesh2.matrixAutoUpdate = false; this.mesh2.visible = false; ctx.fxScene.add(this.mesh2); this.splitAt = null;
     // when a lot of smoke is on screen it is drawn at half resolution into its own target and laid over the picture with a depth aware filter: a quarter of the cost, no halos around trucks and people
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.half = false; this.halfAt = { high: 6, medium: 4, low: 1.6 }[ctx.settings.quality] || 6;
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.half = false; this.halfAt = (ctx.settings.phone ? { high: 2.4, medium: 2, low: 1.4 } : { high: 6, medium: 4, low: 1.6 })[ctx.settings.quality] || 6;
     this.quads = [[this.mesh, 20], [this.mesh2, 14]].map(([m, order]) => { const sc = new THREE.Scene(); sc.matrixWorldAutoUpdate = false; const c = new THREE.Mesh(m.geometry, this.matLow); c.frustumCulled = false; c.matrixAutoUpdate = false; sc.add(c); const q = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), fxMaterial({ uniforms: { tLow: { value: this.rt.texture }, uLow: { value: new THREE.Vector2(4, 4) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: LOWF }));
       q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.visible = false; q.onBeforeRender = (r, _s, cam) => this.lowPass(r, cam, sc, q); ctx.fxScene.add(q); return q; });
   }
@@ -45,8 +46,10 @@ export class Puffs {
     const lim = pri === 0 ? this.max * 0.72 : pri === 1 ? this.max * 0.94 : this.max; if (this.n >= lim) { if (pri < 2) return -1; if (this.n >= this.max) return -1; }
     const p = this.p, o = this.n++ * ST, R = this.rng, K = KIND[kind];
     p[o + X] = x; p[o + Y] = y; p[o + Z] = z; p[o + VX] = vx; p[o + VY] = vy; p[o + VZ] = vz; p[o + AGE] = 0; p[o + LIFE] = life; p[o + S0] = s0; p[o + S1] = s1; p[o + ROT] = K.axis ? 0 : R() * 6.2832; p[o + RV] = (R() - 0.5) * 0.22; p[o + AL] = alpha; p[o + CR] = r; p[o + CG] = g; p[o + CB] = b;
-    p[o + KD] = K.id; p[o + SEED] = R(); p[o + GY] = heightAt(x, z); p[o + RISE] = K.rise; p[o + AX] = 0; p[o + AY] = K.axis ? 1 : 0; p[o + AZ] = 0; p[o + STR] = 1; p[o + EM] = 0; p[o + WK] = K.wind; p[o + FOFF] = 0; p[o + FLIP] = R() < 0.5 ? -1 : 1; p[o + SD] = 0; p[o + DRAG] = K.drag; p[o + SZ] = s0; p[o + PRI] = pri; p[o + ERO] = 0; p[o + GST] = -1; p[o + SUN] = this.space.sun(x, y, z); p[o + IN] = this.space.indoors(x, y, z, p[o + GY]) ? this.space.roofAt(x, z) : 0; if (p[o + IN]) { p[o + GY] = this.floor(x, y, z); p[o + LIFE] = Math.min(life, 9); } return o;
+    p[o + KD] = K.id; p[o + SEED] = R(); p[o + GY] = this.under(x, z); p[o + RISE] = K.rise; p[o + AX] = 0; p[o + AY] = K.axis ? 1 : 0; p[o + AZ] = 0; p[o + STR] = 1; p[o + EM] = 0; p[o + WK] = K.wind; p[o + FOFF] = 0; p[o + FLIP] = R() < 0.5 ? -1 : 1; p[o + SD] = 0; p[o + DRAG] = K.drag; p[o + SZ] = s0; p[o + PRI] = pri; p[o + ERO] = 0; p[o + GST] = -1; p[o + SUN] = this.space.sun(x, y, z); p[o + IN] = this.space.indoors(x, y, z, p[o + GY]) ? this.space.roofAt(x, z) : 0; if (p[o + IN]) { p[o + GY] = this.floor(x, y, z); p[o + LIFE] = Math.min(life, 9); } return o;
   }
+  /** Height of the ground, worked out once for all the puffs of one hit. */
+  under(x, z) { if (this.ut !== this.tick || Math.abs(x - this.ux) > 0.3 || Math.abs(z - this.uz) > 0.3) { this.ux = x; this.uz = z; this.ut = this.tick; this.uy = heightAt(x, z); } return this.uy; }
   floor(x, y, z) { return this.ctx.solids ? this.ctx.solids.floorAt(x, z, y, 0.3) : heightAt(x, z); }
   axis(o, x, y, z, stretch = 1) { if (o >= 0) { const p = this.p; p[o + AX] = x; p[o + AY] = y; p[o + AZ] = z; p[o + STR] = stretch; } return o; }
   set(o, k, v) { if (o >= 0) this.p[o + k] = v; return o; }
@@ -71,24 +74,26 @@ export class Puffs {
   }
   /** Fill the instance buffer back to front. Drops particles that are off screen, sub-pixel or beyond the fill budget. */
   build(cam) {
-    const p = this.p, e = cam.matrixWorldInverse.elements, a0 = e[2], a1 = e[6], a2 = e[10], a3 = e[14], pr = cam.projectionMatrix.elements, px = pr[0], py = pr[5], H = this.ctx.pipeline?.size?.y || innerHeight, keys = this.keys, idx = this.idx; let m = 0, area = 0; const total = this.n + this.tn, tr = this.tr;
+    const p = this.p, e = cam.matrixWorldInverse.elements, a0 = e[2], a1 = e[6], a2 = e[10], a3 = e[14], pr = cam.projectionMatrix.elements, px = pr[0], py = pr[5], H = this.ctx.pipeline?.size?.y || innerHeight, keys = this.keys, idx = this.idx, ai = (this.ai ||= new Float32Array(this.keys.length)); let m = 0, area = 0, big = 0, small = 0, main = 0; const total = this.n + this.tn, tr = this.tr;
     for (let i = 0; i < total; i++) {
       const T = i >= this.n, b = T ? tr : p, o = T ? (i - this.n) * 20 : i * ST, x = b[o], y = b[o + 1], z = b[o + 2], s = T ? b[o + 3] * Math.max(1, b[o + 7]) : p[o + SZ] * Math.max(1, p[o + STR]), d = -(a0 * x + a1 * y + a2 * z + a3);
       if (d < 0.12 - s * 0.35) continue; const w = Math.max(d, 0.1), cx = (e[0] * x + e[4] * y + e[8] * z + e[12]) * px / w, cy = (e[1] * x + e[5] * y + e[9] * z + e[13]) * py / w, rx = s * px / w, ry = s * py / w;
-      if (Math.abs(cx) > 1 + rx || Math.abs(cy) > 1 + ry) continue; const pix = s * py / w * H * 0.5; if (pix < 0.7) continue; area += Math.min(4, rx * ry); keys[m] = d; idx[m++] = i;
+      if (Math.abs(cx) > 1 + rx || Math.abs(cy) > 1 + ry) continue; const pix = s * py / w * H * 0.5; if (pix < 0.7) continue; const A = Math.min(4, rx * ry); area += A; ai[i] = A; if (!T) { if (p[o + PRI] > 1) main += A; else if (A > LARGE) big += A; else small += A; } keys[m] = d; idx[m++] = i;
     }
-    this.pxArea = area; this.sort(m); let out = this.B.arr; const drop = this.budget && area > this.budget ? area / this.budget : 1; let k = 0; const id = this.idx; let far = 0, sd = -1; if (this.splitAt) { const c = this.splitAt; sd = -(a0 * c.x + a1 * c.y + a2 * c.z + a3); out = this.B2.arr; }
+    this.pxArea = area; this.sort(m); let out = this.B.arr, spent = 0;
+    // Over the budget the large sheets of smoke are thinned out first, and the ones that stay grow denser instead: a column keeps its body with a fraction of the layers. The small ones at its foot stay as long as there is room.
+    const room = this.budget ? Math.max(this.budget * 0.35, this.budget - (area - big - small)) : 1e9, keepM = this.budget ? Math.min(1, this.budget * 0.9 / Math.max(main, 1e-6)) : 1, keepS = Math.min(1, room * 0.6 / Math.max(small, 1e-6)), keepB = Math.min(1, Math.max(room * 0.4, room - small * keepS) / Math.max(big, 1e-6)); let k = 0; const id = this.idx; let far = 0, sd = -1; if (this.splitAt) { const c = this.splitAt; sd = -(a0 * c.x + a1 * c.y + a2 * c.z + a3); if (sd >= 0) out = this.B2.arr; /* a blast behind the eye splits nothing */ }
     for (let j = m - 1; j >= 0; j--) { // far to near
       const i = id[j]; if (sd >= 0) { const o = i >= this.n ? (i - this.n) * 20 : i * ST, b = i >= this.n ? tr : p; if (k >= 1400 || -(a0 * b[o] + a1 * b[o + 1] + a2 * b[o + 2] + a3) < sd) { far = k; k = 0; sd = -1; out = this.B.arr; } } const q = k * 20; if (i >= this.n) { const o = (i - this.n) * 20; for (let c = 0; c < 20; c++) out[q + c] = tr[o + c]; k++; continue; }
       const o = i * ST, K = KL[p[o + KD]], u = p[o + AGE] / p[o + LIFE]; let al = p[o + AL];
-      if (drop > 1 && p[o + PRI] < 2 && p[o + SEED] > 1.15 / drop) continue;
-      const fi = K.fi > 0 ? Math.min(1, u / K.fi) : 1, fo = u > 1 - K.fo ? (1 - u) / K.fo : 1; al *= fi * fo * fo * (3 - 2 * fo); if (al < 0.003) continue;
+      const kp = p[o + PRI] < 2 ? (ai[i] > LARGE ? keepB : keepS) : keepM; if (kp < 1 && p[o + SEED] > kp) continue; spent += ai[i];
+      const fi = K.fi > 0 ? Math.min(1, u / K.fi) : 1, fo = u > 1 - K.fo ? (1 - u) / K.fo : 1; al *= fi * fo * fo * (3 - 2 * fo); if (al < 0.003) continue; if (kp < 0.95) al = Math.min(0.94, 1 - Math.pow(1 - Math.min(0.97, al), Math.min(4, 1 / kp)));
       const s = p[o + SZ]; out[q] = p[o + X]; out[q + 1] = p[o + Y]; out[q + 2] = p[o + Z]; out[q + 3] = s; let ax = p[o + AX], ay = p[o + AY], az = p[o + AZ];
       if (K.axis) { out[q + 4] = ax; out[q + 5] = ay; out[q + 6] = az; out[q + 7] = p[o + STR]; } else { out[q + 4] = 0; out[q + 5] = 0; out[q + 6] = 0; out[q + 7] = p[o + ROT]; }
       out[q + 8] = Math.min(62.99, K.fr[0] + (K.fr[1] - K.fr[0]) * Math.pow(u, K.fp) + p[o + FOFF]); if (K.em === 1) out[q + 8] = (p[o + SEED] * 64 + p[o + AGE] * 26) % 64; out[q + 9] = K.l; out[q + 10] = p[o + FLIP] * (1 + p[o + SUN]); out[q + 11] = K.er[0] + (K.er[1] - K.er[0]) * u + p[o + ERO]; out[q + 12] = p[o + CR]; out[q + 13] = p[o + CG]; out[q + 14] = p[o + CB]; out[q + 15] = al;
       out[q + 16] = K.em ? p[o + EM] * (K.em === 1 ? fo : (1 - u) * (1 - u)) : p[o + EM]; if (K.em === 2) out[q + 15] *= 1 - u; out[q + 17] = p[o + SD] > 0 ? p[o + SD] : Math.max(0.02, K.soft * s); out[q + 18] = p[o + SEED]; out[q + 19] = K.em === 1 ? 2 : K.axis === 1 ? 1 : 0; k++;
     }
-    if (sd >= 0) { far = k; k = 0; } this.drawn = k + far; this.B.commit(k); this.B2.commit(far); this.tn = 0; const hf = (this.half = !!this.ctx.pipeline?.size && area > this.halfAt * (this.half ? 0.7 : 1)); this.mesh.visible = !hf && k > 0; this.mesh2.visible = !hf && far > 0; this.quads[0].visible = hf && k > 0; this.quads[1].visible = hf && far > 0;
+    if (sd >= 0) { far = k; k = 0; } this.drawn = k + far; this.spent = spent; this.B.commit(k); this.B2.commit(far); this.tn = 0; const hf = (this.half = !!this.ctx.pipeline?.size && area > this.halfAt * (this.half ? 0.7 : 1)); this.mesh.visible = !hf && k > 0; this.mesh2.visible = !hf && far > 0; this.quads[0].visible = hf && k > 0; this.quads[1].visible = hf && far > 0;
   }
   sort(m) { // radix (2 passes of 10 bits) on log depth; stable, allocation free
     const K = this.keys, I = this.idx, T = this.tmpI, C = this.cnt, q = this.q ||= new Uint32Array(K.length), n = this.n + this.tn; for (let i = 0; i < m; i++) q[I[i] < n ? i : i] = Math.min(1048575, Math.max(0, Math.log2(Math.max(0.05, K[i]) * 20) * 65000)) | 0; const S = this.s1 ||= new Uint32Array(K.length), Q2 = this.q2 ||= new Uint32Array(K.length);

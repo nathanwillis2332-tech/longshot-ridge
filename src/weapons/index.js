@@ -73,7 +73,7 @@ export class WorldItems {
     const k = it.t / it.end; it.fire?.set?.(0.35 + 0.65 * k); it.pop -= dt; if (it.pop <= 0) {
       it.pop = R.range(0.04, 0.24) * (1.25 - 0.85 * k); const d = new V3(R.range(-1, 1), R.range(0.25, 1.2), R.range(-1, 1)).normalize(); const p = _b.clone().add(_a.set(R.range(-0.2, 0.2), R.range(-0.1, 0.06), R.range(-0.12, 0.12)));
       ctx.fx?.sparks?.({ pos: p, normal: d, count: 5 + ((R() * 9) | 0), speed: 7 + 7 * R(), life: 0.45 }); if (R() < 0.4) ctx.fx?.dust?.({ pos: p, vel: d.clone().multiplyScalar(1.4), size: 0.35, amount: 0.4, color: [0.5, 0.48, 0.45] });
-      it.kick = 0.05 + 0.05 * R(); if (R() < 0.3) { ctx.audio?.play?.('bulletSnap', { pos: p, gain: 0.35, pitch: R.range(0.8, 1.2) }); const h = ctx.hit?.cast?.(p.clone().addScaledVector(d, 0.6), d, 14, 'bullet'); if (h && h.owner !== 'crate') ctx.fx?.impact?.({ point: h.point, normal: h.normal, dir: d, surface: h.surface, energy: 0.25 }); }
+      it.kick = 0.05 + 0.05 * R(); if (R() < 0.3) { ctx.audio?.play?.('bulletSnap', { pos: p, gain: 0.35, pitch: R.range(0.8, 1.2) }); const h = ctx.hit?.cast?.(p.clone().addScaledVector(d, 0.6), d, 14, 'bullet'); if (h && h.owner !== 'crate') ctx.fx?.impact?.({ point: h.point, normal: h.normal, dir: d, surface: h.surface, energy: 0.25, hit: h }); }
     }
     if (it.t >= it.end) this._explode(it);
   }
