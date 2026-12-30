@@ -9,11 +9,11 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { serve } from './lib/serve.mjs';
 const HERE = import.meta.dirname, ROOT = path.resolve(HERE, '../..'), a = process.argv.slice(2), opt = (k) => { const i = a.indexOf('--' + k); return i >= 0 ? a[i + 1] : null; }, SLOW = +(process.env.CHECK_SLOW || 1);
 const NODE = ['combat/arsenal.test', 'combat/ballistics.test', 'combat/hits.test', 'combat/pure.test', 'core/dynres.test', 'sites/check', 'motion/sway', 'motion/deaths', 'motion/treads'].map((f) => ({ f, limit: 120 }));
-// f: file, m: modes it is played in, u: address, w h dpr: screen, q: quality, touch: a touch screen, limit: seconds, tries: 2 = measured while the clock runs, so a busy machine may spoil it once
+// f: file, m: modes it is played in, u: address, w h dpr: screen, q: quality, touch: a touch screen, limit: seconds, tries: 2 = measured while the clock runs, so a busy machine may spoil it once, show: lines of the check that are printed also when it passes
 const M = ['mission'], W = ['waves'], Z = ['zombies'], ALL = ['mission', 'waves', 'zombies'], G = '?god=1&seed=5';
 const PAGE = [
   { f: 'start', m: ALL, limit: 300 }, { f: 'enemies/first', m: ALL }, { f: 'enemies/first', m: Z, u: '?map=city&seed=1' }, { f: 'enemies/first', m: Z, u: '?map=jungle&seed=1' },
-  { f: 'animals/all', m: M }, { f: 'enemies/rocketview', m: M }, { f: 'civilians/town', m: M }, { f: 'sites/route', m: M }, { f: 'weapons/crate', m: M }, { f: 'weapons/heavy', m: M },
+  { f: 'animals/all', m: M }, { f: 'enemies/rocketview', m: M, show: /^ +place \d/ }, { f: 'civilians/town', m: M }, { f: 'sites/route', m: M }, { f: 'weapons/crate', m: M }, { f: 'weapons/heavy', m: M },
   { f: 'audio/cover', m: M, u: G }, { f: 'audio/mix', m: M, u: G, tries: 2 }, { f: 'audio/noworker', m: M, u: G },
   { f: 'combat/aim', m: M, u: G + '&aim=1', w: 640, h: 360 }, { f: 'combat/guns', m: M }, { f: 'combat/items', m: M }, { f: 'combat/recoil', m: M, u: G }, { f: 'combat/pc', m: M, u: G + '&overlay=1', w: 1280, h: 720 },
   { f: 'combat/scope', m: M, u: '?touch=1&god=1&seed=5&help=0&aim=0', w: 844, h: 390 }, { f: 'combat/touch', m: M, u: '?touch=1&god=1&seed=5&overlay=1', w: 844, h: 390 }, { f: 'touch/layout', m: ALL, u: '?touch=1&god=1&seed=5', w: 844, h: 340 },
@@ -35,6 +35,6 @@ for (const c of all) {
   const limit = c.limit * SLOW, file = path.join(HERE, c.f + '.mjs'), at = base?.replace('{mode}', c.mode), args = !c.mode ? [file] : c.f === 'start' ? [file, c.mode, '--base', at] : [path.join(ROOT, 'tools/shot.mjs'), file, '--base', at, '--mode', c.mode, '--q', c.q, '--w', c.w, '--h', c.h, '--dpr', c.dpr || 1, '--url', c.u, ...(c.touch ? ['--touch'] : [])].map(String);
   let r = await run(args, limit, limit), again = ''; const spoilt = r.code && c.tries > 1; if (spoilt || (!r.late && r.code && !r.out.split('\n').some((l) => /^\s*(FAIL|BAD)\b|^\s*TOTAL [1-9]/.test(l)) && BROWSER.test(r.out))) { again = spoilt ? '  second try' : '  second try, the browser itself gave up at first'; r = await run(args, limit, limit); }
   const lines = r.out.split('\n'), wrong = lines.filter((l) => WRONG.test(l)), ok = r.code === 0 && !wrong.length && !r.late; if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${(c.mode || 'node').padEnd(8)} ${c.f.padEnd(24)} ${String(r.s).padStart(4)} s${again}${r.late ? '  stopped: longer than ' + limit + ' s' : ''}`); if (!ok) for (const l of (wrong.length ? wrong : lines.filter(Boolean).slice(-6)).slice(0, 12)) console.log('       ' + l.trim().slice(0, 500));
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${(c.mode || 'node').padEnd(8)} ${c.f.padEnd(24)} ${String(r.s).padStart(4)} s${again}${r.late ? '  stopped: longer than ' + limit + ' s' : ''}`); if (c.show) for (const l of lines.filter((l) => c.show.test(l))) console.log('       ' + l.trim().slice(0, 500)); if (!ok) for (const l of (wrong.length ? wrong : lines.filter(Boolean).slice(-6)).slice(0, 12)) console.log('       ' + l.trim().slice(0, 500));
 }
 site?.close(); console.log(`${all.length - bad} of ${all.length} checks passed, ${Math.round((Date.now() - t0) / 1000)} s`); process.exit(bad || !all.length ? 1 : 0);

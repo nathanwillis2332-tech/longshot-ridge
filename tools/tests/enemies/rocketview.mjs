@@ -11,5 +11,5 @@ export default async ({ ev, log }) => {
     }
     return { out, err: g.errors.slice(0, 3) };
   });
-  const ok = !out.err.length && out.out.every((o) => o.shots >= 1); log((ok ? 'ok   ' : 'FAIL ') + 'a rocket man in a blind yard finds a place to fire from ' + JSON.stringify(out)); log('BAD ' + (ok ? 0 : 1));
+  const ok = !out.err.length && out.out.every((o) => o.shots >= 1); out.out.forEach((o, i) => log(`     place ${i}: ${o.shots ? 'fired after ' + o.first + ' s' : 'never fired in 90 s'}`)); log((ok ? 'ok   ' : 'FAIL ') + 'a rocket man in a blind yard finds a place to fire from ' + JSON.stringify(out)); log(ok ? 'ALL OK' : 'BAD 1');
 };
