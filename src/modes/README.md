@@ -34,7 +34,7 @@ A mode is a folder with three files that every mode has, and whatever else only 
 | `rules` | single numbers: `hostiles`, `overAt`, `enterRestarts`, `crateWait`, `first`, `slots`, `back`, `tuning`, `trucks`, `towerMarksmen`, `anySecond`, `anyGun`, `plainTap`, `countAll`, `wander`, `sheetWidth` |
 | `difficulty`, `starts`, `start`, `choices` | instead of the standard ones in `core/settings.js`; `choices` are further things to choose, kept on the device |
 | `arms`, `spots` | changed numbers of guns and rounds (`core/ammo.js`), where guns lie about in the desert |
-| `look` | light, sky, air, ground, walls, dust, blood: read by `world/`, `fx/`, `sites/`, `city/`, `jungle/` |
+| `look` | light, sky, air, ground, walls, dust, blood: read by `world/`, `fx/`, `sites/`, `city/`, `jungle/`. `look.rooms` = the rooms behind the city's closed windows (`city/rooms.js`): `share` of them with a lamp, `lamp` how bright, `flicker` 1 = none burns steadily, `day` how much daylight they get |
 | `people` | bodies of its own (`human/outfits/scans.js`) |
 | `sounds`, `air`, `voices.js` | loudness table, what is always in the air, sounds of its own (listed in `modes/voices.js`, because the sound worker loads them too) |
 | `sites` | `hollow` city houses, `lamps`, `deserted` town, what does not break (`solid`), walls that break its own way (`Ruins`) |
