@@ -12,6 +12,7 @@ import { DynRes } from './core/dynres.js';
 import { loadPacks } from './core/pack.js';
 import { makeRng } from './core/noise.js';
 import { warmUp } from './core/warm.js';
+import { Score } from './core/score.js';
 import { createPhysics } from './physics/physics.js';
 
 const q = new URLSearchParams(location.search);
@@ -52,7 +53,7 @@ async function boot() {
   ctx.renderer.debug.onShaderError = (gl, prog, vs, fs) => { const e = [vs, fs].map((x) => gl.getShaderInfoLog(x) || '').join(' ').trim() || gl.getProgramInfoLog(prog); ctx.errors.push('shader: ' + String(e).slice(0, 300)); console.error('shader', e); };   // a surface that does not compile is simply not drawn; the checks must see it
   ctx.assets = new Assets(ctx.renderer); const bar = document.querySelector('#load i'), prog = (k) => { if (bar) bar.style.transform = `scaleX(${k})`; };
   ctx.assets.pack = await loadPacks((k) => prog(k * 0.6)); let nMod = 0; ctx.input = new Input(canvas); ctx.wind = new Wind(ctx.rng); ctx.hit = new Hittables();
-  ctx.physics = await createPhysics(ctx); ctx.solids = new Solids(ctx); ctx.nav = new Nav(ctx);
+  ctx.score = new Score(ctx); ctx.physics = await createPhysics(ctx); ctx.solids = new Solids(ctx); ctx.nav = new Nav(ctx);
   const only = q.get('mods')?.split(','), skip = q.get('skip')?.split(',') || [];
   for (const [name, load] of MODULES) {
     if ((only && !only.includes(name)) || skip.includes(name) || (!DESERT && name === 'animals')) continue;
@@ -64,7 +65,7 @@ async function boot() {
 
   /** Advance the simulation. The same path is used by the live loop and by headless tests. */
   ctx.update = (dt) => {
-    ctx.dt = dt; ctx.time += dt; ctx.wind.update(dt);
+    ctx.dt = dt; ctx.time += dt; ctx.wind.update(dt); ctx.score.update(dt);
     for (const [n] of MODULES) ctx.mods[n]?.update?.(dt);       // decide / integrate
     ctx.physics.update(dt);
     for (const [n] of MODULES) ctx.mods[n]?.lateUpdate?.(dt);   // pose bones, cameras, attach things

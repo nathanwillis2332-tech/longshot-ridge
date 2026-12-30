@@ -9,6 +9,7 @@ import { Compass, bearing, compassWord } from './compass.js';
 import { Marks } from './marks.js';
 import { Guide } from './guide.js';
 import { Summary } from './summary.js';
+import { ScoreHud } from './score.js';
 import { HOSTILES } from '../world/layout.js';
 import { T } from '../combat/tuning.js';
 import { clamp, smoothstep } from '../core/noise.js';
@@ -44,7 +45,7 @@ export class Hud {
     this.total = () => ctx.enemies?.list?.length || HOSTILES; this.set(ctx.enemies?.remaining ?? HOSTILES, true);
     ctx.events.on('enemies:remaining', (e) => this.set(e?.n ?? ctx.enemies?.remaining ?? 0)); ctx.events.on('mission:clear', () => this.set(0)); ctx.events.on('resize', () => { this.sig = ''; });
     this.ready = loadFont().then(() => { this.sig = ''; });
-    this.marks = new Marks(ctx, combat, this); this.compass = new Compass(ctx, combat, this); this.touch = new Touch(ctx, combat, this); this.guide = new Guide(ctx, combat, this); this.sum = new Summary(ctx, combat, this); this.guns = new GunMenu(ctx, combat, this); this.overlay = new Overlay(ctx, combat, this);
+    this.marks = new Marks(ctx, combat, this); this.compass = new Compass(ctx, combat, this); this.touch = new Touch(ctx, combat, this); this.guide = new Guide(ctx, combat, this); this.sum = new Summary(ctx, combat, this); this.guns = new GunMenu(ctx, combat, this); this.score = new ScoreHud(ctx, combat, this); this.overlay = new Overlay(ctx, combat, this);
   }
   static label(n) { return n <= 0 ? 'Area clear' : n === 1 ? '1 hostile remaining' : `${n} hostiles remaining`; }
   set(n, now) { if (n === this.n && !now) return; const was = this.n; this.n = n; if (now) { this.el.textContent = Hud.label(n); this.el.style.opacity = 1; this.pending = null; } else { this.pending = Hud.label(n); this.fade = 0.16; this.el.style.opacity = 0; } if (n <= 0 && was > 0 && !this.c.cleared) { this.c.cleared = true; } }
@@ -85,7 +86,7 @@ export class Hud {
     if (this.checkT > 0 && (this.checkT -= dt) <= 0) this._verify();
     if (this.pending && (this.fade -= dt) <= 0) { this.el.textContent = this.pending; this.pending = null; this.el.style.opacity = 1; }
     const hide = ctx.freeCam && !ctx.params.has('hud'), W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
-    this._body(dt, hide, W, H); this.compass.update(dt, hide); this.marks.update(dt, hide, W, H); this.guide.update(dt, hide); this.sum.update(dt);
+    this._body(dt, hide, W, H); this.compass.update(dt, hide); this.marks.update(dt, hide, W, H); this.guide.update(dt, hide); this.sum.update(dt); this.score.update(dt, hide);
     // --- eyepiece shadow
     const rc = c.recoil, d = hide ? 0 : v.dark, e = v.inScope && !hide ? rc.eyebox : 0, fl = v.inScope && !hide ? c.flash || 0 : 0;
     if (d > 0.004 || e > 0.01) {
