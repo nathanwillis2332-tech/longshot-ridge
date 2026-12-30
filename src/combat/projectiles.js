@@ -59,7 +59,7 @@ export class Projectiles {
   /** Tell the people the bullet snaps past. */
   _near(b, o, d, len) {
     const ctx = this.ctx, test = (key, x, y, z, lim, enemy) => { if (b.near.has(key)) return; const s = (x - o.x) * d.x + (y - o.y) * d.y + (z - o.z) * d.z; if (s < 0 || s > len) return; const px = o.x + d.x * s, py = o.y + d.y * s, pz = o.z + d.z * s, dist = Math.hypot(px - x, py - y, pz - z); if (dist > lim) return; b.near.set(key, dist); ctx.events.emit('bullet:pass', { pos: new THREE.Vector3(px, py, pz), dist, enemy, shooter: b.shooter, speed: b.vel.length() }); };
-    if (b.shooter === 'player') { for (const e of ctx.enemies?.list || []) if (e.alive && e.pos) test(e, e.pos.x, e.pos.y + 1.2, e.pos.z, 7, e); }
+    if (b.shooter === 'player' || b.shooter === 'friend') { for (const e of ctx.enemies?.list || []) if (e.alive && e.pos) test(e, e.pos.x, e.pos.y + 1.2, e.pos.z, 7, e); }
     else if (ctx.player) { const e = ctx.player.eye; test('player', e.x, e.y, e.z, 9, null); }
   }
 }

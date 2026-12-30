@@ -20,7 +20,7 @@ export default async function init(ctx) {
     else list.forEach((t, i) => { const x = START_X + SPACING * i; roadPoint(x, rp); q.setFromAxisAngle(Y, Math.atan2(-rp.tx, -rp.tz)); pos.set(rp.x, rp.y + 0.03, rp.z); t.reset(pos, q, CRUISE); });
   };
   layout();
-  P.preStep.add((dt) => { convoy.step(dt); for (const t of list) t.pre(dt); }); P.postStep.add((dt) => { for (const t of list) t.post(dt); });
+  P.preStep.add((dt) => { if (ctx.duo?.guest && ctx.duo.up) ctx.duo.pull(dt); else convoy.step(dt); for (const t of list) t.pre(dt); }); P.postStep.add((dt) => { for (const t of list) t.post(dt); });
   const api = {
     list, convoy, show, memory: shared.memory, alarm(p) { if (!show) convoy.alarm(p); }, halt() { convoy.halt(); }, reset: layout,
     /** keep a walking person (feet position, mutated) outside every truck */

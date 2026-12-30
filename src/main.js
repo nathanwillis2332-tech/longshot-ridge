@@ -56,7 +56,7 @@ async function boot() {
   ctx.score = new Score(ctx); ctx.physics = await createPhysics(ctx); ctx.solids = new Solids(ctx); ctx.nav = new Nav(ctx);
   const only = q.get('mods')?.split(','), skip = q.get('skip')?.split(',') || [];
   for (const [name, load] of MODULES) {
-    if ((only && !only.includes(name)) || skip.includes(name) || (!DESERT && name === 'animals')) continue;
+    if ((only && !only.includes(name)) || skip.includes(name) || ((!DESERT || q.has('duo')) && name === 'animals')) continue;
     const t0 = performance.now(); const m = await load(); ctx.mods[name] = await m.default(ctx); ctx[name] ??= ctx.mods[name]; ctx.events.emit('boot:progress', { name }); prog(0.6 + 0.4 * ++nMod / MODULES.length); await new Promise((r) => setTimeout(r)); if (q.has('log')) console.log('init', name, (performance.now() - t0) | 0, 'ms');
   }
   if (!ctx.pipeline) { ctx.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0xb59a70, 2), new THREE.DirectionalLight(0xffffff, 3)); ctx.scene.background = new THREE.Color(0x9db7d8); }
@@ -65,18 +65,19 @@ async function boot() {
 
   /** Advance the simulation. The same path is used by the live loop and by headless tests. */
   ctx.update = (dt) => {
-    ctx.dt = dt; ctx.time += dt; ctx.wind.update(dt); ctx.score.update(dt);
+    ctx.dt = dt; ctx.time += dt; ctx.wind.update(dt); ctx.score.update(dt); ctx.duo?.update(dt);
     for (const [n] of MODULES) ctx.mods[n]?.update?.(dt);       // decide / integrate
     ctx.physics.update(dt);
     for (const [n] of MODULES) ctx.mods[n]?.lateUpdate?.(dt);   // pose bones, cameras, attach things
+    ctx.duo?.lateUpdate(dt);
     ctx.input.endFrame();
   };
   ctx.draw = (dt = 1 / 60) => { ctx.lodScale = Math.tan(25 * Math.PI / 180) / Math.tan(ctx.camera.fov * Math.PI / 360) * (ctx.shed >= 3 ? 0.7 : ctx.shed >= 2 ? 0.85 : 1); for (const [n] of MODULES) ctx.mods[n]?.preRender?.(dt); ctx.frame++; if (ctx.pipeline) ctx.pipeline.render(dt); else { ctx.renderer.render(ctx.scene, ctx.camera); } };
   /** Headless helper: run n seconds at 60 Hz without drawing. */
   ctx.advance = (sec, step = 1 / 60) => { const n = Math.round(sec / step); for (let i = 0; i < n; i++) ctx.update(step); };
   ctx.update(1 / 60); if (!q.has('nowarm')) { const p = document.querySelector('#load p'); if (p) p.textContent = 'Getting ready'; try { await warmUp(ctx); } catch (e) { console.warn('warm-up failed', e); } } ctx.assets.pack?.release(); document.getElementById('load')?.remove();
-  ctx.ready = true; ctx.events.emit('boot:done', {});
-  if (q.get('auto') !== '0') { let last = performance.now(); const dyn = (ctx.dyn = new DynRes(ctx)); const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0.0005, (now - last) / 1000)); if (!ctx.paused) dyn.frame(now - last); last = now; if (!ctx.paused) ctx.update(dt); ctx.draw(dt); }; requestAnimationFrame(loop); }
+  ctx.ready = true; ctx.events.emit('boot:done', {}); ctx.combat?.hud?.overlay?.duo?.open(); setInterval(() => { if (document.hidden) ctx.duo?.tick(); }, 1000);
+  if (q.get('auto') !== '0') { let last = performance.now(); const dyn = (ctx.dyn = new DynRes(ctx)); const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0.0005, (now - last) / 1000)); const D = ctx.duo, run = D ? !D.frozen && (D.live || !ctx.paused) : !ctx.paused; if (run) dyn.frame(now - last); last = now; if (run) ctx.update(dt); D?.tick(); ctx.draw(dt); }; requestAnimationFrame(loop); }
   else ctx.draw();
 }
 boot().catch((e) => { console.error(e); ctx.errors.push(String(e.stack || e)); ctx.failed = true; const l = document.getElementById('load'); if (l) l.querySelector('p').textContent = /webgl/i.test(String(e)) ? 'This browser or graphics driver does not support WebGL 2.' : /\(40[13]\)/.test(String(e)) ? 'This page is not allowed to load the game files. Ask for the public link.' : 'The game could not start: ' + (e.message || e); });

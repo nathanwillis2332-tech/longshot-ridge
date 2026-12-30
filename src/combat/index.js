@@ -57,6 +57,7 @@ export default async function init(ctx) {
   const arsenal = (C.arsenal = new Arsenal(ctx, on)); arsenal.models.set('bolt', P.rifle); P.rifle.userData.weaponId = 'bolt'; if (P.rifleIsStub) arsenal.stub = (id) => (id === 'bolt' ? P.rifle : null);
   Object.defineProperty(C, 'weapon', { get: () => arsenal.weapon, enumerable: true });
   const hands = (C.hands = new Hands(ctx, () => arsenal.weapon, props)), gren = (C.grenadier = new Grenadier(ctx, C)), inter = (C.interact = new Interact(ctx, C));
+  C.equip = () => equip();
   function equip() { const w = arsenal.weapon; if (!w) return; hands.reset(); P.setWeapon(arsenal.model(w.id), w); K = kit[w.id]; C.card = K.make(); C.elevationMils = K.elev; bloom = 0; burst = 0; climb.p = climb.y = climb.tp = climb.ty = 0; view.aimFov = w.def.aimFov || 24; C.weaponId = w.id; ctx.events.emit('player:weapon', { id: w.id, name: w.def.name }); }
 
   /** Direction the sight points and the up vector that goes with it. */

@@ -75,4 +75,5 @@ Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and t
 |---|---|---|
 | three.js | MIT | https://github.com/mrdoob/three.js |
 | Jolt Physics (jolt-physics for JavaScript) | MIT | https://github.com/jrouwe/JoltPhysics.js |
+| PeerJS, and its free public service that brings two players together | MIT | https://github.com/peers/peerjs |
 | Vite (build only) | MIT | https://github.com/vitejs/vite |

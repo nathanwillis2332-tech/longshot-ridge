@@ -22,7 +22,7 @@ export class Marks {
     this.tick = svg('svg', { class: 'tick' }); this.tick.append((this.tickP = svg('path'))); box.append(this.tick); this.tickT = 0; this.reset();
     const E = ctx.events; E.on('enemy:hit', (e) => { if (e.shooter === 'player') this.hit(e.part === 'head' ? 'head' : 'body'); }); E.on('bullet:impact', ({ hit, info }) => { if (info?.shooter === 'player' && !info.fragment && hit?.surface === 'metal' && ctx.time - this.hitAt > 0.1) this.hit('metal'); }); E.on('enemy:down', (e) => { const x = ctx.combat.explosives.log.at(-1); if (e.cause === 'shot' ? ctx.time - this.hitAt < 0.05 : x?.shooter === 'player' && ctx.time - (this.boomAt ?? -9) < 0.3) this.hit('down'); });
     E.on('explosion', (e) => { if (e.shooter === 'player') this.boomAt = ctx.time; });
-    E.on('bullet:pass', (e) => { if (e.shooter && e.shooter !== 'player' && e.dist < 7) this.incoming(e.shooter.pos, 0); }); E.on('player:hit', (e) => { if (e.from) this.incoming(e.from, 1); });
+    E.on('bullet:pass', (e) => { if (e.shooter?.pos && e.dist < 7) this.incoming(e.shooter.pos, 0); }); E.on('player:hit', (e) => { if (e.from) this.incoming(e.from, 1); });
   }
   reset() { this.seen = new Map(); this.live = []; this.look = null; this.t = 0; this.hitAt = -9; this.tickT = 0; this.tickOn = false; this.tick.style.opacity = 0; for (const a of this.arcs) { a.t = 9; a.e.style.display = 'none'; } for (const p of this.pins) p.style.opacity = 0; this.vel = new Map(); }
   /** Your round landed: body four short ticks, head longer and heavier ones, metal two upright bars, and longer pale red ones when he goes down. */

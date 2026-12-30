@@ -34,6 +34,8 @@ export class Fighter {
     this.ground = (x, z) => dir.tac.floor(x, z, this.pos.y + 0.12); this.S = { pos: this.pos, yaw: 0, vel: this.vel, stance: 'stand', aim: 0, aimDir: this.aimDir, look: null, fatigue: 0, breath: null, weapon: null, weaponHold: 'low', seat: null, platformVel: null, ground: this.ground, peek: 0, limp: null, grips: null };
     this.hittable = { name: 'fighter', raycast: (a, d, max, mode) => this.raycast(a, d, max, mode) }; this.reset();
   }
+  /** Two players: on the guest's machine he only shows what the host's machine decides (net/duo.js). */
+  get puppet() { const D = this.ctx.duo; return !!D?.guest && D.up && !this.isCivilian; }
   get mates() { return this.squad.members; }
   setArm(arm) { this.arm = arm; this.W = WEAPONS[arm]; this.ammo = AMMO[this.W.ammo]; }
   /** heavy, grenadier, radio or null: what he carries, wears and can take (roles.js). */
@@ -56,10 +58,11 @@ export class Fighter {
     return { t: h.t, point: h.point, normal: h.normal, surface: h.part === 'head' ? 'body' : 'cloth', owner: this, part: h.part, bone: h.bone, pass: h.part === 'arm' ? 0.6 : 0.3, onHit: (info) => this.onHit(info, h) };
   }
   onHit(info, h) {
-    const ctx = this.ctx, dir = info.dir || _a.set(0, 0, -1), f = clamp((info.energy || 1500) / 2600, 0.35, 1.3); if (info.shooter && info.shooter !== 'player') return; const lets = this.trade && this.alive ? armour(this, h.part, info.ammo, h.point, dir) : 1;
+    const ctx = this.ctx, dir = info.dir || _a.set(0, 0, -1), f = clamp((info.energy || 1500) / 2600, 0.35, 1.3); if (info.shooter === 'friend' && !info.net) { if (this.alive && !this.isCivilian) ctx.fx?.blood?.({ pos: h.point, dir, amount: 0.7, vel: this.vel }); return; } if (info.shooter && info.shooter !== 'player' && !info.net) return; const lets = this.trade && this.alive ? armour(this, h.part, info.ammo, h.point, dir) : 1;
     if (lets > 0.3) { const am = AMMO[info.ammo] || AMMO['.338'], big = clamp((am.dmg || 60) / 110, 0.4, 1.8); this._bleed(h.bone, h.point, 0.055 + 0.06 * big); ctx.fx?.blood?.({ pos: h.point, dir, amount: (h.part === 'head' ? 1.3 : h.part === 'torso' ? 1 : 0.7) * big, vel: this.vel }); }
     if (!this.alive) { if (this.ragdoll) this.ragdoll.hit(h.bone, _a.copy(dir).multiplyScalar((AMMO[info.ammo]?.push || 6) * 5), h.point); return; } void f;
     const ammo = AMMO[info.ammo] ? info.ammo : '.338', sp = info.speed || AMMO[ammo].v, dmg = damageAt(ammo, sp, h.part) * (info.damageScale ?? 1) * lets; ctx.events.emit(this.isCivilian ? 'civilian:hit' : 'enemy:hit', { enemy: this, who: this, part: h.part, point: h.point, shooter: info.shooter, ammo, damage: dmg }); ctx.fx?.dust?.({ pos: h.point.clone(), vel: dir.clone().multiplyScalar(1.6), size: 0.16 + 0.12 * (AMMO[ammo].fx || 0.5), amount: 0.35 });
+    if (this.puppet) { ctx.duo.hit(this, info, h); return; }
     this.damage({ amount: dmg, part: h.part, bone: h.bone, dir: dir.clone(), point: h.point.clone(), ammo, speed: sp });
   }
   /** A stain on the clothes that keeps spreading from where the round went in. */
@@ -70,14 +73,14 @@ export class Fighter {
     if (!this.alive && !this.pooled && this.ragdoll && (this.ragdoll.frozen || this.ragdoll.t > 3.2) && this.wounds + (this.shotDead ? 1 : 0) > 0) { this.pooled = true; this.ctx.fx?.bloodPool?.({ pos: this.ragdoll.pos, radius: this.rng.range(0.45, 0.75) }); } }
   /** Any harm. {amount, part, bone, dir, point, ammo, speed} for bullets and fragments; blasts come in through blast(). */
   damage(k) {
-    if (!this.alive) return; if (k.kind === 'blast' || k.blast) return this.blast({ pos: k.from || k.pos || this.pos, ammo: k.ammo, amount: k.amount }); const ctx = this.ctx, A = this.animator, S = this.S; this.hp -= k.amount; k.part ||= 'torso'; k.bone ||= 'upperChest'; k.dir ||= new V3(0, 0, -1); if (this.hp <= 0) return this.down('shot', k);
+    if (!this.alive || this.puppet) return; if (k.kind === 'blast' || k.blast) return this.blast({ pos: k.from || k.pos || this.pos, ammo: k.ammo, amount: k.amount }); const ctx = this.ctx, A = this.animator, S = this.S; this.hp -= k.amount; k.part ||= 'torso'; k.bone ||= 'upperChest'; k.dir ||= new V3(0, 0, -1); if (this.hp <= 0) return this.down('shot', k);
     const push = AMMO[k.ammo]?.push || 2.5, f = clamp(0.45 + push * 0.13, 0.5, 1.35); this.wounds++; this.supp = 1; this.heat += 2; this.cloth.kick(_a.copy(k.dir).multiplyScalar(0.25 * push)); if (this.rising) { this._wound(k, push); return; } if (S.stance === 'bench') S.stance = 'crouch'; A.play('hit', { bone: k.bone, part: k.part, dir: k.dir, force: f }); ctx.audio?.play?.('shout', { pos: this.eye.clone(), gain: 0.7, pitch: this.traits.pitch * 1.15 });
     if (k.part === 'torso') this.traits.aim *= 1.2; this._wound(k, push); this.busy = Math.max(this.busy, 0.6 + 0.5 * f); this.squad.hurt(this); if (!this.seat && !this.crawl && (this.hp < 38 || k.part === 'leg')) this.kneeT = 1.6 + this.rng() * 1.8; // drops to a knee and clutches it
     if (this.state === 'unaware' || this.state === 'suspicious') this.alarm(0.9, 0.05); else if (!this.seat && !this.spot && this.mode !== 'raid' && this.mode !== 'flee') this._plan(0.6);
   }
   /** Explosion at e.pos with AMMO key e.ammo: dead, thrown and stunned, or staggered, depending on distance and what stands between. */
   blast(e) {
-    const c = e.pos || e.center; if (!c) return; const a = AMMO[e.ammo] || { radius: (e.radius || 9) * 0.5, blastR: e.radius || 9, dmg: 260, blast: e.strength || 8 }, d = this.pos.distanceTo(c), R = a.blastR || 10; if (d > R * 2.2) return; { _a.subVectors(this.pos, c).setY(0.6).normalize().multiplyScalar(2.4 * Math.max(0, 1 - d / (R * 2.2)) ** 1.4); this.cloth.kick(_a); } const now = this.dir.time, bl = { center: c.clone(), radius: R, strength: a.blast || 8 }, fatal = this._fatal(e, c, d);
+    const c = e.pos || e.center; if (!c || (this.puppet && this.alive)) return; const a = AMMO[e.ammo] || { radius: (e.radius || 9) * 0.5, blastR: e.radius || 9, dmg: 260, blast: e.strength || 8 }, d = this.pos.distanceTo(c), R = a.blastR || 10; if (d > R * 2.2) return; { _a.subVectors(this.pos, c).setY(0.6).normalize().multiplyScalar(2.4 * Math.max(0, 1 - d / (R * 2.2)) ** 1.4); this.cloth.kick(_a); } const now = this.dir.time, bl = { center: c.clone(), radius: R, strength: a.blast || 8 }, fatal = this._fatal(e, c, d);
     if (this.pieces) { if (now - this.blastT > 0.08) { this.blastT = now; this.pieces.push(c, R, bl.strength); } return; } if (!this.alive && fatal && !this.dying) { this.blastT = now; if (this.slumped) this.dropWeapon(new V3()); if (this._burst(bl, new V3())) return; }
     if (!this.alive) { if (this.slumped && d < R * 0.6) { this.dropWeapon(new V3()); this._ragdoll(new V3(), { blast: bl }, 'explosion'); } return; } if (!fatal && now - this.blastT < 0.08) return; /* crates and tank go in the same instant: the tank must still count */ this.blastT = now; _b.copy(c); _b.y += 0.35; _c.copy(this.pos); _c.y += this.S.stance === 'prone' ? 0.3 : 0.95; const open = d < 1.6 || this.dir.tac.sees(_b, _c, null); if (this.state === 'unaware' || this.state === 'suspicious') this.alarm(1); this.supp = 1;
     if (fatal) { this.hp = 0; return this.down('explosion', { dir: _d.subVectors(this.pos, c).setY(0).normalize().clone(), blast: bl, burst: true, part: 'torso', bone: 'chest', ammo: e.ammo }); }
@@ -133,15 +136,15 @@ export class Fighter {
   // ------------------------------------------------------------------ senses
   /** first sight of the player */
   spot1() { this.shout(true); this.alarm(1, 0.5); this.dir.spreadAlarm(this, 60); }
-  suspect(pos, err) { if (this.state !== 'unaware' && this.state !== 'suspicious') return; if (!this.poi) this.poi = new V3(); this.poi.copy(pos); this.poi.x += this.rng.gauss() * err * 0.5; this.poi.z += this.rng.gauss() * err * 0.5; this.poi.y = heightAt(this.poi.x, this.poi.z) + 1.2; if (this.state === 'unaware') { this.state = 'suspicious'; this.susT = 0; this.prevMode = this.mode; if (!this.seat) { this.mode = 'sus'; this.path = null; this.S.weaponHold = 'ready'; } this.partner = null; this._endJob(); this.animator.stop('chat'); } else this.susT = Math.min(this.susT, 2.5); }
+  suspect(pos, err) { if (this.puppet || (this.state !== 'unaware' && this.state !== 'suspicious')) return; if (!this.poi) this.poi = new V3(); this.poi.copy(pos); this.poi.x += this.rng.gauss() * err * 0.5; this.poi.z += this.rng.gauss() * err * 0.5; this.poi.y = heightAt(this.poi.x, this.poi.z) + 1.2; if (this.state === 'unaware') { this.state = 'suspicious'; this.susT = 0; this.prevMode = this.mode; if (!this.seat) { this.mode = 'sus'; this.path = null; this.S.weaponHold = 'ready'; } this.partner = null; this._endJob(); this.animator.stop('chat'); } else this.susT = Math.min(this.susT, 2.5); }
   /** A round, a bang or a shout tells him this is a fight. severity 0..1, delay before he can act */
   alarm(sev = 1, extra = 0) {
-    if (!this.alive) return; if (this.state !== 'unaware' && this.state !== 'suspicious') { this.supp = clamp(this.supp + sev * 0.25, 0, 1); return; } const near = sev > 0.75; this._endJob(); this.state = 'alert'; this.partner = null; this.poi = null; this.path = null; this.vel.multiplyScalar(0.2); this.combatT = 0; this.animator.stop('chat'); this.animator.stop('lookAround');
+    if (!this.alive || this.puppet) return; if (this.state !== 'unaware' && this.state !== 'suspicious') { this.supp = clamp(this.supp + sev * 0.25, 0, 1); return; } const near = sev > 0.75; this._endJob(); this.state = 'alert'; this.partner = null; this.poi = null; this.path = null; this.vel.multiplyScalar(0.2); this.combatT = 0; this.animator.stop('chat'); this.animator.stop('lookAround');
     this.animator.play(near && !this.seat && this.rng() < 0.7 ? 'duck' : 'flinch', { amount: near ? 1 : 0.75 }); this.busy = this.traits.react + extra + this.rng.range(0.25, 0.7) * (near ? 1 : 1.5); this.mode = this.seat ? (this.gun ? 'gun' : this.truck?.isBeast ? 'saddle' : 'bail') : 'react'; this.S.weaponHold = this.seat ? this.S.weaponHold : 'ready'; if (this.squad.level < 2) this.squad.alarm(this); if (this.truck && !this.truck.isBeast && !this.dir.alarmed) this.dir.alarmConvoy(this);
     if (this.rng() < 0.55) this.dir.later(this.busy + this.rng() * 0.8, () => this.alive && this.shout(this.rng() < 0.4));
   }
   shout(point) { if (!this.alive || this.dir.time - this.talkT < 1.4) return; this.talkT = this.dir.time; const k = this.squad.known; if (point && k && !this.S.aim && !this.path) this.animator.play('point', { at: k.pos, side: 'L' }); else this.animator.play('shout', { cup: !this.S.aim && !this.seat }); this.ctx.audio?.play?.('shout', { pos: this.eye.clone(), gain: 0.9, pitch: this.traits.pitch }); }
-  suppressed(dist) { this.supp = clamp(this.supp + 0.55 * clamp(1.25 - dist / 6, 0, 1), 0, 1); if (this.alive && (this.state === 'unaware' || this.state === 'suspicious')) this.alarm(0.95); else if (this.alive && dist < 2.6 && !this.seat) { this.animator.play('flinch', { amount: 0.7 }); this.heat += 1; if (this.mode === 'peek' && this.rng() > this.traits.courage * 0.7) this._hide(1.6); } }
+  suppressed(dist) { if (this.puppet) return; this.supp = clamp(this.supp + 0.55 * clamp(1.25 - dist / 6, 0, 1), 0, 1); if (this.alive && (this.state === 'unaware' || this.state === 'suspicious')) this.alarm(0.95); else if (this.alive && dist < 2.6 && !this.seat) { this.animator.play('flinch', { amount: 0.7 }); this.heat += 1; if (this.mode === 'peek' && this.rng() > this.traits.courage * 0.7) this._hide(1.6); } }
 
   // ------------------------------------------------------------------ brain
   update(dt) {
@@ -152,7 +155,7 @@ export class Fighter {
   }
   _kneel(dt) { const S = this.S; this.kneeT -= dt; S.stance = 'kneel'; S.aim = 0; this.vel.multiplyScalar(Math.exp(-6 * dt)); }
   _bailNow() { if (this.gun) this._leaveGun(); this.state = 'alert'; this.mode = 'bail'; this.busy = 0.3 + this.rng() * 0.6; }
-  _estimate() { const k = this.squad.known; if (!k) return null; if (this.sees && this.target) return this.aimAt.copy(this.target); if (this.aimPt) return this.aimPt; this.aimAt.copy(k.aim); return this.aimAt; }
+  _estimate() { if (this.puppet) return this.ctx.duo.aimPoint(this); const k = this.squad.known; if (!k) return null; if (this.sees && this.target) return this.aimAt.copy(this.target); if (this.aimPt) return this.aimPt; this.aimAt.copy(k.aim); return this.aimAt; }
 
   _ride(dt) {
     const S = this.S, t = this.truck, r = this.rng; if (this.state === 'suspicious') { this.susT += dt; S.look = this.poi; if (this.susT > 6) { this.state = 'unaware'; S.look = null; } return; }
@@ -202,7 +205,7 @@ export class Fighter {
 
   // --- fight
   /** Decide where to fight from: queued, so that only one man per frame does the heavy thinking. */
-  _plan(minHide = 0) { if (this.spot?.post?.occupant === this) this.spot.post.occupant = null; this.busy = Math.min(this.busy, 0); this.mode = 'think'; this.planT = this.dir.time; this.thinkArg = minHide; this.path = null; this.S.aim = 0; this.aimPt = null; this.watching = null; if (this.S.stance === 'bench') this.S.stance = 'stand'; }
+  _plan(minHide = 0) { if (this.puppet) return; if (this.spot?.post?.occupant === this) this.spot.post.occupant = null; this.busy = Math.min(this.busy, 0); this.mode = 'think'; this.planT = this.dir.time; this.thinkArg = minHide; this.path = null; this.S.aim = 0; this.aimPt = null; this.watching = null; if (this.S.stance === 'bench') this.S.stance = 'stand'; }
   /** The picture he decides on: filled once when he starts to think (brain.js, PLACE). */
   get P() {
     const D = this.dir, p = (this._P ||= { threat: new V3() }); if (p.at === this.planT) return p; p.at = this.planT; let k = this.squad.known; if (!k && D.siege.h && D.siege.k) { this.squad.report(D.siege.k.pos, D.siege.k.err + 3, false); k = this.squad.known; } p.k = k; p.old = this.spot?.post || null; p.burnt = this.heat > 1.5; p.gun = p.exit = null; if (!k) { p.d = 999; return p; } p.threat.copy(k.aim); p.d = p.threat.distanceTo(this.pos); if (p.old && p.burnt) p.old.hot = D.time + 28; this.fireN = 0; this.heat = 0; this.blind = 0; return p;
