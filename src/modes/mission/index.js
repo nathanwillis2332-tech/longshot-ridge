@@ -4,7 +4,7 @@ import { CITY, JUNGLE } from '../../core/map.js';
 import page from './page.json';
 export default {
   page,
-  line: 'ridge', heading: 'Longshot Ridge', version: 'Version 24', soldiers: true,
+  line: 'ridge', heading: 'Longshot Ridge', version: 'Version 25', soldiers: true,
   rules: { enterRestarts: true },
   texts: {
     enter: 'Restart mission', over: 'Restart mission', killed: 'Killed in action', civil: 'Civilian killed: this run counts for no best', done: ['Stop the convoy and clear the valley', 'Enter restarts, Esc shows every control'],

@@ -81,7 +81,7 @@ With aim help on the scope works out range, drop and wind for whatever is under 
 
 ## Graphics
 
-The first start picks High, Medium or Low from your graphics chip. Change it on the start screen. If the frame rate drops, the game first trims hidden costs such as far shadows, then lowers its resolution a little, never below a sharp minimum. The pause screen shows the current frame rate and resolution.
+The first start picks High, Medium or Low from your graphics chip. Change it on the start screen. If the frame rate drops, the game first trims hidden costs such as far shadows, then lowers its resolution a little, never below a sharp minimum. The pause screen shows the current frame rate and resolution. If the picture ever stands still for more than a moment, Settings shows the longest stop and what was going on.
 
 ## Changing the game
 

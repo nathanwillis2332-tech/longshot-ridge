@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
 import { makeRng } from '../core/noise.js';
 import { FX_GLSL, fxMaterial, fxU } from './common.js';
-const _up = new THREE.Vector3(0, 1, 0), NB = 11, Q = { high: [720, 512, 46], medium: [512, 384, 36], low: [336, 256, 26] };
+const _up = new THREE.Vector3(0, 1, 0), NB = 11, Q = { high: [720, 512, 46], medium: [512, 384, 36], low: [336, 256, 26] },
+  // Phones: the same fire for a fraction of the work. Several big ones at once, seen large through the scope, kept the graphics chip busy for so long that the game stood still. PX: pixels all fires together may take.
+  POCKET = { high: [320, 240, 26], medium: [288, 216, 26], low: [256, 192, 24] }, PX = { one: 64000, many: 44000 };
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // what burns decides the look: hot(t) temperature, fl(t) white flash, so(t) how much of the skin is smoke or dust, cr(t) crust, colours of that skin (young, old), k expansion time, light candela
 const PROFILE = {
@@ -15,10 +17,10 @@ const PROFILE = {
 };
 export class Fireballs {
   constructor(ctx) {
-    this.ctx = ctx; const q = Q[ctx.settings.quality] || Q.high; this.cap = q; this.rt = new THREE.WebGLRenderTarget(q[0], q[1], { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    this.ctx = ctx; const pocket = (this.pocket = !!ctx.settings.phone), q = (pocket ? POCKET : Q)[ctx.settings.quality] || Q.high; this.cap = q; this.rt = new THREE.WebGLRenderTarget(q[0], q[1], { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     this.march = fxMaterial({ transparent: false, blending: THREE.NoBlending, defines: { STEPS: q[2], NB }, uniforms: { uRect: { value: new THREE.Vector4() }, uB: { value: Array.from({ length: NB }, () => new THREE.Vector4()) }, uC: { value: new THREE.Vector4() }, uState: { value: new THREE.Vector4() }, uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() }, uSeed: { value: 0 }, uTemp: { value: new THREE.Vector4() }, uCr: { value: 0 }, uDirt: { value: 0 }, uSun: { value: 1 }, uAlbA: { value: new THREE.Vector3() }, uAlbB: { value: new THREE.Vector3() }, uVc: { value: new THREE.Vector4() }, uVr: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: MF });
     this.tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), this.march); this.tri.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(this.tri); this.oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.onEvict = null; this.list = Array.from({ length: { high: 5, medium: 4 }[ctx.settings.quality] || 3 }, (_, i) => this.slot(i)); this.v = new THREE.Vector3();
+    this.onEvict = null; this.list = Array.from({ length: (!pocket && { high: 5, medium: 4 }[ctx.settings.quality]) || 3 }, (_, i) => this.slot(i)); this.v = new THREE.Vector3();
   }
   slot(i) {
     const m = fxMaterial({ uniforms: { t: { value: this.rt.texture }, uUV: { value: new THREE.Vector2(1, 1) }, uRect: { value: new THREE.Vector4() }, uTx: { value: new THREE.Vector2(1 / this.cap[0], 1 / this.cap[1]) } }, vertexShader: 'uniform vec4 uRect; varying vec2 vQ; void main(){ vQ = position.xy * 0.5 + 0.5; gl_Position = vec4(mix(uRect.xy, uRect.zw, vQ), 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; uniform vec2 uUV, uTx; varying vec2 vQ; void main(){ vec2 u = clamp(vQ * uUV, uTx * 0.5, uUV - uTx * 0.5); vec4 c = texture2D(t, u); if (c.a < 0.002 && c.r < 0.002) discard; gl_FragColor = c; }' });
@@ -51,10 +53,12 @@ export class Fireballs {
       if (near) { x0 = y0 = -1; x1 = y1 = 1; } x0 = Math.max(-1, x0); y0 = Math.max(-1, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1); f.mesh.visible = x1 > x0 && y1 > y0; f.rect.set(x0, y0, x1, y1); f.m.uniforms.uRect.value.copy(f.rect); }
   }
   render(r, f) {
-    let on = 0; for (const q of this.list) if (q.on && q.mesh.visible) on++; const share = on > 1 ? Math.max(0.42, 1.08 / Math.sqrt(on)) : 1, S = this.ctx.pipeline?.size || { x: innerWidth, y: innerHeight }, pw = (f.rect.z - f.rect.x) * 0.5 * S.x, ph = (f.rect.w - f.rect.y) * 0.5 * S.y, k = Math.min(1, this.cap[0] / pw * share, this.cap[1] / ph * share), w = Math.max(4, Math.round(pw * k)), h = Math.max(4, Math.round(ph * k)); const U = this.march.uniforms, t = f.t;
+    let on = 0; for (const q of this.list) if (q.on && q.mesh.visible) on++; const share = on > 1 ? Math.max(0.42, 1.08 / Math.sqrt(on)) : 1, S = this.ctx.pipeline?.size || { x: innerWidth, y: innerHeight }, pw = (f.rect.z - f.rect.x) * 0.5 * S.x, ph = (f.rect.w - f.rect.y) * 0.5 * S.y, k = Math.min(1, this.cap[0] / pw * share, this.cap[1] / ph * share, this.pocket ? Math.sqrt((on > 1 ? PX.many / on : PX.one) / (pw * ph)) : 1), w = Math.max(4, Math.round(pw * k)), h = Math.max(4, Math.round(ph * k)); const U = this.march.uniforms, t = f.t;
     U.uRect.value.copy(f.rect); for (let i = 0; i < NB; i++) U.uB.value[i].copy(f.blobs[i]); U.uC.value.set(f.pos.x + f.drift.x, f.pos.y, f.pos.z + f.drift.z, f.exp); U.uState.value.set(t, f.size, Math.min(1, Math.max(0, (f.life - t) / f.pf.fade)), 1); U.uLo.value.copy(f.lo); U.uHi.value.copy(f.hi); U.uSeed.value = f.seed; U.uVc.value.copy(f.vc); U.uVr.value.copy(f.vr); { const p = f.pf, c = p.cr(t); U.uTemp.value.set(p.hot(t), p.so(t), p.fl(t), c[0]); U.uCr.value = c[1]; U.uSun.value = f.sun ?? 1; U.uDirt.value = f.kind === 'fuel' ? 0 : 1; U.uAlbA.value.fromArray(p.a); U.uAlbB.value.fromArray(p.b); }
     const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; this.rt.viewport.set(0, 0, w, h); this.rt.scissor.set(0, 0, w, h); this.rt.scissorTest = true; r.setRenderTarget(this.rt); r.render(this.sc, this.oc); r.setRenderTarget(old); r.autoClear = ac; f.m.uniforms.uUV.value.set(w / this.cap[0], h / this.cap[1]);
   }
+  /** Build the shader behind the loading screen: core/warm.js draws every mesh with its hooks off, and this one is only drawn from a hook. */
+  warm(r) { const old = r.getRenderTarget(); this.rt.viewport.set(0, 0, 4, 4); this.rt.scissor.set(0, 0, 4, 4); this.rt.scissorTest = true; r.setRenderTarget(this.rt); r.render(this.sc, this.oc); r.setRenderTarget(old); }
   clear() { for (const f of this.list) { f.on = false; f.mesh.visible = false; } }
 }
 const MF = 'uniform highp mat4 atCamWorld;\n' + FX_GLSL + /* glsl */`

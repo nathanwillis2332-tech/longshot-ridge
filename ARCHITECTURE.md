@@ -109,6 +109,13 @@ weapon:fired {pos,dir,shooter} | bullet:impact {hit,info} | bullet:pass {pos,dis
 - Resolution: `pipeline.resize` renders at the screen's density up to `settings.maxPx`; `dynres.js` sheds hidden costs (`ctx.shed` 0..3) before resolution and never goes under `minPx`.
 - Two players: the host runs the game, the guest sends his steps and hits. A guest's game never decides who comes or when a wave ends.
 
+## Against standstills
+
+- `src/fx/fireball.js`: phones march at most 3 fires in 44,000 pixels together (one alone 64,000) with 26 steps or fewer; `warm()` builds the shader behind the loading screen (`src/core/warm.js`).
+- `src/core/dynres.js`: three frames in a row over 0.4 s switch everything expensive off and go to the smallest size at once.
+- `src/game.js`: in the live game every part runs on its own; a part that fails is noted once in `game.errors` and the rest goes on. `ctx.frameOnce(gap)` is one turn. The longest stop is kept on the device (`stop`) and shown in Settings.
+- Checks: `core/dynres.test`, `fx/freeze`.
+
 ## Budgets
 
 Under 450 draw calls and 2.5 million triangles in view, particles under 6000. The convoy is 400 m away but seen at up to 25 times zoom: pick the level of detail by projected size, `ctx.lodScale` = tan(25 deg) / tan(fov / 2). Player up to 60k triangles. People 24k, 7k, 1.8k. Trucks 90k, 20k, 4k. Textures up to 2048, no file over 15 MB. `public/assets` was meant to stay under 45 MB; with three maps and three modes it is 156 MB, of which a player downloads 64 to 89 MB for one mode on one map.

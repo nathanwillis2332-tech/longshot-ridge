@@ -3,7 +3,7 @@
 import page from './page.json';
 export default {
   page,
-  line: 'waves', heading: 'Longshot Ridge: Waves', version: 'Waves, version 12', soldiers: true,
+  line: 'waves', heading: 'Longshot Ridge: Waves', version: 'Waves, version 13', soldiers: true,
   rules: { overAt: 1, towerMarksmen: 1 },
   texts: {
     enter: 'Start the next wave now', over: 'Start over from wave 1', killed: 'Killed in action', civil: 'Civilian killed: no resupply after this wave', done: ['Hold out for ten waves', 'Hold out for ten waves. Esc shows every control'],
