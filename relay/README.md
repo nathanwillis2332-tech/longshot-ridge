@@ -23,7 +23,7 @@ The words on Cloudflare's pages change now and then. These are the ones known wh
 
    | Field | Value |
    |---|---|
-   | Project name (Worker name) | `game-rooms` (it has to be the same as `name` in `wrangler.jsonc`) |
+   | Project name (Worker name) | `longshot-ridge` (it has to be the same as `name` in `wrangler.jsonc`) |
    | Production branch | `main` once this folder is in `main`; until then the branch that has it, `next` |
    | Build command | leave empty |
    | Deploy command | `npx wrangler deploy` (already filled in) |
@@ -31,8 +31,10 @@ The words on Cloudflare's pages change now and then. These are the ones known wh
    | Builds for other branches | off |
 
 5. **Save and Deploy** (or **Create and deploy**). It takes a minute or two.
-6. The page of the service shows its address, `https://game-rooms.<your name>.workers.dev`. Open that address with `/health` behind it. It works when the page says `"ok":true`.
-7. Send that address to whoever works on the game, or put it into the game yourself: `src/net/address.js`, the one line `export const RELAY = '';` becomes `export const RELAY = 'game-rooms.<your name>.workers.dev';` (without `https://`). The address is no secret.
+6. The page of the service shows its address, `https://longshot-ridge.<your name>.workers.dev`. Open that address with `/health` behind it. It works when the page says `"ok":true`.
+7. Send that address to whoever works on the game, or put it into the game yourself: `src/net/address.js`, the one line `export const RELAY = '';` becomes `export const RELAY = 'longshot-ridge.<your name>.workers.dev';` (without `https://`). The address is no secret.
+
+**A Worker that is already there and shows "Hello world"** (this is where the owner's stood on 31 December 2026): **Workers & Pages**, `longshot-ridge`, **Settings**, **Builds**, **Connect**. Choose this repository, branch `next`, build command empty, deploy command `npx wrangler deploy`, root directory `relay`. Cloudflare builds at the next push to that branch.
 
 Good to set afterwards, in the service's **Settings**, **Build**: **Build watch paths**, include `relay/*`. Then only changes in this folder deploy the service again. Every deployment cuts all lines for a moment; the games come back by themselves within a few seconds.
 

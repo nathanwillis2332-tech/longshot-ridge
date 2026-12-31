@@ -1,6 +1,6 @@
 Everything from the upgrade list, in all three modes and on all three maps. It builds on pull request 1 and goes into its branch `modes`, so **merging this one does not put anything live**. Live comes with pull request 1.
 
-> **Before anything goes live:** the room service has to be online (steps in `relay/README.md`, about ten minutes) and its address has to stand in `src/net/address.js`. Until then two players cannot connect.
+> **Before anything goes live:** the room service has to be online (steps in `relay/README.md`): https://longshot-ridge.lucidspace719-314.workers.dev/health has to say `"ok":true`. Until then two players cannot connect.
 
 ## What the player gets
 - **Enemies** use the whole map and stand somewhere else in every run. 75 of 303 city houses can be entered (18 before). They fight in teams; Easy, Normal and Hard differ in how they fight.

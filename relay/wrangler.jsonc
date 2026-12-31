@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // The name decides the address: https://game-rooms.<your account>.workers.dev
-  "name": "game-rooms",
+  // The name decides the address: https://longshot-ridge.<your account>.workers.dev
+  "name": "longshot-ridge",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
