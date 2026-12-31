@@ -8,6 +8,7 @@ import { TruckModel } from './model.js';
 import { Holes } from './decals.js';
 import { fallbackGun } from './gunModel.js';
 import { mode } from '../core/mode.js';
+import { burnDown } from './burn.js';
 /** How much they stand. hit: how hard a round of the player's counts, cap: never more than the round itself for engine and tank, leak: fuel lost until it burns, ammo: chance that the load goes, smoke: smokes before it burns, fuse: seconds until the tank goes, blast: damage of explosions. */
 const TOUGH = { hit: 3.3, cap: true, leak: 0.32, ammo: [0.12, 0.5], smoke: true, fuse: [2.4, 2.4], cook: 1.6, blast: { he: 160, fuel: 95, ammo: 75, frag: 78, nade: 135 }, ...mode.rules.trucks };
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _o = new V3(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = new V3();
@@ -163,7 +164,7 @@ export class Truck {
   /** a wreck burns from everywhere: engine bay, both cab windows, load bed, tank, one tyre */
   _burnWreck() {
     const f = this.ctx.fx, S = this.spec, r = this.rng, body = this.model.bones.body, zc = (S.cab[0] + S.cab[1]) / 2; if (!f?.fire) return; const at = (k, x, y, z, size) => (this._fx[k] = f.fire({ parent: body, offset: new V3(x, y, z), size, haze: k === 'fire' })), wy = S.belt - 0.12;
-    const e = this._engineAnchor().position, t = this._tankAnchor().position; at('fire', e.x, e.y, e.z, 1.35); at('fire2', t.x, t.y, t.z, 0.95); at('win0', S.half * 0.82, wy, zc, 0.85); at('win1', -S.half * 0.82, wy, zc + 0.1, 0.8); at('bed', (r() - 0.5) * 0.5, S.floor + 0.45, (S.cab[1] + S.rear) / 2 - 0.2, 1.15); if (this.ctx.settings?.quality !== 'low') at('tyre', (r() < 0.5 ? 1 : -1) * S.track / 2, 0.1, r() < 0.5 ? S.zf : S.zr, 0.6);
+    const e = this._engineAnchor().position, t = this._tankAnchor().position; at('fire', e.x, e.y, e.z, 1.35); at('fire2', t.x, t.y, t.z, 0.95); at('win0', S.half * 0.82, wy, zc, 0.85); if (this.ctx.settings?.quality !== 'low') at('win1', -S.half * 0.82, wy, zc + 0.1, 0.8); at('bed', (r() - 0.5) * 0.5, S.floor + 0.45, (S.cab[1] + S.rear) / 2 - 0.2, 1.15); if (this.ctx.settings?.quality !== 'low') at('tyre', (r() < 0.5 ? 1 : -1) * S.track / 2, 0.1, r() < 0.5 ? S.zf : S.zr, 0.6);
     this._fx.smoke = f.smoke?.({ parent: body, offset: new V3(0, S.belt, zc * 0.5), intensity: 1.5 });
   }
   /** what is left in the wreck lets go a few seconds later: a jerrycan, a tyre, a box of rounds. Effects and a nudge only, no blast damage. */
@@ -201,7 +202,7 @@ export class Truck {
   // ------------------------------------------------------------------ frame
   update(dt) {
     const v = this.v, ctx = this.ctx; for (let i = 0; i < this.later.length; i++) { const q = this.later[i]; if ((q.t -= dt) <= 0) { this.later.splice(i--, 1); q.f(); } } const st = this.state; if (st === 'burning') { this.burnT += dt; if (this.ammo > 0 && this.burnT >= this.cookAt) { this.cookAt = this.burnT + 0.7 + 0.9 * this.rng(); this.fuse = Math.max(this.fuse, this.burnT + 1.6); this._cookOff(); } const k = this.burnT / this.fuse; this._fx.fire?.set?.(0.7 + 1.5 * k); this._fx.smoke?.set?.(0.55 + 0.9 * k); if (k > 0.35 && !this._fx.lick) this._fx.lick = ctx.fx?.fire?.({ parent: this.model.bones.body, offset: new V3((this.rng() < 0.5 ? 1 : -1) * this.spec.half * 0.8, this.spec.belt - 0.1, (this.spec.cab[0] + this.spec.cab[1]) / 2), size: 0.75, haze: false }); this.model.u.uBurn.value = clamp(k * 0.42); if (this.burnT >= this.fuse) this.explode(); }
-    if (st === 'wreck') { this.wreckT += dt; const u = this.model.u; u.uBurn.value = damp(u.uBurn.value, 1.35, 2.2, dt); u.uCrush.value = damp(u.uCrush.value, 1, 9, dt); u.uHeat.value = Math.max(0, 1 - this.wreckT / 16); if (this.wreckT > 25) { const X = this._fx, w = this.wreckT - 25, f = clamp(1 - w / 80, 0.3, 1); X.fire?.set?.(f); X.fire2?.set?.(clamp(1 - w / 50, 0.12, 1)); X.bed?.set?.(clamp(1 - w / 65, 0.2, 1)); X.win0?.set?.(clamp(1 - w / 55, 0, 1)); X.win1?.set?.(clamp(1 - w / 45, 0, 1)); X.tyre?.set?.(clamp(1 - w / 90, 0, 1)); X.smoke?.set?.(clamp(1.5 - w / 110, 0.55, 1.5)); } }
+    if (st === 'wreck') { this.wreckT += dt; const u = this.model.u; u.uBurn.value = damp(u.uBurn.value, 1.35, 2.2, dt); u.uCrush.value = damp(u.uCrush.value, 1, 9, dt); burnDown(this); }
     if (Math.abs(v.speed) < 0.35 && st !== 'driving') { this.solidT = (this.solidT || 0) + dt; if (this.solidT > 0.5) { this.solidT = 0; this._solid(); } }
     if (this._fx.steam && st !== 'burning') { this.steamT += dt; this._fx.steam.set?.(0.55 * clamp(1 - (this.steamT - 5) / 14, 0.10, 1)); }
     // engine sound

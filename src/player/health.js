@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { T } from '../combat/tuning.js';
 import { clamp } from '../core/noise.js';
+import { PRESS } from './pressure.js';
 import { mode } from '../core/mode.js';
 const H = T.health, V = () => new THREE.Vector3(), lazy = import.meta.glob('../human/ragdoll.js');
 export class Health {
@@ -12,7 +13,7 @@ export class Health {
     this.shape = { name: 'player', noCollide: true, raycast: (o, d, max, mode) => (mode === 'bullet' && !player.dead ? this._ray(o, d, max) : null) }; ctx.hit?.add(this.shape);
   }
   get max() { return this.ctx.perks?.v.hp ?? H.max; }
-  reset() { this.p.health = this.max; this.stood = 0; this.p.dead = null; this.sinceHit = 99; this.hits.length = 0; this.low = 0; this.dull = 0; this.ears = 0; if (this.rag) { try { this.rag.dispose?.(); this.rag.remove?.(); } catch (e) { console.warn(e); } this.rag = null; } this.ctx.audio?.setMuffle?.(0); }
+  reset() { this.p.health = this.max; this.stood = 0; this.p.dead = null; this.sinceHit = 99; this.hits.length = 0; this.low = 0; this.dull = 0; this.ears = 0; if (this.rag) { try { this.rag.dispose?.(); this.rag.remove?.(); } catch (e) { console.warn(e); } this.rag = null; } this.muffled = 0; this.ctx.audio?.setMuffle?.(0); }
   _ray(o, d, max) { // three spheres along the body: legs, chest, head
     const p = this.p, st = p.stance, h = p.eyeH, s = Math.sin(p.bodyYaw), c = Math.cos(p.bodyYaw), parts = st === 'prone' ? [['leg', -0.62, 0.14, 0.19], ['torso', 0.02, 0.17, 0.24], ['torso', 0.38, 0.24, 0.22], ['head', 0.66, 0.40, 0.13]] : [['leg', 0, h * 0.16, 0.17], ['leg', 0, h * 0.38, 0.19], ['torso', 0.02, h * 0.62, 0.23], ['torso', 0.05, h * 0.82, 0.22], ['head', 0.08, h + 0.05, 0.125]]; let best = null;
     for (const [part, f, y, r] of parts) { const x = p.pos.x + s * f - o.x, yy = p.pos.y + y - o.y, z = p.pos.z + c * f - o.z, b = x * d.x + yy * d.y + z * d.z; if (b < 0 || b > max + r) continue; const q = x * x + yy * yy + z * z - b * b; if (q > r * r) continue; const t = Math.max(0, b - Math.sqrt(r * r - q)); if (t <= max && (!best || t < best.t)) best = { t, part }; }
@@ -36,7 +37,7 @@ export class Health {
   }
   update(dt) {
     const p = this.p, ctx = this.ctx; for (let i = this.hits.length - 1; i >= 0; i--) if ((this.hits[i].t += dt) > 2.2) this.hits.splice(i, 1); this.sinceHit += dt; this.safe = Math.max(0, (this.safe || 0) - dt);
-    const lowT = p.dead ? 1 : clamp((H.low + 6 - p.health) / 22); this.low += (lowT - this.low) * (1 - Math.exp(-2.5 * dt)); const d0 = this.dull; this.dull = p.dead ? 1 : Math.max(0.35 * this.low, this.dull - dt / (this.ears > 0 ? 9 : 2.6)); this.ears = Math.max(0, (this.ears || 0) - dt); if (Math.abs(d0 - this.dull) > 1e-4) ctx.audio?.setMuffle?.(this.dull);
+    const lowT = p.dead ? 1 : clamp((H.low + 6 - p.health) / 22); this.low += (lowT - this.low) * (1 - Math.exp(-2.5 * dt)); this.dull = p.dead ? 1 : Math.max(0.35 * this.low, this.dull - dt / (this.ears > 0 ? 9 : 2.6)); this.ears = Math.max(0, (this.ears || 0) - dt); const m = Math.max(this.dull, p.dead ? 0 : PRESS.dull * (p.pressure?.k || 0)); /* under fire the world sounds a little duller */ if (Math.abs(m - (this.muffled ?? 0)) > 1e-3 || (!m && this.muffled)) { this.muffled = m; ctx.audio?.setMuffle?.(m); }
     if (p.dead) { p.dead.t += dt; try { this.rag?.update?.(dt); } catch (e) { if (!this.warned) { this.warned = 1; console.warn(e); } } if (p.dead.t > H.down && !p.dead.done && !ctx.duo?.live) { p.dead.done = true; if (mode.fallen) mode.fallen(ctx); else ctx.combat?.hud?.restart(); } return; }
     const rest = H.back ? this.max * H.back : H.low; if (p.health < rest && this.sinceHit > H.trickleAfter && (H.back || p.speed < 2.2)) p.health = Math.min(rest, p.health + H.trickle * dt);   // left alone you get this much of it back, no more
     // --- field dressings

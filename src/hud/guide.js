@@ -47,8 +47,8 @@ export class Guide {
       if (s.scope && c.view.k < 0.5 && c.weapon?.sniper) { this._show(this.hud.touch.on ? 'Tap the crosshair button to aim' : 'Right mouse to look through the scope', true); this.t = Math.max(0, this.t - dt); return; } if (s.scope && !c.weapon?.sniper) { this.t = 99; return; } this._show(quiet || this.t < 0 ? '' : s.say, true); return; }
     // --- the first few times somebody moves in the scope: what the ring is for
     if (c.help.on && c.help.lead && c.view.k > 0.98 && (this.told ??= prefs.get('leadtold', 0)) < 3 && ctx.time - (this.toldAt ?? -99) > 25) { this.toldAt = ctx.time; prefs.set('leadtold', ++this.told); this.note((mode.texts.he || 'He') + ' is moving: put the red dot on the blue ring', 4.5); return; }
-    // --- the last few: after a while without contact, say which way
-    const n = this.hud.n; this.idle += dt; if (n > 0 && n <= 5 && this.idle > (n <= 3 ? 45 : 80) && (this.hintT -= dt) <= 0) { let b = null, bd = 1e9; for (const e of ctx.enemies?.list || []) if (e.alive) { const d = e.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = e; } } if (b) { this.hintT = 45; const far = bd > 40 ? Math.round(bd / 20) * 20 : 0; this.note(far ? `Nearest ${mode.texts.them || 'hostile'}: about ${far} m ${compassWord(bearing(b.pos.x - P.pos.x, b.pos.z - P.pos.z))}` : (mode.texts.one || 'A hostile') + ' is very close', 6); } return; }
+    // --- five or four left and a while without contact: say which way (the last three: last.js)
+    const n = this.hud.n; this.idle += dt; if (n > 3 && n <= 5 && this.idle > 80 && (this.hintT -= dt) <= 0) { let b = null, bd = 1e9; for (const e of ctx.enemies?.list || []) if (e.alive) { const d = e.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = e; } } if (b) { this.hintT = 45; const far = bd > 40 ? Math.round(bd / 20) * 20 : 0; this.note(far ? `Nearest ${mode.texts.them || 'hostile'}: about ${far} m ${compassWord(bearing(b.pos.x - P.pos.x, b.pos.z - P.pos.z))}` : (mode.texts.one || 'A hostile') + ' is very close', 6); } return; }
     this._show('');
   }
 }

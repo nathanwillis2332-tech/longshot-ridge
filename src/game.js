@@ -1,7 +1,7 @@
 // The game itself, the same for every mode. What differs comes from `mode` (core/mode.js), which main.js has filled before this file is read.
 import * as THREE from 'three';
 import { DESERT } from './core/map.js';
-import { mode, SAVE } from './core/mode.js';
+import { mode, SAVE, jump } from './core/mode.js';
 import { Events } from './core/events.js';
 import { makeSettings, prefs } from './core/settings.js';
 import { Wind } from './core/wind.js';
@@ -42,7 +42,7 @@ const MODULES = [
 ];
 
 // The system takes the graphics memory away when it runs short; the picture would freeze for good. Start again one level lower instead.
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; const next = { high: 'medium', medium: 'low' }[ctx.settings.quality]; let n = 0; try { n = +(sessionStorage.getItem(SAVE + 'lost') || 0); sessionStorage.setItem(SAVE + 'lost', String(n + 1)); ctx.waves?.keep(ctx.waves.again); if (next) localStorage.setItem(SAVE + 'quality', next); } catch {} const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;text-align:center;padding:24px;background:#0b0e12;color:#eef2f6;font:15px/1.5 Helvetica Neue,Arial,sans-serif'; d.textContent = n < 3 ? 'The graphics memory ran out. Starting again with lighter graphics.' : 'This device ran out of graphics memory. Close other tabs and apps, then reload.'; document.body.append(d); if (n < 3) setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('q'); location.replace(u.href); }, 1400); });
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; const next = { high: 'medium', medium: 'low' }[ctx.settings.quality]; let n = 0; try { n = +(sessionStorage.getItem(SAVE + 'lost') || 0); sessionStorage.setItem(SAVE + 'lost', String(n + 1)); ctx.waves?.keep(ctx.waves.again); if (next) localStorage.setItem(SAVE + 'quality', next); } catch {} const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;text-align:center;padding:24px;background:#0b0e12;color:#eef2f6;font:15px/1.5 Helvetica Neue,Arial,sans-serif'; d.textContent = n < 3 ? 'The graphics memory ran out. Starting again with lighter graphics.' : 'This device ran out of graphics memory. Close other tabs and apps, then reload.'; document.body.append(d); if (n < 3) setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('q'); jump(u.href, true); }, 1400); });
 
 /** The picture stood still for a while: remember the longest time and what was going on, for the settings page. */
 function stopped(ctx, ms) { const old = ctx.stop; if (old && old.ms >= ms) return; ctx.stop = { ms: Math.round(ms), at: Math.round(ctx.time), fires: ctx.fx?.balls?.list.filter((f) => f.on).length || 0, q: ctx.settings.quality, size: ctx.pipeline ? `${ctx.pipeline.size.x} x ${ctx.pipeline.size.y}` : '' }; prefs.set('stop', ctx.stop); }

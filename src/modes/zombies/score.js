@@ -13,11 +13,13 @@ export const TASKS = {
 const STEP = [0, 3, 6, 10, 15, 21, 28, 36], WINDOW = 4.5;
 export class Score {
   constructor(ctx) {
-    this.ctx = ctx; const E = ctx.events; this.reset(); const C = (this.career = ctx.career = new Career(ctx, { ranks: RANKS, tasks: TASKS, share: 0.6 })); E.on('rush:won', () => C.count('rush')); E.on('wave:clear', () => C.count('wave')); E.on('explosion', (e) => { if (e.shooter === 'player') this.boom = { t: ctx.time, n: 0 }; }); E.on('player:hit', () => { this.clean = 0; }); E.on('mission:reset', () => { this.clean = 0; });
+    this.ctx = ctx; const E = ctx.events; this.reset(); const C = (this.career = ctx.career = new Career(ctx, { ranks: RANKS, tasks: TASKS, share: 0.6 })); E.on('rush:won', () => C.count('rush')); E.on('wave:clear', () => C.count('wave')); E.on('player:hit', () => { this.clean = 0; }); E.on('mission:reset', () => { this.clean = 0; });
     E.on('mission:reset', () => this.reset()); E.on('settings:difficulty', () => { this.best = prefs.get(this.key, 0); });
     E.on('enemy:down', (e) => this.kill(e)); E.on('player:hit', () => { const m = this.mult; if (m > 1) { this.streak = STEP[m - 2]; this.left = Math.max(this.left, 1.2); } });
     E.on('wave:clear', (e) => this.add(250 * e.n, `Wave ${e.n} clear`)); E.on('player:down', () => this.keep());
   }
+  /** Two players: what both have together (net/team.js fills in the friend's). */
+  get total() { return this.points + (this.friend || 0); }
   get key() { return 'best.' + (this.ctx.settings.difficulty || 'normal'); }
   get mult() { let m = 1; while (m < STEP.length && this.streak >= STEP[m]) m++; return m; }
   get window() { return WINDOW * (this.ctx.perks?.v.combo || 1); }
@@ -26,7 +28,7 @@ export class Score {
   add(n, why = '', big = false) { n = Math.round(n); if (n <= 0) return; const was = this.points; this.points += n; this.ctx.events.emit('score', { n, why, big, mult: this.mult }); if (this.best > 0 && was <= this.best && this.points > this.best && !this.beaten) { this.beaten = true; this.ctx.events.emit('score:best', { points: this.points }); } }
   kill({ enemy: f, cause, part, own, by }) {
     if (own) return; this.kills++; this.streak++; this.left = this.window; this.top = Math.max(this.top, this.streak); const P = this.ctx.player, d = P ? f.pos.distanceTo(P.pos) : 0, head = part === 'head' && cause === 'shot', far = d > 70 && cause === 'shot', two = this.ctx.power?.on('double') ? 2 : 1; if (head) this.heads++;
-    if (by !== 'friend') { const C = this.career, bl = cause === 'explosion'; this.clean = (this.clean || 0) + 1; C.count('down'); C.count('streak', this.streak, true); C.count('clean', this.clean, true); if (head) C.count('head'); if (d > 50 && cause === 'shot') C.count('far'); if (d < 5) C.count('near'); if (['leaper', 'screamer', 'spitter', 'fat', 'riot', 'brute'].includes(f.kind)) C.count(f.kind); if (bl) { C.count('boom'); if (this.boom && this.ctx.time - this.boom.t < 1) C.count('many', ++this.boom.n, true); } else if (cause === 'shot') C.count(this.ctx.combat?.weaponId); }
+    if (by !== 'friend') { const C = this.career, bl = cause === 'explosion'; this.clean = (this.clean || 0) + 1; C.count('down'); C.count('streak', this.streak, true); C.count('clean', this.clean, true); if (head) C.count('head'); if (d > 50 && cause === 'shot') C.count('far'); if (d < 5) C.count('near'); if (['leaper', 'screamer', 'spitter', 'fat', 'riot', 'brute'].includes(f.kind)) C.count(f.kind); if (bl) { C.count('boom'); const x = this.ctx.combat?.explosives?.log.findLast((q) => q.shooter === 'player'); if (x && this.ctx.time - x.t < 1) C.count('many', ++x.n, true); } else if (cause === 'shot') C.count(this.ctx.combat?.weaponId); }
     this.add((WORTH[f.kind] || 50) * (head ? 2 : cause === 'explosion' ? 1.5 : 1) * this.mult * two + (far ? Math.min(300, d) : 0), f.kind === 'brute' ? 'Brute down' : far ? (head ? 'Long head shot' : 'Long shot') : head ? 'Head shot' : cause === 'explosion' ? 'Blown up' : '', f.kind === 'brute' || far);
   }
   update(dt) { if (this.left > 0 && this.ctx.waves.phase === 'fight' && !this.ctx.player?.hold?.by) { this.left -= dt; if (this.left <= 0) { this.left = 0; this.streak = 0; } } }

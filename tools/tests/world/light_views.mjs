@@ -1,0 +1,26 @@
+// Light in the same places at any time of the day: wide, street or yard, inside a room, a man through the scope. Makes pictures and prints draw calls, triangles, shader programs.
+// DIR=<folder under shots> DAY=0,.5,1 (parts of the day; leave out for a build without a day) VIEWS=wide,street,room,scope,... node tools/shot.mjs tools/tests/world/light_views.mjs --base ... --mode mission --q high --w 960 --h 540 --url "?map=city&seed=7"
+import fs from 'node:fs'; import path from 'node:path';
+const V = {
+  desert: { wide: [0, 1.7, -1, 10, 0, -470, 46], street: [29, 1.7, -454, 30, 1.6, -484, 62], town: [66, 13, -430, 24, 0, -492, 52], yard: [-128, 1.7, -436, -128, 2, -474, 60], room: { r: [27.1, -512], f: 0 }, room2: { r: [40, -485], f: 1 }, sun: [0, 1.7, 18, -82, 20, 62, 60], stairs: { r: [-108, -456], f: 0 }, near: [29, 1.7, -470, 36, 1.8, -478, 62] },
+  city: { wide: [2.2, 2.4, -21.5, 0, 0, -340, 52], street: [2, 1.7, -300, 0, 6, -420, 62], town: [40, 24, -400, -20, 0, -480, 55], yard: [-32, 1.7, -455, 20, 6, -500, 62], room: [22.6, 1.65, -254, 24.4, 1.1, -230, 82], room2: { r: [-41, -341], f: 1 }, sun: [2, 1.7, -470, -120, 40, -404, 66], near: [8, 1.7, -330, 14.9, 8, -334, 62], shop: [-8.5, 1.7, -84, -14.6, 2, -78, 62] },
+  jungle: { wide: [31, 2.4, 4.6, -60, 4, -330, 58], street: [-76, 1.7, -372, -106, 2, -396, 62], town: [-60, 16, -350, -95, 0, -392, 55], yard: [-212, 1.7, -545, -228, 3, -566, 62], room: { r: [-100, -390], f: 0 }, room2: { r: [162, -568], f: 0 }, sun: [-76, 1.7, -378, -135, 60, -345, 72], near: [112, 1.7, -584, 98, -.6, -577, 62] },
+};
+export default async ({ ev, log, root }) => {
+  const map = await ev(() => new URL(location.href).searchParams.get('map') || 'desert'), names = (process.env.VIEWS || 'wide,street,room,scope').split(','), days = process.env.DAY ? process.env.DAY.split(',').map(Number) : [null], dir = path.join(root, 'shots', process.env.DIR || 'light'); fs.mkdirSync(dir, { recursive: true });
+  await ev((t) => { const g = game; if (g.world.rain && !t.rain) g.world.rain.amount = 0; if (g.world.lamps) { g.world.lamps.torch = false; } if (g.player) g.player.healthSys.god = true; if (t.sec) g.advance(t.sec, 1 / 30); g.freeCam = true; g.player?.human?.root && (g.player.human.root.visible = false); }, { sec: +(process.env.T || 0.5), rain: !!process.env.RAIN });
+  for (const n of names) for (const d of days) {
+    const r = await ev(async ({ n, v, d, map }) => {
+      const g = game, c = g.camera, S = g.solids, sc = g.pipeline.scope, T = g.THREE, at = (x, y, z, X, Y, Z, fov) => { c.up.set(0, 1, 0); c.position.set(x, y, z); c.lookAt(X, Y, Z); c.fov = fov; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }; sc.active = 0; sc.haze = 0; sc.blurEdge = 0; let note = '';
+      if (d !== null) { g.world.day.fixed = true; g.world.day.set(d); }
+      if (n === 'scope') { // a man (or one of the dead) some 300 m off, seen from a little above, nothing in between
+        let best = window.__scope; if (!best) { const a = new T.Vector3(), b = new T.Vector3(); for (const e of [...g.enemies.list].sort((p, q) => !!p.seat - !!q.seat)) { if (!e.alive || best) continue; for (let i = 0; i < 48 && !best; i++) { const w = i / 48 * 6.283, D = 300; b.set(e.pos.x, e.pos.y + 1.2, e.pos.z); a.set(b.x + Math.sin(w) * D, 0, b.z + Math.cos(w) * D); if (Math.abs(a.x) > 380 || a.z > 30 || a.z < -760) continue; a.y = Math.max(S.floorAt(a.x, a.z, 1e9) + 1.7, b.y + (map === 'jungle' ? 75 : 14)); if (g.sites.interiorAt?.(a)) continue; let ok = S.clear(a, b); for (let k = 1; ok && k < 60; k++) { const q = k / 60, x = a.x + (b.x - a.x) * q, z = a.z + (b.z - a.z) * q; if (S.floorAt(x, z, -1e9) > a.y + (b.y - a.y) * q - .3 || S.floorAt(x, z, 1e9) > a.y + (b.y - a.y) * q - .1) ok = q > .985; } if (ok) best = window.__scope = [a.x, a.y, a.z, b.x, b.y - .1, b.z, 2.2, String(e.id)]; } } }
+        if (!best) return { note: 'nobody in sight' }; sc.active = 1; sc.haze = .6; sc.blurEdge = 1; note = best[7]; at(...best); }
+      else if (v.r) { const it = g.sites.interiors.filter((i) => v.r[0] > i.min.x && v.r[0] < i.max.x && v.r[1] > i.min.z && v.r[1] < i.max.z).sort((p, q) => p.min.y - q.min.y)[v.f], b = it.box, k = it.c, y0 = S.floorAt((it.min.x + it.max.x) / 2, (it.min.z + it.max.z) / 2, it.max.y - .4), W = (x, z) => [k.wx(x, z), k.wz(x, z)], m = .6, A = W(b[0] + m, b[2] + m), B = W(b[3] - m, b[5] - m); at(A[0], y0 + 1.65, A[1], B[0], y0 + .9, B[1], 82); }
+      else at(v[0], S.floorAt(v[0], v[2], 1e9) + v[1], v[2], v[3], S.floorAt(v[3], v[5], 1e9) + v[4], v[5], v[6]);
+      const me = g.player?.human?.root; if (me) me.visible = false; g.update(1 / 60); g.update(1 / 60); g.world.update(0.35); /* which rooms are near is looked up three times a second */ for (let i = 0; i < 4; i++) { if (n === 'room' || n === 'room2' || v?.r) for (let k = 0; k < 40; k++) g.sites.render?.update?.(c); g.draw(1 / 60); }
+      const s = g.pipeline.stats, i = g.renderer.info; return { note, calls: s.allCalls, ktri: Math.round(s.allTriangles / 1000), prog: i.programs.length, tex: i.memory.textures, img: g.canvas.toDataURL('image/png') };
+    }, { n, v: V[map][n], d, map });
+    if (r.img) fs.writeFileSync(path.join(dir, `${map}_${n}${d === null ? '' : '_' + Math.round(d * 100)}.png`), Buffer.from(r.img.split(',')[1], 'base64')); delete r.img; log(map, n, d ?? '', JSON.stringify(r));
+  }
+};

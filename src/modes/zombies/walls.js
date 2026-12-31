@@ -6,7 +6,7 @@ import { CITY, JUNGLE } from '../../core/map.js';
 const HOLE_V = 'uniform highp vec3 uHo, uHs, uMid; uniform float uFall;\nfloat hoH(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }\n';
 const HOLE_FALL = 'if (uFall > 0.0) { float r0 = hoH(position.xz * 1.3 + position.y * 0.7), r1 = hoH(position.zx * 0.6 + 7.0); float k = clamp(uFall * (1.35 + 0.5 * r1) - 0.35 * r0, 0.0, 1.0); transformed.y = mix(transformed.y, min(transformed.y, 0.06 + transformed.y * (0.07 + 0.13 * r1) + 0.10 * r0), k); transformed.xz += ((transformed.xz - uMid.xz) * 0.10 + (vec2(r0, r1) - 0.5) * 0.7) * k; }';
 export const walls = {
-  key: 'dsite1', layers: ['siding', 'shingle'].map((n) => '../modes/zombies/sites/' + n), tile: [2.6, 1.9, 2, 2.4, 2, 1.7, 1.4], tileMore: [1.9, 2.4], big: [12, 13], index: 'L > 10 ? L - 3 : L',
+  key: 'dsite2', layers: ['siding', 'shingle'].map((n) => '../modes/zombies/sites/' + n), tile: [2.6, 1.9, 2, 2.4, 2, 1.7, 1.4], tileMore: [1.9, 2.4], big: [12, 13], index: 'L > 10 ? L - 3 : L',
   albedo: `0.34, 0.50, 0.20, 0.30, 0.30, 0.34, 0.42, 0.30, 0.30, 0.30, 0.30, 0.30, ${CITY ? '1.0, 1.0, 1.0, 1.0, 0.34, 0.42, 0.40, 0.36, 0.40, 0.42, 0.40, 0.40, 0.40, 1.0' : JUNGLE ? '1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0' : '0.40, 0.50'}`,
   dust: 'vec3(0.046, 0.040, 0.029) * mix(0.70, 1.1, up) * (0.7 + 0.6 * h)', dustK: '0.80', most: '0.60',
   finish: `{ float g0 = dot(tint, vec3(0.3333)); alb = mix(alb, alb / max(clamp(tint, 0.3, 2.0), 0.3) * g0, 0.75); }                       // the sun-baked colours of the old walls are gone
@@ -21,7 +21,7 @@ export const walls = {
     vert: HOLE_V, fall: HOLE_FALL,
     frag: `
       #ifdef SITE_HOLE
-      uniform highp sampler3D tHole; uniform highp vec3 uHo, uHs; uniform float uFall;
+      uniform highp sampler3D tHole; uniform highp vec3 uHo, uHs; uniform float uFall; uniform highp vec4 uGap[6];
       #endif`,
     cut: `float hEd = 0.0;
       #ifdef SITE_HOLE

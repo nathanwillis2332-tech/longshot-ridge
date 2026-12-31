@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { atmosUniforms, ATMOS_GLSL, applyAtmos } from './atmos.js';
 import { mode } from '../core/mode.js';
+import { Shafts } from './shafts.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const mat = (fs, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'precision highp float; varying vec2 vUv;\n' + fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, ...extra });
@@ -10,7 +11,7 @@ export class Pipeline {
   constructor(ctx, noiseTex) {
     this.ctx = ctx; this.r = ctx.renderer; const st = this.st = ctx.settings; const r = this.r;
     r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.setClearColor(0x000000, 1);
-    this.size = new THREE.Vector2(2, 2); this.exposure = mode.look.exposure ? mode.look.exposure(ctx.settings) : 0.70; this.w = this.h = 2;
+    this.size = new THREE.Vector2(2, 2); this.exposure = 0.70; this.lamp = 1; if (ctx.world?.day) this.light(ctx.world.day.look); this.w = this.h = 2;
     this.scope = { active: 0, haze: 0, blurEdge: 0, radial: 1 };
     this.stats = { calls: 0, triangles: 0 };
     this.beforeRender = []; // world hooks (culling, shadows)
@@ -23,7 +24,7 @@ export class Pipeline {
     this.ldr = new THREE.WebGLRenderTarget(2, 2, { ...half, type: THREE.UnsignedByteType });
     this.ldr2 = new THREE.WebGLRenderTarget(2, 2, { ...half, type: THREE.UnsignedByteType });
     this.bloom = []; if (st.bloom) for (let i = 0; i < 6; i++) this.bloom.push(new THREE.WebGLRenderTarget(2, 2, half));
-    const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; this.black = black; this.white = white;
+    this._shafts(noiseTex); const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; this.black = black; this.white = white;
     this.tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); this.tri.frustumCulled = false;
     this.qs = new THREE.Scene(); this.qs.add(this.tri); this.qs.matrixWorldAutoUpdate = false; this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -123,14 +124,18 @@ export class Pipeline {
         }
         gl_FragColor = vec4(c, 1.0); }`, { t: { value: this.ldr.texture }, px: { value: new THREE.Vector2() } });
   }
+  /** Light shafts belong to High and Medium on a computer. */
+  _shafts(noise) { this.shafts = !this.low ? new Shafts(this.ctx, this, noise) : null; }
   /** w, h in CSS pixels. The canvas gets the screen's real pixels (within reason); the 3D picture is rendered at up to maxPx of them and rebuilt sharply on the canvas. */
   resize(w, h) {
     const dpr = Math.min(3, window.devicePixelRatio || 1), area = Math.max(1, w * h), cap = (mp) => Math.sqrt(mp * 1e6 / area), out = Math.min(dpr, cap(4.2)), top = Math.min(dpr, cap(this.st.maxPx)); this.floorScale = Math.min(1, cap(this.st.minPx) / top);
     const s = this.ctx.params?.has('px') ? +this.ctx.params.get('px') : top * Math.max(this.floorScale, this.ctx.resScale || 1), ow = Math.max(2, Math.round(w * out)), oh = Math.max(2, Math.round(h * out)); if (this.w !== ow || this.h !== oh) this.r.setSize(ow, oh, false); this.w = ow; this.h = oh;
     const W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.size.set(W, H); this.scaled = W !== ow;
-    this.hdr.setSize(W, H); this.lit.setSize(W, H); this.ldr.setSize(W, H); this.ldr2.setSize(this.scaled ? W : 2, this.scaled ? H : 2); const hw = W >> 1, hh = H >> 1; if (this.st.haze) this.dist.setSize(hw, hh); this.ao.setSize(Math.ceil(W / this.aoDiv), Math.ceil(H / this.aoDiv));
+    this.hdr.setSize(W, H); this.lit.setSize(W, H); this.shafts?.resize(W, H); this.ldr.setSize(W, H); this.ldr2.setSize(this.scaled ? W : 2, this.scaled ? H : 2); const hw = W >> 1, hh = H >> 1; if (this.st.haze) this.dist.setSize(hw, hh); this.ao.setSize(Math.ceil(W / this.aoDiv), Math.ceil(H / this.aoDiv));
     let bw = W, bh = H; for (const b of this.bloom) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); b.setSize(bw, bh); }
   }
+  /** The light of the moment (day.js): exposure, and how far the eye opens in rooms. */
+  light(L) { this.exposure = L.expo * (mode.look.exposure ? mode.look.exposure(this.st) : 1); this.lamp = L.lamp ?? 1; this.look = L; }
   _q(m, target) { this.tri.material = m; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc); }
   syncCamera(cam) { // keep depth precision usable for the zoom level, then publish camera uniforms
     const t = Math.tan(cam.fov * Math.PI / 360), k = Math.tan(25 * Math.PI / 180) / t; const near = this.ctx.freeCam && cam.userData.keepNear ? cam.near : Math.max(0.08, Math.min(8, 0.09 * Math.pow(Math.max(1, k), 1.35)));
@@ -146,6 +151,8 @@ export class Pipeline {
     // 2 AO + resolve
     const ao = !(ctx.shed >= 2); if (!ao) this.mRes.uniforms.useAO.value = 0; if (ao) { this.mAO.uniforms.px.value.set(1 / W, 1 / H); this._q(this.mAO, this.ao); this.mRes.uniforms.tAO.value = this.ao.texture; this.mRes.uniforms.useAO.value = 1; this.mRes.uniforms.apx.value.set(1 / this.ao.width, 1 / this.ao.height); this.mRes.uniforms.dpx.value.set(0.25 / W, 0.25 / H); }
     this._q(this.mRes, this.lit);
+    // 2b light shafts
+    this.shafts?.draw(this.lit, this.look, this.indoor || 0);
     // 3 particles
     if (ctx.fxScene.children.length) { r.setRenderTarget(this.lit); r.shadowMap.autoUpdate = false; r.render(ctx.fxScene, cam); r.shadowMap.autoUpdate = true; }
     // 4 distortion
@@ -157,7 +164,7 @@ export class Pipeline {
     }
     // 6 composite. The eye adapts when the camera is inside a building.
     const want = (ctx.sites?.interiorAt ? ctx.sites.interiorAt(cam.position) : ctx.fx?.indoors?.(cam.position) ? 1 : 0) * (1 - sc.active) || ctx.world?.gloom?.(cam.position) || 0; this.indoor = ctx.freeCam ? want : (this.indoor || 0) + (want - (this.indoor || 0)) * (1 - Math.exp(-dt * (want > (this.indoor || 0) ? 1.4 : 2.6)));
-    const C = this.mComp.uniforms; C.expo.value = this.exposure * (1 + (this.low ? 2.8 : 1.9) * this.indoor); C.tBloom.value = this.bloom[0]?.texture || this.black; C.bloomK.value = 0; if (this.bloom.length) C.bloomK.value = 0.020; C.scope.value = sc.active; C.hazeK.value = sc.haze * sc.active; C.heatK.value = 1 - sc.active; C.edge.value = sc.blurEdge; C.useDist.value = useD ? 1 : 0; C.seed.value = ctx.frame % 61; C.px.value.set(1 / W, 1 / H);
+    const C = this.mComp.uniforms; C.expo.value = this.exposure * (1 + (this.low ? 2.8 : 1.9) * this.lamp * this.indoor); C.tBloom.value = this.bloom[0]?.texture || this.black; C.bloomK.value = 0; if (this.bloom.length) C.bloomK.value = 0.020; C.scope.value = sc.active; C.hazeK.value = sc.haze * sc.active; C.heatK.value = 1 - sc.active; C.edge.value = sc.blurEdge; C.useDist.value = useD ? 1 : 0; C.seed.value = ctx.frame % 61; C.px.value.set(1 / W, 1 / H);
     C.toLdr.value = 1; { this._q(this.mComp, this.ldr); // edge smoothing also on top of MSAA: that one is resolved in HDR, so bright sky behind a dark edge still steps
       const A = this.mAA.uniforms; A.px.value.set(1 / W, 1 / H); if (this.scaled) { this._q(this.mAA, this.ldr2); const F = this.mFit.uniforms; F.t.value = this.ldr2.texture; F.px.value.set(1 / W, 1 / H); this._q(this.mFit, null); } else this._q(this.mAA, null); }
     this.stats.allCalls = r.info.render.calls; this.stats.allTriangles = r.info.render.triangles;

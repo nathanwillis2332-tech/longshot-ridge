@@ -37,6 +37,8 @@ export class Waves {
   }
   /** Do not wait for the rest of the break. */
   skip() { if (this.ctx.duo?.guest) { if (!this.held) this.ctx.duo.say('skip'); return; } if (this.phase === 'break' && !this.waiting && this.t > DIP) this.t = DIP; }
+  /** Enough: the run ends here, won. For a mode that never ends by itself. */
+  finish() { if (this.phase !== 'break') return false; this.hold = false; this.phase = 'done'; this.dip = 0; this.ctx.events.emit('mission:clear', {}); return true; }
   update(dt) {
     if (this.ctx.duo?.guest) return; if (this.phase === 'break') {
       if (this.ctx.player?.dead && !this.ctx.duo?.live) { this.dip = 0; return; } if (this.waiting) return; this.t -= dt; this.dip = Math.max(0, Math.min(1, 1.25 - this.t / DIP));

@@ -1,0 +1,82 @@
+# Where the work stands
+
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, 01:52 (New York).
+
+## In one minute
+
+- The three live games are still the versions from before this work: Mission 25 (`main` of this repository), Waves 13 (`main` of `longshot-ridge-waves`), Dead Waves 13 (branch `zombies` of `longshot-ridge-waves`).
+- This repository now holds all three as modes of one game. That is pull request 1 (`modes` into `main`). It waits for the owner. **Nobody but the owner merges into `main`, pushes to `main` or changes Vercel.**
+- The upgrades (phases 0 to 6 and a look pass) are collected on the branch `next`, which is built on `modes`. When `next` is complete and green it becomes the second pull request.
+
+## Taking over
+
+1. Clone the repository, `git switch next`, `npm ci`, `npm run dev` (Mission; add `?mode=waves` or `?mode=zombies`, `&map=city` or `jungle`). Node 22. For Blender work: `pip install bpy`.
+2. Read `AGENTS.md` (the rules, they bind AI agents too), then this file, then `ARCHITECTURE.md`. What each piece did and measured: `docs/plan/results.md`. How we work on one piece: `docs/plan/work-rules.md`.
+3. Next steps, in this order:
+   - get the whole suite green on `next` (open point 1); see the newest run of `next` under Actions;
+   - open the second pull request, `next` into `modes` while pull request 1 is open (else into `main`); text ready in `docs/plan/pull-request-2.md`; the owner merges;
+   - the room service is online (open point 2). Still to do: two real phones on two networks. The preview of `next`, https://longshot-ridge-git-next-willis12.vercel.app, asks for a Vercel login; a share link without one was given to the owner (valid until 1 January 2027, 1:20 am Eastern), his friend opens the same link first and then types the code. Vercel refused the preview of f77d67a ("Deployment rate limited, retry in 24 hours", 31 December, 2:18 am): the preview shows 3c322d8, which has the same game code; a merge into `main` may not go live before the limit is over, so look at Vercel after it;
+   - after his approval he merges and sets the Vercel projects (GAME_MODE per site, see `README.md`);
+   - then the open points, then "For later", one at a time.
+4. Merge conflicts inside the very long lines: `python3 tools/linemerge.py`.
+5. To hand the work to an AI agent, say: "Read AGENTS.md and STATUS.md on the branch next of longshot-ridge and go on with the next step. Do not push to main and do not change Vercel."
+
+Nothing needed for the work lives outside GitHub. The owner also has a backup file of all three games from the morning of 30 December. The state before the move is in the history: Mission `47dbf68` (live), Waves and Dead Waves in `longshot-ridge-waves`.
+
+## Branches
+
+| Branch | What it is | State |
+|---|---|---|
+| `main` | live Mission, version 25 | do not touch |
+| `modes` | one repository, three modes | pull request 1, checks green, waits for the owner |
+| `next` | the upgrades, one after the other | all pieces are in (Mission 34, Waves 22, Dead Waves 22); checks: see below |
+| `wip/...` | snapshots of the pieces before they were joined | all of them are in `next` now; kept as a record |
+
+The repository `longshot-ridge-waves` stays as it is, as a backup of Waves and Dead Waves.
+
+## The upgrades
+
+The owner's request is in `docs/plan/upgrade-brief.txt` (it speaks of three "versions"; they are modes now). The look pass comes from a post he sent: `docs/plan/look-list.md`. Working rules for each piece: `docs/plan/work-rules.md`.
+
+| Piece | Modes | State | Where |
+|---|---|---|---|
+| 0 Trades survive a flank, first enemies know where you stand, rocket men find a place that sees you | all | done, checks green on GitHub (47 of 47) | `next` |
+| 1 Enemies use more of the map, other places in every run, 75 of 303 city houses open | all | built, own checks passed | `next` |
+| 2 Fire teams, suppression, flanks, Easy/Normal/Hard fight differently | all | built, headless fights measured; whole suite: see open points | `next` |
+| 3 Last three enemies show up, card after wave 10, page at the end of a round | all, card only Zombies | built, own checks passed | `next` |
+| 4 Revive, shared ammunition, spotting, the host checks what the guest sends | all | built, own checks passed; two real phones not tried | `next` |
+| 4b Two players: own room service, one link for all modes and sites, reconnecting, even movement | all | built, own checks passed; service not online yet, two real phones not tried | `next` |
+| 5 Baked light, haze, sky, time of day | all | built and looked at; whole suite: see open points | `next` |
+| 6 Hits by surface, lasting marks, burning wrecks | all (Zombies keeps its night colours) | built; whole suite: see open points | `next` |
+| Look: modelled city details, rooms behind windows, no repeating walls, things on the ground, river | all | built and looked at, own checks passed. City views on High went from about 600 to under 280 draw calls; a player's download of the city grows by 0.7 MB | `next` |
+
+Each piece lands on `next` as one commit (the look pass as several), with `README.md`, `ARCHITECTURE.md`, this file and the version labels.
+
+## Open points
+
+1. All pieces were joined on 30 December and passed the whole suite, 101 of 101 (run 52888374310). After that came the new line for two players; its whole run is 52911140532 (still going on 31 December, 2 am; look it up under Actions). One job of it is red, "Room service on Cloudflare's runtime": the check waited 6 seconds for a flooder to be cut off, a busy machine needs up to 11. Reproduced on a slowed core, the service itself did the right thing every time; the two checks with fixed waits now wait for the result and demand the exact closing code.
+2. **Two players, first priority of the owner.** Before: "never connects" (the free public relay in PeerJS was shut down in 2023), "connects, then drops", "laggy". Now: our own room service (`relay/`, a Cloudflare Worker), one room for all three modes and all three sites, the friend comes along when the host changes mode or map, a direct line when the networks allow it and the service when not, reconnecting without a new wave, even movement on one shared clock. **State on 31 December: the owner has made the Worker `longshot-ridge` on Cloudflare and its address stands in `src/net/address.js`, and on 31 December at 2:15 am (Eastern) the relay code from `next` (commit 9c1bc8a) was deployed to it with `npm run deploy` from `relay/`. `/health` answers `"ok":true`, a page from https://longshot-ridge.vercel.app gets a room, a page from another address is turned away, and `npm test` in `relay/` passes on the latest code. The built game was then played through it by two browsers, once in each mode, with WebRTC blocked so that everything went through the service: together, each in the right place to a centimetre, the same number of enemies, back within about a second after a 3 second cut, no errors; a message there and back took 37 ms (from a data centre in the east of the USA). Cloudflare's own build from GitHub fails (first one: 3c322d8; its log is only in the owner's dashboard; the likely cause is a root directory other than `relay`, there is no `wrangler.jsonc` at the top of the repository). It changes nothing online; until it is put right, changes in `relay/` need `npm run deploy`. All three sites must be released from the same commit. In Cloudflare set the build watch path to `relay/*`, every deployment cuts the lines for a moment.** Then two real phones on two networks. Known gaps: a friend who reloads the page does not see older holes in walls; ricochets of the friend do not count. Every new message needs a line in `src/net/rules.js`.
+3. In Mission and Waves kills with your own grenades and rockets gave no points before phase 3. They do now, so old best scores were made under the old counting.
+4. Difficulty: phase 2 put an old fault right (the muzzles of about half the soldiers were worked out from stale positions, so they could not fire). Headless, seconds per hit on the player, before and after: Easy 25 and 37, Normal 11 and 16, Hard 7 and 7. Nobody has played it by hand yet.
+5. Three houses of the city (`c_b8`, `c_b196`, `c_b245`) no longer fall to rockets in Mission and Waves because they can be entered now.
+6. Desert town on High is over the limit of 2.5 million triangles, as before (now 2.6 to 2.8, before 2.9 to 3.2). City views with all pieces: at most 374 draw calls.
+7. The soldiers who jump off the convoy still use much the same places in every run.
+8. Freeze on the owner's iPhone: fixed after two causes were found, but never seen here, so not proven on a real phone. If it happens again: Settings shows "Longest stop so far".
+9. Easy in the city may be too quiet: no hit on the scripted player in six games.
+10. With all pieces together the desert valley on High has 452 draw calls, 2 over the limit.
+
+## For later, one at a time
+
+Small differences between the modes that came from three separate repositories and were kept on purpose during the move: old sand footsteps and clean-tap buttons in Zombies; the list of things that break; tougher parked trucks (owner decides); no page when you fall in Mission (owner decides); more physics bodies; one shared choice of map; undamaged houses in Zombies probably cast no moon shadow (`paleShadows`); distance spheres in the jungle (`roundJungle`); 40 mm shots in the accuracy of Zombies (done with phase 3).
+
+## Not testable here
+
+A real iPhone, and two phones on two networks. Everything else runs with `npm test` (`tools/tests/README.md`). A whole run takes about 50 minutes on GitHub. The repository is private, so runs use the owner's Actions minutes: push finished pieces together. Snapshots on `wip/` branches carry `[skip ci]`.
+
+## Decisions of the owner
+
+- Two players: own relay on Cloudflare's free plan, first for the three Longshot modes, built so that his other games can join (`relay/README.md`, "Another game"). He has been given the steps to put it online and will send the address.
+- Hits (phase 6) in all three modes. Freeze fix went live in all three games on 30 December.
+- No limit for all assets together any more; 15 MB per file and 2048 pixel textures stay.
+- Graphics and gameplay need no approval in between as long as the quality is high. Going live always does.
+- Blender for the details of the world; nothing blocky. No blur of the background or of speed during play (phone, and enemies must stay visible).

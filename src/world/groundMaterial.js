@@ -1,16 +1,16 @@
 // Desert ground: sand with wind ripples, desert pavement (gravel), drift tone, dirt road. Everything is world-space and band limited
 // by mipmapped textures, so it holds from 20 cm to several km and through the 25x scope.
 import * as THREE from 'three';
-import { MAPS } from './terrainLayout.js';
+import { MAPS, BUILT } from './terrainLayout.js';
 import { WIND_X, WIND_Z } from './drift.js';
 
 export function groundMaterial(ctx, tex) {
   const low = ctx.settings.quality === 'low';
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.name = 'ground';
   const v4 = (r) => new THREE.Vector4(r.x0, r.z0, 1 / r.size, 1 / r.size);
-  const U = { tNoise: { value: tex.noise }, tRip: { value: tex.ripples }, tGC: { value: tex.gravelC }, tGN: { value: tex.gravelN }, tGrain: { value: tex.grain }, tMN: { value: tex.maskNear }, tMF: { value: tex.maskFar }, uMN: { value: v4(MAPS.near) }, uMF: { value: v4(MAPS.far) }, tZone: { value: tex.zones }, tMud: { value: tex.mud } };
+  const U = { tNoise: { value: tex.noise }, tRip: { value: tex.ripples }, tGC: { value: tex.gravelC }, tGN: { value: tex.gravelN }, tGrain: { value: tex.grain }, tMN: { value: tex.maskNear }, tMF: { value: tex.maskFar }, uMN: { value: v4(MAPS.near) }, uMF: { value: v4(MAPS.far) }, tZone: { value: tex.zones }, tMud: { value: tex.mud }, tBuilt: { value: tex.built }, uBu: { value: v4(BUILT) } };
   m.userData.uniforms = U; m.defines = { ...m.defines, WX: WIND_X.toFixed(4), WZ: WIND_Z.toFixed(4) }; m.defines.LR_SHADOW_NO_OFFSET = 1; if (low) m.defines.GROUND_LOW = 1;
-  m.customProgramCacheKey = () => 'ground' + (low ? 'L' : '');
+  m.customProgramCacheKey = () => 'ground2' + (low ? 'L' : '');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', /* glsl */`
@@ -18,6 +18,7 @@ export function groundMaterial(ctx, tex) {
       vec3 gN, gSide; float gSun, gAO, gRo;
       float roadZ(highp float x){ return -430.0 + 22.0 * sin(x * 0.0061 + 0.8) + 8.0 * sin(x * 0.017 + 2.0); }
       float roadD(highp vec2 p){ highp float d = 22.0 * 0.0061 * cos(p.x * 0.0061 + 0.8) + 8.0 * 0.017 * cos(p.x * 0.017 + 2.0); return (p.y - roadZ(p.x)) / sqrt(1.0 + d * d); }
+      uniform sampler2D tBuilt; uniform highp vec4 uBu; float gBuilt(highp vec2 p) { highp vec2 u = (p - uBu.xy) * uBu.zw; return all(greaterThan(u, vec2(0.0))) && all(lessThan(u, vec2(1.0))) ? mix(0.30, 1.0, texture2D(tBuilt, u).g) : 1.0; }   // beside a wall half the sky is gone
       vec2 dec(vec4 t){ return t.xy * 2.0 - 1.0; }
       vec2 slope(vec2 n){ return n / sqrt(max(0.06, 1.0 - dot(n, n))); }                          // -dh/dx, -dh/dz`)
     .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + /* glsl */`
@@ -26,7 +27,7 @@ export function groundMaterial(ctx, tex) {
         float dist = length(wp - atCamPos);
         // ---- baked masks
         highp vec2 un = (p - uMN.xy) * uMN.zw, uf = (p - uMF.xy) * uMF.zw; vec2 en = abs(un - 0.5), ef = abs(uf - 0.5);
-        vec3 M = mix(vec3(1.0, 0.25, 0.5), texture2D(tMF, uf).rgb, 1.0 - smoothstep(0.47, 0.495, max(ef.x, ef.y))); M = mix(M, texture2D(tMN, un).rgb, 1.0 - smoothstep(0.47, 0.495, max(en.x, en.y)));
+        vec3 M = mix(vec3(0.0, 0.25, 0.5), texture2D(tMF, uf).rgb, 1.0 - smoothstep(0.47, 0.495, max(ef.x, ef.y))); M = mix(M, texture2D(tMN, un).rgb, 1.0 - smoothstep(0.47, 0.495, max(en.x, en.y)));
         // ---- multi-scale variation
         vec4 n0 = texture2D(tNoise, p / 1370.0 + 0.13), n1 = texture2D(tNoise, mat2(0.83, 0.557, -0.557, 0.83) * p / 263.0), n2 = texture2D(tNoise, mat2(0.41, -0.912, 0.912, 0.41) * p / 61.0), n3 = texture2D(tNoise, mat2(-0.72, 0.694, -0.694, -0.72) * p / 13.7);
         vec2 w = vec2(p.x * WX + p.y * WZ, -p.x * WZ + p.y * WX);                                                                  // along / across the wind
@@ -75,7 +76,7 @@ export function groundMaterial(ctx, tex) {
         if (g > 0.05 || road > 0.0)
         #endif
         {
-          highp vec2 q = vec2(p.x, -p.y), qx = vec2(dx.x, -dx.y), qy = vec2(dy.x, -dy.y); float gg = mix(g, 0.40, road);
+          highp vec2 q = vec2(p.x, -p.y) + (n3.rb - 0.5) * 0.8 + (n2.ga - 0.5) * 2.0, qx = vec2(dx.x, -dx.y), qy = vec2(dy.x, -dy.y); float gg = mix(g, 0.40, road); /* pulled this way and that: the same stones do not lie in rows */
           #ifndef GROUND_LOW
           if (foot < 0.004) { vec3 v = normalize(atCamPos - wp); float h = textureGrad(tGC, q / 2.4, qx / 2.4, qy / 2.4).a - 0.3; q += vec2(v.x, -v.z) / max(v.y, 0.35) * h * 0.040 * smoothstep(0.004, 0.0015, foot); }
           #endif
@@ -118,9 +119,9 @@ export function groundMaterial(ctx, tex) {
         if (foot < 0.014) { float k = 1.0 - smoothstep(0.0030, 0.014, foot); vec4 q = textureGrad(tGrain, vec2(p.x, -p.y) / 0.6, vec2(dx.x, -dx.y) / 0.6, vec2(dy.x, -dy.y) / 0.6); S += dec(q) * 0.50 * k * (1.0 - 0.6 * gw); alb *= 1.0 + (q.b - 0.5) * 0.95 * k * (1.0 - 0.5 * gw); }
         #endif
         ao *= clamp(1.0 + (0.5 - M.b) * 0.5, 0.75, 1.1);
-        gN = normalize(normalize(vec3(S.x, 1.0, S.y)) + gSide); gSun = M.r * sv; gAO = ao;
+        gN = normalize(normalize(vec3(S.x, 1.0, S.y)) + gSide); gSun = lrOver(M.r) * sv; gAO = ao * gBuilt(p);
       }`)
-    .replace('#include <map_fragment>', 'vec3 gAlb; ground(vLrWp, normalize(transformNormalByInverseViewMatrix(vNormal, viewMatrix)), gAlb); diffuseColor.rgb = gAlb;\n#define LR_SUN_VIS gSun')
+    .replace('#include <map_fragment>', 'vec3 gAlb; ground(vLrWp, normalize(transformNormalByInverseViewMatrix(vNormal, viewMatrix)), gAlb); diffuseColor.rgb = gAlb;\nlrUp = 0.0;\n#define LR_SUN_VIS gSun')
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRo;')
     .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO;');
