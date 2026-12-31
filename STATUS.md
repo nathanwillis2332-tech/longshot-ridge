@@ -53,16 +53,15 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 ## Open points
 
 1. All pieces were joined on the evening of 30 December. The last whole run (52862164156: phases 0, 1, 3, 4) passed 80 of 81; the one failure was the script of `end/summary` in Zombies (a target knocked over and held still), put right. The first whole run with all pieces is 52874800038. When it is green: second pull request.
-2. Two players: there is no relay server, so some networks may not connect. The host cannot check the guest's own health and ammunition. Every new message needs a line in `src/net/rules.js`, or it is dropped.
+2. **Two players, first priority (owner, 30 December, evening): "never connects", "connects, then drops", "laggy or out of sync".** Likely cause of the first: the only relay for phones on different networks is the public one in the defaults of PeerJS (`turn:eu-0.turn.peerjs.com`), and that service was shut down in December 2023. Being built on `duo-room` and `duo-sync`: our own room service on Cloudflare (folder `relay/`), one room for all three modes that the friend stays in when the host changes mode or map, a direct line when there is one and the relay when there is not; then smooth movement under real delay. The owner makes the Cloudflare account. Later the other games of the owner may use the same service. Until it is merged the live games keep the old way.
 3. In Mission and Waves kills with your own grenades and rockets gave no points before phase 3. They do now, so old best scores were made under the old counting.
 4. Difficulty: phase 2 put an old fault right (the muzzles of about half the soldiers were worked out from stale positions, so they could not fire). Headless, seconds per hit on the player, before and after: Easy 25 and 37, Normal 11 and 16, Hard 7 and 7. Nobody has played it by hand yet.
 5. Three houses of the city (`c_b8`, `c_b196`, `c_b245`) no longer fall to rockets in Mission and Waves because they can be entered now.
 6. Desert town on High is over the limit of 2.5 million triangles, as before (now 2.6 to 2.8, before 2.9 to 3.2). City views with all pieces: at most 374 draw calls.
 7. The soldiers who jump off the convoy still use much the same places in every run.
 8. Freeze on the owner's iPhone: fixed after two causes were found, but never seen here, so not proven on a real phone. If it happens again: Settings shows "Longest stop so far".
-9. A shot from a free camera hit the house `c_b270` of the city near (279, -387) where the picture showed an open street. Either the house is not drawn or the camera stood wrong. Not looked into yet.
-10. Easy in the city may be too quiet: no hit on the scripted player in six games.
-11. With all pieces together the desert valley on High has 452 draw calls, 2 over the limit.
+9. Easy in the city may be too quiet: no hit on the scripted player in six games.
+10. With all pieces together the desert valley on High has 452 draw calls, 2 over the limit.
 
 ## For later, one at a time
 
