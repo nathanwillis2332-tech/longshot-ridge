@@ -4,4 +4,4 @@ export const MAPS = [['desert', 'Desert'], ['city', 'City'], ['jungle', 'Jungle'
 const want = U.get('map') || kept || (typeof process !== 'undefined' && process.env?.MAP) || 'desert';
 export const MAP_ID = MAPS.some((m) => m[0] === want) ? want : 'desert', CITY = MAP_ID === 'city', JUNGLE = MAP_ID === 'jungle', DESERT = MAP_ID === 'desert';
 /** The other map is another set of files, so the page loads again. */
-export function chooseMap(k) { try { localStorage.setItem('lr.map', k); } catch {} const u = new URL(location.href); u.searchParams.delete('map'); try { if (localStorage.getItem('lr.map') !== k) u.searchParams.set('map', k); } catch { u.searchParams.set('map', k); } if (u.href === location.href) location.reload(); else location.href = u.href; }
+export function chooseMap(k) { try { localStorage.setItem('lr.map', k); } catch {} const u = new URL(location.href); u.hash = ''; for (const n of ['map', 'duo', 'host']) u.searchParams.delete(n); try { if (localStorage.getItem('lr.map') !== k) u.searchParams.set('map', k); } catch { u.searchParams.set('map', k); } if (u.href === location.href) location.reload(); else location.href = u.href; }

@@ -1,5 +1,5 @@
 // node tools/tests/net/rules.test.mjs - two players, without a browser: what gets through the door of the host and of the guest, and what the host makes of the guest's shots, throws and steps
-import { fromGuest, fromHost, Gate, plain, Tap } from '../../../src/net/rules.js'; import { newCode, cleanCode, roomOf, keyOf, whole, byHand, localBroker } from '../../../src/net/link.js'; import { Judge, flight, reach } from '../../../src/net/judge.js'; import { AMMO, WEAPONS, damageAt } from '../../../src/core/ammo.js'; import { ACTIONS } from '../../../src/human/motion/actions.js'; import { CALLS } from '../../../src/soldiers/calls.js'; import { RangeCard, step, STEP } from '../../../src/combat/ballistics.js';
+import { fromGuest, fromHost, Gate, plain, Tap } from '../../../src/net/rules.js'; import { newCode, cleanCode, roomOf, keyOf, whole, byHand } from '../../../src/net/link.js'; import { localRelay } from '../../../src/net/address.js'; import { Judge, flight, reach } from '../../../src/net/judge.js'; import { AMMO, WEAPONS, damageAt } from '../../../src/core/ammo.js'; import { ACTIONS } from '../../../src/human/motion/actions.js'; import { CALLS } from '../../../src/soldiers/calls.js'; import { RangeCard, step, STEP } from '../../../src/combat/ballistics.js';
 let bad = 0; const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) bad++; }; let T = 0; const now = () => T, J = JSON.stringify;
 const w = { guns: WEAPONS, ammo: AMMO, acts: ACTIONS, trades: { heavy: 1, radio: 1, grenadier: 1 }, bones: { head: 1, chest: 1, upperChest: 1 } }, dead = { ...w, kinds: { hoodie: 1, brute: 1 }, drops: { double: 1, purge: 1 } }, up = [0, 1, 0], gate = (host, words = w) => new Gate(host ? fromGuest(words) : fromHost(words), { host, now });
 console.log('WHAT THE HOST HEARS FROM THE GUEST'); {
@@ -49,6 +49,6 @@ console.log('STEPS'); {
 }
 console.log('THE CODE'); {
   const c = newCode(); ok(/^[A-Z2-9]{18}$/.test(c) && c !== newCode() && whole(c) && !whole(roomOf(c)), 'six letters of room and twelve of key, another one each time'); ok(roomOf(c) + keyOf(c) === c && cleanCode(byHand(c)) === c.slice(0, 10), `by hand it is ${byHand(c).length - 2} letters: ${byHand(c)}`); ok(cleanCode(' abc-def k7m2 ') === 'ABCDEFK7M2', 'small letters, spaces and dashes do not matter');
-  ok(['127.0.0.1:9', 'localhost:8123', '127.0.0.1:65000'].every(localBroker) && ![null, '', 'example.org:80', '127.0.0.1.example.org:80', '127.0.0.1:9/x'].some(localBroker), 'another service than the real one only on this machine');
+  globalThis.location = { hostname: '127.0.0.1' }; ok(['127.0.0.1:9', 'localhost:8123', '127.0.0.1:65000'].every(localRelay) && ![null, '', 'example.org:80', '127.0.0.1.example.org:80', '127.0.0.1:9/x'].some(localRelay), 'another service than the real one only on this machine');
 }
 console.log(bad ? `BAD ${bad}` : 'ALL OK'); process.exit(bad ? 1 : 0);

@@ -1,6 +1,6 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 30 December 2026, 21:42 (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, 00:46 (New York).
 
 ## In one minute
 
@@ -28,7 +28,7 @@ Nothing needed for the work lives outside GitHub. The owner also has a backup fi
 |---|---|---|
 | `main` | live Mission, version 25 | do not touch |
 | `modes` | one repository, three modes | pull request 1, checks green, waits for the owner |
-| `next` | the upgrades, one after the other | all pieces are in (Mission 33, Waves 21, Dead Waves 21); checks: see below |
+| `next` | the upgrades, one after the other | all pieces are in (Mission 34, Waves 22, Dead Waves 22); checks: see below |
 | `wip/...` | snapshots of the pieces before they were joined | all of them are in `next` now; kept as a record |
 
 The repository `longshot-ridge-waves` stays as it is, as a backup of Waves and Dead Waves.
@@ -52,8 +52,8 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 
 ## Open points
 
-1. All pieces were joined on the evening of 30 December. The first whole run with all of them (52874800038) passed 96 of 101. All five failures were in the checks, not in the game: a camera inside a wall, a hostile's grenade taken for the player's, a dead man who had fallen over, a spot with something before the muzzle, a truck measured from its middle. Put right, each passes; a new whole run has to confirm it.
-2. **Two players, first priority (owner, 30 December, evening): "never connects", "connects, then drops", "laggy or out of sync".** Likely cause of the first: the only relay for phones on different networks is the public one in the defaults of PeerJS (`turn:eu-0.turn.peerjs.com`), and that service was shut down in December 2023. Being built on `duo-room` and `duo-sync`: our own room service on Cloudflare (folder `relay/`), one room for all three modes that the friend stays in when the host changes mode or map, a direct line when there is one and the relay when there is not; then smooth movement under real delay. The owner makes the Cloudflare account. Later the other games of the owner may use the same service. Until it is merged the live games keep the old way.
+1. All pieces were joined on 30 December and passed the whole suite, 101 of 101 (run 52888374310). After that came the new line for two players; its whole run has to confirm it.
+2. **Two players, first priority of the owner.** Before: "never connects" (the free public relay in PeerJS was shut down in 2023), "connects, then drops", "laggy". Now: our own room service (`relay/`, a Cloudflare Worker), one room for all three modes and all three sites, the friend comes along when the host changes mode or map, a direct line when the networks allow it and the service when not, reconnecting without a new wave, even movement on one shared clock. **Still to do: the owner puts the service online (steps in `relay/README.md`), then its address goes into `src/net/address.js`. Until then nobody can play together and the game says so.** Then two real phones on two networks. Known gaps: a friend who reloads the page does not see older holes in walls; ricochets of the friend do not count. Every new message needs a line in `src/net/rules.js`.
 3. In Mission and Waves kills with your own grenades and rockets gave no points before phase 3. They do now, so old best scores were made under the old counting.
 4. Difficulty: phase 2 put an old fault right (the muzzles of about half the soldiers were worked out from stale positions, so they could not fire). Headless, seconds per hit on the player, before and after: Easy 25 and 37, Normal 11 and 16, Hard 7 and 7. Nobody has played it by hand yet.
 5. Three houses of the city (`c_b8`, `c_b196`, `c_b245`) no longer fall to rockets in Mission and Waves because they can be entered now.

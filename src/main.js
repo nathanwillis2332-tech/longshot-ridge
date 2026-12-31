@@ -7,4 +7,6 @@ import { mode, loadMode, MODE_ID, HOME } from './core/mode.js';
 const load = document.getElementById('load'), fail = (e) => { console.error(e); const p = load?.querySelector('p'); if (p) p.textContent = 'The game could not start: ' + (e?.message || e); };
 /** The page was built for another mode (?mode= in the address): give it this one's name and colours. */
 function dress({ title, load: html, css }) { document.title = title; const s = document.createElement('style'); s.textContent = css; document.head.append(s); if (load) load.innerHTML = html; }
-try { await loadMode(); if (MODE_ID !== HOME) dress(mode.page); (await import('./game.js')).start(); } catch (e) { fail(e); }
+/** Two players: first to the room of the code. A friend may have to go to another mode, map or site; then nothing is loaded here. */
+async function door() { if (!new URLSearchParams(location.search).has('duo')) return false; try { return await (await import('./net/door.js')).enter((t) => { const p = load?.querySelector('p'); if (p) p.textContent = t; }); } catch (e) { console.error(e); return false; } }
+try { if (!(await door())) { await loadMode(); if (MODE_ID !== HOME) dress(mode.page); (await import('./game.js')).start(); } } catch (e) { fail(e); }

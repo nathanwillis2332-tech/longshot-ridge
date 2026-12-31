@@ -14,5 +14,7 @@ export const mode = { id: MODE_ID, look: {}, rules: {} };
 export async function loadMode(id = MODE_ID) {
   const m = await ({ mission: () => import('../modes/mission/index.js'), waves: () => import('../modes/waves/index.js'), zombies: () => import('../modes/zombies/index.js') })[id](); Object.assign(mode, { id }, m.default); if (mode.parts) Object.assign(mode, (await mode.parts()).default); return mode;
 }
+/** To another address of the game. The same address again is loaded again: with a "#" in it (two players) a browser would otherwise stay where it is. */
+export function jump(href, replace = false) { if (href.split('#')[0] === location.href.split('#')[0]) { if (href !== location.href) history.replaceState(null, '', href); location.reload(); } else if (replace) location.replace(href); else location.href = href; }
 /** Another mode is another set of files, so the page loads again. */
-export function chooseMode(k) { const u = new URL(location.href); for (const n of ['mode', 'wave', 'start', 'duo', 'host']) u.searchParams.delete(n); if (k !== HOME) u.searchParams.set('mode', k); if (u.href === location.href) location.reload(); else location.href = u.href; }
+export function chooseMode(k) { const u = new URL(location.href); for (const n of ['mode', 'wave', 'start', 'duo', 'host']) u.searchParams.delete(n); if (k !== HOME) u.searchParams.set('mode', k); u.hash = ''; jump(u.href); }

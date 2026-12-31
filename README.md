@@ -71,7 +71,9 @@ In all modes you choose the difficulty (on Easy and Normal aim help is on, on Ha
 
 ### With a friend
 
-One of you taps Play with a friend and sends the link (or reads out the ten letters; the other one picks the same mode and taps I have a code). You begin together as soon as both have tapped. Only the friend's own device gets back in when the line was lost; another one needs a new link.
+One of you taps Play with a friend and sends the link, or reads out the ten letters; the other one taps I have a code in any of the three games. You begin together as soon as both have tapped. You stay together from then on: whoever made the link can pick another mode or another map at any time, before a round or after it, and the friend comes along by himself.
+
+It works on any network, also between two phones on mobile data. If you switch to another app, lock the screen or change from wifi to mobile data, the game says that your friend is reconnecting and goes on when the line is back. The place is kept for two minutes; after that, or when the friend has left with Play alone, somebody else can come in with the link. Whoever comes back, or has loaded the page again by mistake, joins the running fight: no new wave, the points stay. A line with some delay does not make enemies jump: each of you sees them a moment later than they are at the other one's phone, but evenly, and a hit counts where you saw it. A shot that is surely deadly drops your target at once; it counts as soon as the friend's phone agrees.
 
 - **Help him up.** Whoever falls bleeds for about half a minute. Go to him and hold E, on a phone the blue button beside Reload, for four seconds. Letting go or being hit starts it over. If nobody comes he is back after 20 more seconds, or when the wave ends. If you both lie there it is lost.
 - **Give ammunition.** Beside a friend whose gun is running low, H or the blue button hands him a magazine or two from your own.
@@ -137,6 +139,8 @@ The first start picks High, Medium or Low from your graphics chip. Change it on 
 | `npm test` | all checks (needs a build); `npm run test:unit` only those without a browser |
 
 `STATUS.md` says where the work stands and what is open. `ARCHITECTURE.md` explains the parts, `src/modes/README.md` how to change or add a mode, `AGENTS.md` the rules for changes. Every push and pull request builds all three modes and runs the checks on GitHub.
+
+Playing together needs the room service in the folder `relay`, which runs on Cloudflare's free plan. `relay/README.md` says how to put it online; its address goes into `src/net/address.js`.
 
 The three sites build from this repository. Each Vercel project has the environment variable GAME_MODE set to `mission`, `waves` or `zombies`; the rest is in `vercel.json`.
 
