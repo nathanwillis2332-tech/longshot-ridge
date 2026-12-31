@@ -3,7 +3,7 @@
 import page from './page.json';
 export default {
   page,
-  line: 'waves', heading: 'Longshot Ridge: Waves', version: 'Waves, version 18', soldiers: true,
+  line: 'waves', heading: 'Longshot Ridge: Waves', version: 'Waves, version 21', soldiers: true,
   rules: { overAt: 1, towerMarksmen: 1 },
   day: { waves: 10 },   // dusk falls with the last wave
   texts: {
