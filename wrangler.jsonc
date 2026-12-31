@@ -1,0 +1,15 @@
+{
+  // For Cloudflare when it builds from the top of the repository (Workers Builds without "root directory"). The room service itself lives in relay/, and so does the file this one repeats: relay/wrangler.jsonc. tools/tests/net/relay.test.mjs says when the two differ.
+  // The name decides the address: https://longshot-ridge.<your account>.workers.dev
+  "name": "longshot-ridge",
+  "main": "relay/src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // One object per room. new_sqlite_classes is the kind that the free plan includes.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // How long a place is kept for somebody who lost the line.
+  "vars": { "KEEP_SECONDS": "120" },
+  // No records of who called.
+  "observability": { "enabled": false }
+}
