@@ -9,5 +9,6 @@ Used by everybody who builds one of the pieces in `STATUS.md`, person or AI agen
 - Since phase 1 enemies stand somewhere else in every run. A check that needs a man at a certain place puts him there itself.
 - At most two browsers at once on a small machine (`tools/tests/lib/slot.mjs`). The checks without a browser (`npm run test:unit`, `tools/tests/enemies/world.mjs`) answer many questions faster.
 - Phones: the owner plays on an iPhone and had the game freeze because of heavy effects. Nothing may build a shader during play (`src/core/warm.js`), allocate every frame or make a phone's picture clearly heavier. Without a graphics card judge by draw calls, triangles, pixels times steps and milliseconds of `update()`.
+- Merge conflicts inside long lines: `python3 tools/linemerge.py`.
 - Measure views before and after: `tools/tests/quality/views.mjs`, on High and on Low.
 - Report what was not finished and not verified.

@@ -1,12 +1,26 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 30 December 2026, 19:58 (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 30 December 2026, 20:20 (New York).
 
 ## In one minute
 
 - The three live games are still the versions from before this work: Mission 25 (`main` of this repository), Waves 13 (`main` of `longshot-ridge-waves`), Dead Waves 13 (branch `zombies` of `longshot-ridge-waves`).
 - This repository now holds all three as modes of one game. That is pull request 1 (`modes` into `main`). It waits for the owner. **Nobody but the owner merges into `main`, pushes to `main` or changes Vercel.**
 - The upgrades (phases 0 to 6 and a look pass) are collected on the branch `next`, which is built on `modes`. When `next` is complete and green it becomes the second pull request.
+
+## Taking over
+
+1. Clone the repository, `git switch next`, `npm ci`, `npm run dev` (Mission; add `?mode=waves` or `?mode=zombies`, `&map=city` or `jungle`). Node 22. For Blender work: `pip install bpy`.
+2. Read `AGENTS.md` (the rules, they bind AI agents too), then this file, then `ARCHITECTURE.md`. What each piece did and measured: `docs/plan/results.md`. How we work on one piece: `docs/plan/work-rules.md`.
+3. Next steps, in this order:
+   - get the whole suite green on `next` (open point 1); see the newest run of `next` under Actions;
+   - open the second pull request, `next` into `main`, or into `modes` if pull request 1 is still open; title begins with `[All]`; tell the owner what changed and that he merges;
+   - after his approval he merges and sets the Vercel projects (GAME_MODE per site, see `README.md`);
+   - then the open points, then "For later", one at a time.
+4. Merge conflicts inside the very long lines: `python3 tools/linemerge.py`.
+5. To hand the work to an AI agent, say: "Read AGENTS.md and STATUS.md on the branch next of longshot-ridge and go on with the next step. Do not push to main and do not change Vercel."
+
+Nothing needed for the work lives outside GitHub. The owner also has a backup file of all three games from the morning of 30 December. The state before the move is in the history: Mission `47dbf68` (live), Waves and Dead Waves in `longshot-ridge-waves`.
 
 ## Branches
 
@@ -43,9 +57,12 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 3. In Mission and Waves kills with your own grenades and rockets gave no points before phase 3. They do now, so old best scores were made under the old counting.
 4. Difficulty: phase 2 put an old fault right (the muzzles of about half the soldiers were worked out from stale positions, so they could not fire). Headless, seconds per hit on the player, before and after: Easy 25 and 37, Normal 11 and 16, Hard 7 and 7. Nobody has played it by hand yet.
 5. Three houses of the city (`c_b8`, `c_b196`, `c_b245`) no longer fall to rockets in Mission and Waves because they can be entered now.
-6. Desert town on High is over the limit of 2.5 million triangles, as before (now 2.6 to 2.8, before 2.9 to 3.2). All city views are under 280 draw calls since the look pass.
+6. Desert town on High is over the limit of 2.5 million triangles, as before (now 2.6 to 2.8, before 2.9 to 3.2). City views with all pieces: at most 374 draw calls.
 7. The soldiers who jump off the convoy still use much the same places in every run.
 8. Freeze on the owner's iPhone: fixed after two causes were found, but never seen here, so not proven on a real phone. If it happens again: Settings shows "Longest stop so far".
+9. A shot from a free camera hit the house `c_b270` of the city near (279, -387) where the picture showed an open street. Either the house is not drawn or the camera stood wrong. Not looked into yet.
+10. Easy in the city may be too quiet: no hit on the scripted player in six games.
+11. With all pieces together the desert valley on High has 452 draw calls, 2 over the limit.
 
 ## For later, one at a time
 

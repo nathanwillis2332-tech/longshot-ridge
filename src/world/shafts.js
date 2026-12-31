@@ -19,13 +19,14 @@ export class Shafts {
       void main() {
         highp float z = min(atmosViewZ(textureLod(tDepth, vUv, 0.0).r), 4000.0); vec2 q = (vUv * 2.0 - 1.0) * vec2(atNearFar.z * atNearFar.w, atNearFar.z); highp vec3 dir = mat3(atCamWorld) * vec3(q, -1.0); float l = length(dir); dir /= l; highp float D = min(z * l, uK.w);
         float c = dot(dir, atSunDir), g = 0.62, hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.16 + 0.10;                       // dust throws the light mostly onwards
-        ivec2 px = ivec2(gl_FragCoord.xy) & 3; float j = (float((px.x * 4 + px.y * 7 + ((px.x ^ px.y) & 1) * 9) & 15) + 0.5) / 16.0, sum = 0.0, tau = 0.0;
+        ivec2 px = ivec2(gl_FragCoord.xy) & 3; float j = (float((px.x * 4 + px.y * 7 + ((px.x ^ px.y) & 1) * 9) & 15) + 0.5) / 16.0, sum = 0.0, all = 1e-6, tau = 0.0;
         for (int i = 0; i < STEPS; i++) {
           float a = (float(i) + j) / float(STEPS), t = D * a * sqrt(a), dt = D * 1.5 * sqrt(a) / float(STEPS); highp vec3 p = atCamPos + dir * t;
           float near = uK.z * smoothstep(16.0, 9.0, t), low = exp(-max(p.y - atAir.w, 0.0) / (atAir.z * 2.5)); vec2 w = p.xz * 0.021 - atWind.xz * atTime * 0.010; float nz = textureLod(tNoise, w + p.y * 0.013, 1.0).g;
           float rho = mix(uK.x * (0.0004 + 0.0014 * low) * (0.35 + 1.3 * smoothstep(0.30, 0.70, nz)), uK.y * 0.045 * (0.75 + 0.5 * nz), near); tau += rho * dt * 0.6;
-          sum += rho * dt * exp(-tau) * sunAt(p); }
-        float x = sum * hg; gl_FragColor = vec4(atSunCol * (x / (1.0 + 2.4 * x)), z); }`   // a veil may never swallow what stands behind it
+          float e = rho * dt * exp(-tau); all += e; sum += e * sunAt(p); }
+        float f = sum / all; f *= f; float x = sum * hg * (1.0 - 0.75 * f * f * (1.0 - uK.z));                       // beams need shade beside them: in the open, where the sun is everywhere, they would only lay a grey veil over the picture
+        gl_FragColor = vec4(atSunCol * (x / (1.0 + 2.4 * x)), z); }`   // a veil may never swallow what stands behind it
      , { tDepth: { value: P.depthTexture }, tNoise: { value: noise }, atCamWorld: atmosUniforms.atCamWorld, lrShadowM: shadowUniforms.lrShadowM, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uK: { value: new THREE.Vector4(1, 1, 0, 90) } }));
     this.over = applyAtmos(mat(ATMOS_GLSL + /* glsl */`
       uniform sampler2D tL; uniform highp sampler2D tDepth; uniform vec2 px;
