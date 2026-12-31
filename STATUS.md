@@ -65,6 +65,10 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 9. Easy in the city may be too quiet: no hit on the scripted player in six games.
 10. With all pieces together the desert valley on High has 452 draw calls, 2 over the limit.
 
+## Next piece: graphics
+
+Not started. The full brief is `docs/plan/graphics-brief.md` (31 December, written for another agent): sandbags first without credits, then a test of at most 100 Higgsfield credits, then the rest, each step with the owner's yes. His balance that day was 0.5 credits. Work goes on the branch `graphics`, made from `next`.
+
 ## For later, one at a time
 
 Small differences between the modes that came from three separate repositories and were kept on purpose during the move: old sand footsteps and clean-tap buttons in Zombies; the list of things that break; tougher parked trucks (owner decides); no page when you fall in Mission (owner decides); more physics bodies; one shared choice of map; undamaged houses in Zombies probably cast no moon shadow (`paleShadows`); distance spheres in the jungle (`roundJungle`); 40 mm shots in the accuracy of Zombies (done with phase 3).
