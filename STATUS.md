@@ -1,6 +1,6 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 30 December 2026, 20:20 (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 30 December 2026, 21:42 (New York).
 
 ## In one minute
 
@@ -52,7 +52,7 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 
 ## Open points
 
-1. All pieces were joined on the evening of 30 December. The last whole run (52862164156: phases 0, 1, 3, 4) passed 80 of 81; the one failure was the script of `end/summary` in Zombies (a target knocked over and held still), put right. The first whole run with all pieces is 52874800038. When it is green: second pull request.
+1. All pieces were joined on the evening of 30 December. The first whole run with all of them (52874800038) passed 96 of 101. All five failures were in the checks, not in the game: a camera inside a wall, a hostile's grenade taken for the player's, a dead man who had fallen over, a spot with something before the muzzle, a truck measured from its middle. Put right, each passes; a new whole run has to confirm it.
 2. **Two players, first priority (owner, 30 December, evening): "never connects", "connects, then drops", "laggy or out of sync".** Likely cause of the first: the only relay for phones on different networks is the public one in the defaults of PeerJS (`turn:eu-0.turn.peerjs.com`), and that service was shut down in December 2023. Being built on `duo-room` and `duo-sync`: our own room service on Cloudflare (folder `relay/`), one room for all three modes that the friend stays in when the host changes mode or map, a direct line when there is one and the relay when there is not; then smooth movement under real delay. The owner makes the Cloudflare account. Later the other games of the owner may use the same service. Until it is merged the live games keep the old way.
 3. In Mission and Waves kills with your own grenades and rockets gave no points before phase 3. They do now, so old best scores were made under the old counting.
 4. Difficulty: phase 2 put an old fault right (the muzzles of about half the soldiers were worked out from stale positions, so they could not fire). Headless, seconds per hit on the player, before and after: Easy 25 and 37, Normal 11 and 16, Hard 7 and 7. Nobody has played it by hand yet.
