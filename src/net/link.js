@@ -1,4 +1,4 @@
-// The line between two players: say() arrives always and in order, blurt() may be overtaken by the next one (positions).
+// The line between two pages, the host and one of his friends (with three friends the host has three of them, see net/duo.js): say() arrives always and in order, blurt() may be overtaken by the next one (positions).
 // It has two ways. The room of our own service (room.js) always works and is the base; when the networks of the two allow it, a direct line (direct.js) opens and everything moves over to it. If that breaks, the next word goes through the room again, and nothing is lost: what the other side has not confirmed is said once more.
 /*
  Text between the two pages, whichever way it takes:
@@ -15,9 +15,9 @@ export { newCode, cleanCode, roomOf, keyOf, whole, byHand } from './room.js';
 const SILENT = 3, LOST = 8, DEAF = 1.6, TRIES = [0.2, 6, 20, 60, 180], NAME = 4, MOST = 3e6;
 export class Link {
   /** room: the line to the room if it stands already (door.js), else game, host, code, relay, now, info for a new one (room.js). gate: what is let through (net/rules.js). on: { state(name, info), say(message), blurt(ArrayBuffer), now(what is being played) } */
-  constructor({ room = null, gate = null, on, ...o }) {
-    this.room = room || new Room(o); this.host = this.room.host; this.code = this.room.code; this.gate = gate; this.on = on; this.peer = this.host ? 1 : 0; this.up = this.dead = this.waiting = false; this.direct = false; this.relayed = true; this.line = null; this.n = 0; this.tryN = 0; this.slow = (this.room.local && +new URLSearchParams(location.search || '').get('patience')) || 1; /* checks on a busy machine */ this.stat = { again: 0, direct: 0, relay: 0 }; this.tickAt = clock(); this._fresh();
-    this.room.on = (k, d) => this._room(k, d); this.watch = setInterval(() => this._tick(), 200); const R = this.room; if (R.dead) this._room('no', R.why); else if (R.in) this._room('in'); else if (R.why === 'none') this._room('no', 'none');
+  constructor({ room = null, gate = null, on, peer = null, hub = false, ...o }) {
+    this.room = room || new Room(o); this.host = this.room.host; this.code = this.room.code; this.gate = gate; this.on = on; this.peer = peer ?? (this.host ? 1 : 0); this.hub = hub; /* one of several lines in the same room: whoever made them hands on what the room says, and closes it */ this.up = this.dead = this.waiting = false; this.direct = false; this.relayed = true; this.line = null; this.n = 0; this.tryN = 0; this.slow = (this.room.local && +new URLSearchParams(location.search || '').get('patience')) || 1; /* checks on a busy machine */ this.stat = { again: 0, direct: 0, relay: 0 }; this.tickAt = clock(); this._fresh();
+    if (!hub) this.room.on = (k, d) => this._room(k, d); this.watch = setInterval(() => this._tick(), 200); const R = this.room; if (R.dead) this._room('no', R.why); else if (R.in) this._room('in'); else if (R.why === 'none') this._room('no', 'none');
   }
   /** A new stretch: numbers begin at one, whatever was on its way is void. */
   _fresh() { this.me = letters(NAME); this.his = null; this.out = []; this.size = 0; this.seq = 0; this.got = 0; this.held = new Map(); this.ackT = 0; this.heard = clock(); this.wait0 = 1; }
@@ -27,7 +27,7 @@ export class Link {
   // ------------------------------------------------------------------ what the room says
   _room(k, d) {
     if (this.dead) return; switch (k) {
-      case 'in': case 'here': case 'seats': if (k === 'in' && !this.up && !this._there) this._state(!this.host ? 'away' : this.room.seat(this.peer) ? 'lost' : 'ready'); if (this._there) { if (this.up) { if (!this.direct && k !== 'seats') this._repeat(); } else this._greet(); } else if (this.up && !this.direct) this._wait(); if (k === 'in') this._try(); break;
+      case 'in': case 'here': case 'seats': if (k === 'here' && d.n !== this.peer) break; if (k === 'in' && !this.up && !this._there) this._state(!this.host ? 'away' : this.room.seat(this.peer) ? 'lost' : 'ready'); if (this._there) { if (this.up) { if (!this.direct && k !== 'seats') this._repeat(); } else this._greet(); } else if (this.up && !this.direct) this._wait(); if (k === 'in') this._try(); break;
       case 'away': if (d === this.peer && this.up && !this.direct) this._wait(); break; case 'line': if (d === 'net') this._state('error', 'net'); else if (this.up && !this.direct) this._wait(); break;
       case 'gone': if (d.n !== this.peer) break; if (d.why === 'late' && this.up && this.direct && clock() - this.heard < 2) break; /* he only cannot reach the service */ this._lose(); this._state(!this.host ? 'away' : this.met ? 'left' : 'ready'); break;
       case 'now': this.on.now?.(d); break; case 'sig': if (d.from === this.peer) this._sig(d.d); break; case 'data': if (d.from === this.peer) { this.stat.relay++; if (typeof d.d === 'string') this._text(d.d, false); else this._bytes(d.d); } break;
@@ -90,7 +90,7 @@ export class Link {
   play(now) { return this.room.play(now); }
   _end() { this.dead = true; clearInterval(this.watch); }
   /** For good: the other one is told. */
-  leave() { if (!this.dead) this.room.leave(); this.close(); }
+  leave() { if (!this.dead && !this.hub) this.room.leave(); this.close(); }
   /** Without a word: the place is kept for two minutes. */
-  close() { this.up = false; this._hang(); this._end(); this.room.shut(); }
+  close() { this.up = false; this._hang(); this._end(); if (!this.hub) this.room.shut(); }
 }

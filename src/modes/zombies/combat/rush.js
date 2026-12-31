@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SITES } from '../../../world/layout.js';
 const RED = [1.0, 0.13, 0.08], R = 4.5, V = THREE.Vector3;
 export class Rush {
-  constructor(ctx, combat, glow) { this.ctx = ctx; this.c = combat; this.glow = glow; this.on = null; this.next = 1e9; this.n = 0; const E = ctx.events; for (const n of ['mission:reset', 'wave:start']) E.on(n, () => this.plan()); E.on('wave:clear', () => this.drop()); E.on('player:down', () => { const D = ctx.duo; if (D?.guest || (D?.mate?.here && !D.mate.dead)) return; this.drop(); }); this.off = ctx.params.get('auto') === '0' && ctx.params.get('rush') !== '1'; this.plan(); }
+  constructor(ctx, combat, glow) { this.ctx = ctx; this.c = combat; this.glow = glow; this.on = null; this.next = 1e9; this.n = 0; const E = ctx.events; for (const n of ['mission:reset', 'wave:start']) E.on(n, () => this.plan()); E.on('wave:clear', () => this.drop()); E.on('player:down', () => { const D = ctx.duo; if (D?.guest || D?.standing.length) return; this.drop(); }); this.off = ctx.params.get('auto') === '0' && ctx.params.get('rush') !== '1'; this.plan(); }
   plan() { this.drop(); this.n = 0; this.next = this.ctx.waves.n === 1 ? 24 : 15; this.t = 0; }
   drop() { const o = this.on; if (!o) return; this.on = null; this.glow.remove(o.g); o.smoke?.stop?.(); }
   /** A place on foot from here, not round the corner and not a day's march. */
@@ -20,10 +20,10 @@ export class Rush {
   }
   lose(net) { const { ctx } = this; if (!net) ctx.duo?.told('r', null, null, 'lost', 0); this.drop(); const w = ctx.waves.n; ctx.audio?.ui?.('missionFail', 0.9); ctx.audio?.play?.('zRoar', { gain: 1.2, pitch: 0.8 }); ctx.player.camera.shake = Math.max(ctx.player.camera.shake, 0.9); if (!net) ctx.enemies.frenzy(28, Math.min(10, 4 + w), w >= 3 ? 1 : 0); ctx.events.emit('rush:lost', { brute: w >= 3 }); }
   update(dt) {
-    const { ctx } = this, W = ctx.waves, P = ctx.player; if (this.off && !this.on) return; const D = ctx.duo?.live ? ctx.duo : null; if (W.phase !== 'fight' || (P.dead && !(D && !D.mate.dead))) return; this.t += dt; const o = this.on;
+    const { ctx } = this, W = ctx.waves, P = ctx.player; if (this.off && !this.on) return; const D = ctx.duo?.live ? ctx.duo : null; if (W.phase !== 'fight' || (P.dead && !D?.standing.length)) return; this.t += dt; const o = this.on;
     if (!o) { if (D?.guest) return; if (this.n < (W.n >= 4 ? 2 : 1) && this.t > this.next && ctx.enemies.remaining > 3) this.next = this.start() ? 1e9 : this.t + 3; return; }
     o.t += dt; o.left -= dt; const s = Math.ceil(o.left); if (s !== o.sec) { o.sec = s; if (s <= 10 && s > 0) ctx.audio?.ui?.('uiTap', 0.5 + 0.05 * (10 - s)); } o.d = Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z); o.g.w = Math.max(1.5, o.d * 0.028); o.g.h = 46 + o.d * 0.25; o.g.k = Math.min(1, o.t * 1.5) * (1.7 + 0.35 * Math.sin(o.t * (o.left < 15 ? 9 : 3)));
-    if (D?.guest) return; if (D && !D.mate.dead && Math.hypot(o.pos.x - D.mate.pos.x, o.pos.z - D.mate.pos.z) < R && Math.abs(o.pos.y - D.mate.pos.y) < 3) { this.win(); this.next = this.t + 40; return; }
+    if (D?.guest) return; if (D?.standing.some((m) => Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z) < R && Math.abs(o.pos.y - m.pos.y) < 3)) { this.win(); this.next = this.t + 40; return; }
     if (!P.dead && o.d < R && Math.abs(o.pos.y - P.pos.y) < 3) { this.win(); this.next = this.t + 40; } else if (o.left <= 0) { this.lose(); this.next = this.t + 45; }
   }
 }

@@ -1,10 +1,10 @@
 // Which games may use this service. One entry per game (or family of games that share rooms). Add your next game here and deploy again.
-//   places    how many players fit into one room (2 now; the service can do up to 4)
+//   places    how many players fit into one room (the service can do up to 4)
 //   sites     addresses the game is played at. A page from anywhere else is turned away
 //   vercel    names of Vercel projects whose preview addresses (<name>-....vercel.app) are allowed as well
 export const GAMES = {
   longshot: {
-    places: 2,
+    places: 4,
     sites: ['https://longshot-ridge.vercel.app', 'https://longshot-ridge-waves.vercel.app', 'https://longshot-dead-waves.vercel.app'],
     vercel: ['longshot-ridge', 'longshot-ridge-waves', 'longshot-dead-waves'],
   },
