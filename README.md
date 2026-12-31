@@ -71,7 +71,7 @@ In all modes you choose the difficulty (on Easy and Normal aim help is on, on Ha
 
 ### With a friend
 
-One of you taps Play with a friend and sends the link (or reads out the ten letters; the other one picks the same mode and taps I have a code). You begin together as soon as both have tapped. Only the friend's own device gets back in when the line was lost; another one needs a new link.
+One of you taps Play with a friend and sends the link (or reads out the ten letters; the other one picks the same mode and taps I have a code). You begin together as soon as both have tapped. Only the friend's own device gets back in when the line was lost; another one needs a new link. Whoever comes back, or has loaded the page again by mistake, joins the running fight: no new wave, the points stay. A line with some delay does not make enemies jump: each of you sees them a moment later than they are at the other one's phone, but evenly, and a hit counts where you saw it. A shot that is surely deadly drops your target at once; it counts as soon as the friend's phone agrees.
 
 - **Help him up.** Whoever falls bleeds for about half a minute. Go to him and hold E, on a phone the blue button beside Reload, for four seconds. Letting go or being hit starts it over. If nobody comes he is back after 20 more seconds, or when the wave ends. If you both lie there it is lost.
 - **Give ammunition.** Beside a friend whose gun is running low, H or the blue button hands him a magazine or two from your own.
