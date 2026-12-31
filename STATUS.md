@@ -15,7 +15,7 @@ Read this first when you take over. Whoever changes something updates this file 
 3. Next steps, in this order:
    - get the whole suite green on `next` (open point 1); see the newest run of `next` under Actions;
    - open the second pull request, `next` into `modes` while pull request 1 is open (else into `main`); text ready in `docs/plan/pull-request-2.md`; the owner merges;
-   - the room service is online (open point 2). Still to do: two real phones on two networks. The preview of `next`, https://longshot-ridge-git-next-willis12.vercel.app, asks for a Vercel login;
+   - the room service is online (open point 2). Still to do: two real phones on two networks. The preview of `next`, https://longshot-ridge-git-next-willis12.vercel.app, asks for a Vercel login; a share link without one was given to the owner (valid until 1 January 2027, 1:20 am Eastern), his friend opens the same link first and then types the code. Vercel refused the preview of f77d67a ("Deployment rate limited, retry in 24 hours", 31 December, 2:18 am): the preview shows 3c322d8, which has the same game code; a merge into `main` may not go live before the limit is over, so look at Vercel after it;
    - after his approval he merges and sets the Vercel projects (GAME_MODE per site, see `README.md`);
    - then the open points, then "For later", one at a time.
 4. Merge conflicts inside the very long lines: `python3 tools/linemerge.py`.
