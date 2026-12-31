@@ -6,7 +6,7 @@ Read this first when you take over. Whoever changes something updates this file 
 
 - The three live games are still the versions from before this work: Mission 25 (`main` of this repository), Waves 13 (`main` of `longshot-ridge-waves`), Dead Waves 13 (branch `zombies` of `longshot-ridge-waves`).
 - This repository now holds all three as modes of one game. That is pull request 1 (`modes` into `main`). It waits for the owner. **Nobody but the owner merges into `main`, pushes to `main` or changes Vercel.**
-- The upgrades (phases 0 to 6 and a look pass) are collected on the branch `next`, which is built on `modes`. When `next` is complete and green it becomes the second pull request.
+- The upgrades (phases 0 to 6, a look pass, two players) went from `next` into `modes` with pull request 2, merged by the owner on 31 December, 2:24 am (82f0077). Up to four players came after that: pull request 3, `next` into `modes`. **Pull request 1 without 3 would put two players live, not four.**
 
 ## Taking over
 
@@ -14,8 +14,8 @@ Read this first when you take over. Whoever changes something updates this file 
 2. Read `AGENTS.md` (the rules, they bind AI agents too), then this file, then `ARCHITECTURE.md`. What each piece did and measured: `docs/plan/results.md`. How we work on one piece: `docs/plan/work-rules.md`.
 3. Next steps, in this order:
    - get the whole suite green on `next` (open point 1); see the newest run of `next` under Actions;
-   - open the second pull request, `next` into `modes` while pull request 1 is open (else into `main`); text ready in `docs/plan/pull-request-2.md`; the owner merges;
-   - the room service is online (open point 2). Still to do: two real phones on two networks. The preview of `next`, https://longshot-ridge-git-next-willis12.vercel.app, asks for a Vercel login; a share link without one was given to the owner (valid until 1 January 2027, 1:20 am Eastern), his friend opens the same link first and then types the code. Vercel refused the preview of f77d67a ("Deployment rate limited, retry in 24 hours", 31 December, 2:18 am): the preview shows 3c322d8, which has the same game code; a merge into `main` may not go live before the limit is over, so look at Vercel after it;
+   - the owner merges pull request 3 (nothing goes live by it), then, after the phone test, pull request 1;
+   - the room service is online (open point 2). Still to do: real phones on different networks, two to four of them. The preview of `next`, https://longshot-ridge-git-next-willis12.vercel.app, asks for a Vercel login; a share link without one was given to the owner (valid until 1 January 2027, 1:20 am Eastern), his friend opens the same link first and then types the code. It shows the newest `next`, so four players (Version 35). Vercel refused one build at 2:18 am ("rate limited"), those since 4 am went through;
    - after his approval he merges and sets the Vercel projects (GAME_MODE per site, see `README.md`);
    - then the open points, then "For later", one at a time.
 4. Merge conflicts inside the very long lines: `python3 tools/linemerge.py`.
