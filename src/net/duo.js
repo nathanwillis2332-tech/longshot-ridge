@@ -95,7 +95,7 @@ export class DuoBase {
     }
   }
   _weighHit(m, t) {
-    const J = this.judge, g = this.man(m[1]), cap = g?.vol?.caps.find((c) => c[1] === m[7]); if (!g || g.benched || !cap) { J.refuse('target'); return false; } const near = g.seat ? 5 : 1.5 * (g.scale || 1), most = this.guestForce(g);
+    const J = this.judge, g = this.man(m[1]), cap = g?.vol?.caps.find((c) => c[1] === m[7]); if (!g || g.benched || !cap) { J.refuse('target'); return false; } const near = g.seat ? 5 : t - (g.roseT ?? -9) < 2.5 ? 3.5 /* thrown over: he does not fall alike on both machines */ : 1.5 * (g.scale || 1), most = this.guestForce(g);
     let h = null; if (m[2] === '9mm' && m[9] > 1.5 && J.gun === 'gl') { h = J.dud(m[1], m[8], t, this.view); m[9] = 1.6; } else { h = J.hit(m[1], m[2], m[3], cap[0], m[8], t, near, this.view); m[9] = Math.min(m[9] || 1, most); } if (!h) return false; if (h.part !== cap[0]) m[7] = 'upperChest'; m[3] = h.speed; m[4] = h.energy; m[6] = h.part; return true;
   }
   /** How much harder than the table his rounds may hit (perks he can have by now). */
@@ -107,7 +107,7 @@ export class DuoBase {
   /** An ammunition crate goes up: on both machines the same one, once. */
   _crate(p, ask) { const c = this.ctx.items?.caches?.find((q) => q.state !== 'gone' && Math.hypot(q.pos.x - p[0], q.pos.z - p[2]) < 1.5 && Math.abs(q.pos.y - p[1]) < 2); if (!c) { if (ask) this.judge.refuse('crate'); return false; } if (ask && !this.judge.cause(p, clock())) { this.judge.refuse('crate'); return false; } c.state = 'gone'; c.group.visible = false; if (c.solid) c.solid.enabled = false; c.smoke?.stop?.(); c.fire?.stop?.(); c.smoke = c.fire = null; for (const q of this.ctx.items.props) if (q.owner === c) q.group.visible = false; return true; }
   /** Host: remember where this one has been shown, for hits that come a moment later. */
-  _trace(f, t) { const S = f.S, s = S.stance, low = f.crawl || s === 'prone' || f.mode === 'fallen' || f.mode === 'dig' ? -1 : s === 'stand' ? 0.95 : 0.3; this.judge.seen(f.id, f.pos.x, f.pos.y, f.pos.z, low, t); }
+  _trace(f, t) { if (f.rising) f.roseT = t; const S = f.S, s = S.stance, low = f.crawl || s === 'prone' || f.mode === 'fallen' || f.mode === 'dig' ? -1 : s === 'stand' ? 0.95 : 0.3; this.judge.seen(f.id, f.pos.x, f.pos.y, f.pos.z, low, t); }
   /** Where the other player says he is. The host shortens steps no legs can make and lets nobody rise who was not helped. */
   _place(a) {
     const now = clock(), T = this.head.open(a[1], now), t = this.host ? Math.max(this.judge.pt, now - 4, this.head.when(T, now)) : now, o = { t: T, x: a[2] / PX, y: a[3] / PY, z: a[4] / PX - ZO, vx: a[5] / PV, vy: a[6] / PV, vz: a[7] / PV, yaw: a[8] / PA, body: a[9] / PA, pitch: a[10] / PA, st: STANCE[a[11]], aim: Math.max(0, Math.min(1, a[12] / 100)), hold: HOLD[a[13]], gun: GUN_ORDER[a[14]], hp: a[15], dead: a[16] > 0, out: a[16] === 2, left: a[17] / 10, k: a[18] / 1000, share: a[19] }, M = this.mate; if (!M) return;
