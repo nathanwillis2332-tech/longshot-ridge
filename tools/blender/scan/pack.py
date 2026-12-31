@@ -1,6 +1,6 @@
 """pack.py skinned.npz fitbase outname : LODs, region masks, textures -> public/assets/human/<outname>.glb/_c.webp/_n.webp/_m.webp"""
 import sys,os,json,struct,subprocess,io; import numpy as np; from PIL import Image,ImageFilter,ImageFile; ImageFile.LOAD_TRUNCATED_IMAGES=True; from scipy.ndimage import distance_transform_edt
-src,base,name=sys.argv[1:4]; ROOT=os.path.dirname(os.path.abspath(__file__))+'/../../../public/assets/human/'; d=np.load(src); V,N,U,F,SI,SW=[d[k] for k in('V','N','U','F','SI','SW')]; names=[str(n) for n in d['names']]
+src,base,name=sys.argv[1:4]; ROOT=os.path.dirname(os.path.abspath(__file__))+'/../../../public/assets/'+('modes/zombies/' if os.environ.get('ZOMBIE') else '')+'human/'; os.makedirs(ROOT,exist_ok=True); d=np.load(src); V,N,U,F,SI,SW=[d[k] for k in('V','N','U','F','SI','SW')]; names=[str(n) for n in d['names']]
 col=Image.open(base+'_color.img').convert('RGB'); C=np.asarray(col.resize((1024,1024),Image.LANCZOS)).astype(float)/255
 # rest-position map in UV space
 R=1024; pm=np.full((R,R,3),np.nan); uv=np.stack([U[:,0]*R-.5,U[:,1]*R-.5],1)
@@ -17,20 +17,30 @@ hand=(np.abs(X)>.575)&(Y<1.06); headz=(Y>1.50)&(np.abs(X)<.16); skinc=(r>g*1.16)
 def calm(im,reg):
     a=np.asarray(im).astype(float)/255; m=np.asarray(Image.fromarray((reg*255).astype(np.uint8)).resize(im.size,Image.BILINEAR)).astype(float)/255; R_,G_,B_=a[...,0],a[...,1],a[...,2]; warm=np.clip((R_-G_*1.12)/.06,0,1)*np.clip((R_-.16)/.1,0,1)*m
     lim=.685 if not os.environ.get('SKIN') else float(os.environ['SKIN']); g2=np.maximum(G_,R_*lim); r2=R_*.97; b2=np.minimum(np.maximum(B_,g2*.72),g2*.86); o=np.stack([r2,g2,b2],-1); a=a*(1-warm[...,None])+o*warm[...,None]; return Image.fromarray((a*255+.5).astype(np.uint8))
-col=calm(col,((Y>1.36)&(np.abs(X)<.17))|((np.abs(X)>.40)&(Y<1.25)&(X*X>.16))); C=np.asarray(col.resize((1024,1024),Image.LANCZOS)).astype(float)/255; r,g,b=C[...,0],C[...,1],C[...,2]; mx=C.max(-1); mn=C.min(-1); skinc=(r>g*1.13)&(r>.28)
+Zo=os.environ.get('ZOMBIE')
+if not Zo: col=calm(col,((Y>1.36)&(np.abs(X)<.17))|((np.abs(X)>.40)&(Y<1.25)&(X*X>.16))); C=np.asarray(col.resize((1024,1024),Image.LANCZOS)).astype(float)/255; r,g,b=C[...,0],C[...,1],C[...,2]; mx=C.max(-1); mn=C.min(-1); skinc=(r>g*1.13)&(r>.28)
  
 skin=(hand&(r>b*1.08))|(headz&(Y>1.545)&skinc&(Z>-.09)); hair=headz&(Y>1.56)&(mx<.30)
 SC=json.loads(os.environ.get('SCARF','{"y0":1.40,"y1":1.585,"min":0.42}')); scarf=(Y>SC['y0'])&(Y<SC['y1'])&(np.abs(X)<.17)&~skin&~hair&(mx>SC['min'])
 if os.environ.get('WRAP'): scarf|=(Y>1.49)&(np.abs(X)<.2)&~skin
 leg=(Y>.20)&(Y<float(os.environ.get('LEGTOP','1.005')))&~hand; boot=(Y<=.20); top=~skin&~hair&~scarf&~leg&~boot&~headz
+if Zo: # the dead: bare flesh by where it is and by hue, no wraps; hair and helmets stay undyed
+    lo=float(os.environ.get('SLEEVE','.33')); red=(r>g*1.12)&(r>b*1.10)&(mx>.16); pale=(r>=g*1.0)&(r>b*1.04)&(mx>.30)
+    skin=((np.abs(X)>lo)&(Y<1.30)&(red|pale))|((np.abs(X)>.60)&(Y<1.02))|((Y>1.50)&(np.abs(X)<.17)&(Z>-.07)&(red|pale)&(Y<1.74))|((Y<=.12)&red&bool(os.environ.get('BAREFOOT')))|(red&(sat>.42)&(mx>.24)&bool(os.environ.get('FLESHY')))|(red&(sat>float(os.environ.get('SATSKIN','9')))&(mx>.22))
+    hair=(Y>1.50)&(np.abs(X)<.2)&~skin; scarf=np.zeros_like(skin); hand=(np.abs(X)>.575)&(Y<1.06); leg=(Y>.16)&(Y<float(os.environ.get('LEGTOP','1.005')))&(np.abs(X)<.36)&~skin; boot=(Y<=.16)&~skin; top=~skin&~hair&~leg&~boot; top&=~((np.abs(X)>.60)&(Y<1.06))
 G=np.where(scarf,.5,np.where(top,1.,0.)); Bm=np.where(leg,1.,np.where(skin,.5,0.)); bl=lambda a:np.asarray(Image.fromarray((a*255).astype(np.uint8)).filter(ImageFilter.ModeFilter(5)))
+
+def missing(): # generated models without relief and roughness maps: relief from the paint (folds, pores, torn edges), wet where it is red
+    a=np.asarray(col).astype(np.float32)/255; from scipy.ndimage import gaussian_filter as gf; L=a@np.array([.35,.45,.2],np.float32); h=(gf(L,.7)-gf(L,6))*1.0+(gf(L,2.5)-gf(L,14))*.8; k=float(os.environ.get('RELIEF','5')); dx=np.gradient(h,axis=1)*k; dy=np.gradient(h,axis=0)*k; n=np.stack([-dx,dy,np.ones_like(dx)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); Image.fromarray(((n*.5+.5)*255+.5).astype(np.uint8)).save(base+'_normal.img','PNG')
+    red=np.clip((a[...,0]-np.maximum(a[...,1],a[...,2])*1.35)/.18,0,1); ro=np.clip(.80-.42*gf(red,1.2)+.5*(gf(L,1)-gf(L,8)),.22,.95); Image.fromarray((np.stack([np.ones_like(ro),ro,np.zeros_like(ro)],-1)*255).astype(np.uint8)).save(base+'_orm.img','PNG')
+if not os.path.exists(base+'_normal.img') or Zo: missing()
 orm=np.array(Image.open(base+'_orm.img').convert('RGB').resize((R,R),Image.LANCZOS)); cut=orm.sum(-1)<4; orm[cut]=np.median(orm[~cut],axis=0).astype(np.uint8); print('filled',round(float(cut.mean()),3)); M=np.stack([orm[...,1],bl(G),bl(Bm)],-1)
-col.save(ROOT+name+'_c.webp',quality=88,method=6); Image.open(base+'_normal.img').convert('RGB').save(ROOT+name+'_n.webp',quality=86,method=6); Image.fromarray(M).save(ROOT+name+'_m.webp',quality=90,method=6); Image.fromarray(M).save('/tmp/scan/'+name+'_mask.png')
+col.save(ROOT+name+'_c.webp',quality=88,method=6); Image.open(base+'_normal.img').convert('RGB').resize(tuple(min(1024,x) for x in col.size) if Zo else Image.open(base+'_normal.img').size,Image.LANCZOS).save(ROOT+name+'_n.webp',quality=86,method=6); Image.fromarray(M).save(ROOT+name+'_m.webp',quality=90,method=6); TMP=os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(),'scan'); os.makedirs(TMP,exist_ok=True); Image.fromarray(M).save(TMP+'/'+name+'_mask.png')
 # LODs: 0 = textured mesh with seams, 1 and 2 = welded mesh with baked vertex colours (no seams to hold the simplifier back)
 lock=((V[:,1]>1.53)&(V[:,2]>-.06)|((np.abs(V[:,0])>.57)&(V[:,1]<1.06))).astype(np.uint8); t=[int(a) for a in os.environ.get('LODS','38000,10000,2400').split(',')]
 def simp(V,A5,F,lock,ts,k0):
-    open('/tmp/scan/s.in','wb').write(V.astype('<f4').tobytes()+A5.astype('<f4').tobytes()+F.astype('<u4').tobytes()+lock.tobytes()); subprocess.check_call(['node',os.path.dirname(os.path.abspath(__file__))+'/simplify.mjs','/tmp/scan/s.in','/tmp/scan/s.out',str(len(V)),str(F.size),*map(str,ts)],env={**os.environ,'K0':str(k0)})
-    b=open('/tmp/scan/s.out','rb').read(); cnt=np.frombuffer(b,'<u4',len(ts)); o=4*len(ts); r=[]
+    open(TMP+'/s.in','wb').write(V.astype('<f4').tobytes()+A5.astype('<f4').tobytes()+F.astype('<u4').tobytes()+lock.tobytes()); subprocess.check_call(['node',os.path.dirname(os.path.abspath(__file__))+'/simplify.mjs',TMP+'/s.in',TMP+'/s.out',str(len(V)),str(F.size),*map(str,ts)],env={**os.environ,'K0':str(k0)})
+    b=open(TMP+'/s.out','rb').read(); cnt=np.frombuffer(b,'<u4',len(ts)); o=4*len(ts); r=[]
     for c in cnt: r.append(np.frombuffer(b,'<u4',c,o).astype(int)); o+=int(c)*4
     return r
 _,first,wi=np.unique(np.round(V/2e-5).astype(np.int64),axis=0,return_index=True,return_inverse=True); wi=wi.reshape(-1); Vw=V[first]; Nw=np.zeros_like(Vw); np.add.at(Nw,wi,N); Nw/=np.linalg.norm(Nw,axis=1,keepdims=True)+1e-9; SIw,SWw=SI[first],SW[first]; Fw=wi[F]; Fw=Fw[(Fw[:,0]!=Fw[:,1])&(Fw[:,1]!=Fw[:,2])&(Fw[:,0]!=Fw[:,2])]

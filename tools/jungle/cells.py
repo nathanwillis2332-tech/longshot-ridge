@@ -1,6 +1,7 @@
 # Leaf clusters cut out of Poly Haven's scanned trees and plants, rendered flat (colour + alpha) and as normals, 1024 px each
-import bpy,sys,math,numpy as np,mathutils,os
-M='/home/claude/realism-preview/work/m/'
+import bpy,sys,math,numpy as np,mathutils,os,tempfile
+M=os.path.join(os.environ.get('LR_MODELS') or os.path.join(tempfile.gettempdir(),'models'),'') # LR_MODELS: folder with the Poly Haven models, one folder each
+CELLS=os.environ.get('LR_CELLS') or os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(),'jungle/cells'); os.makedirs(CELLS,exist_ok=True)
 def clear(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def load(a): bpy.ops.import_scene.gltf(filepath=f'{M}{a}/{a}.gltf'); return [o for o in bpy.data.objects if o.type=='MESH']
 def crop(o,c,R,keep=None):
@@ -31,7 +32,7 @@ def flat(kind):
 def shoot(name,center,W,H,view,px=1024,up='Z',py=None):
     sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=24; sc.cycles.use_denoising=False; sc.cycles.transparent_max_bounces=32; sc.cycles.max_bounces=0; sc.render.film_transparent=True; sc.view_settings.view_transform='Raw'; sc.render.resolution_x=px; sc.render.resolution_y=py or int(px*H/W); sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_mode='RGBA'; sc.render.image_settings.color_depth='16'
     cam=bpy.data.cameras.new('c'); cam.type='ORTHO'; cam.ortho_scale=max(W,H); o=bpy.data.objects.new('c',cam); sc.collection.objects.link(o); d=mathutils.Vector(view).normalized(); o.location=mathutils.Vector(center)+d*30; o.rotation_euler=(-d).to_track_quat('-Z',up).to_euler(); cam.clip_end=100; sc.camera=o
-    for k in 'cn': flat(k); sc.render.filepath=f'/home/claude/jungle-art/cells/{name}_{k}.png'; bpy.ops.render.render(write_still=True)
+    for k in 'cn': flat(k); sc.render.filepath=f'{CELLS}/{name}_{k}.png'; bpy.ops.render.render(write_still=True)
     print('done',name,flush=True)
 if __name__=='__main__':
     J=sys.argv[1]

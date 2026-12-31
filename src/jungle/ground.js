@@ -1,16 +1,17 @@
 // The ground of the jungle: leaf litter, grass, trodden earth, mud and mossy rock by a baked plan (tools/jungle/bake.mjs); under the crowns the sky and, far off, the sun are baked too.
 import * as THREE from 'three';
 import { layers } from '../city/ground.js';
+import { mode } from '../core/mode.js';
 export function jungleGround(ctx, tex) {
   const low = ctx.settings.quality === 'low', lean = low || ctx.settings.phone, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.name = 'ground'; m.defines = { ...m.defines, LR_SHADOW_NO_OFFSET: 1 }; if (lean) m.defines.GROUND_LEAN = 1;
-  const U = { ...layers, tPlan: { value: tex.plan }, tShade: { value: tex.shade }, tNoise: { value: tex.noise } }; m.userData.uniforms = U; m.customProgramCacheKey = () => 'jungleGround1' + (lean ? 'L' : '');
+  const U = { ...layers, tPlan: { value: tex.plan }, tShade: { value: tex.shade }, tNoise: { value: tex.noise } }; m.userData.uniforms = U; m.customProgramCacheKey = () => 'jungleGround2' + (lean ? 'L' : '');
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', /* glsl */`uniform highp sampler2DArray tSA, tSB; uniform sampler2D tPlan, tShade, tNoise; vec3 cgN; float cgR, cgA, cgS;
       struct Gr { vec4 c; vec2 n; };
       Gr gro(int L, highp vec2 u, highp vec2 dx, highp vec2 dy) { Gr g; g.c = textureGrad(tSA, vec3(u, float(L)), dx, dy); g.n = textureGrad(tSB, vec3(u, float(L)), dx, dy).xy * 2.0 - 1.0; return g; }
       void over(inout Gr a, Gr b, float w, float soft) { float k = smoothstep(0.5 - soft, 0.5 + soft, w + (b.c.a - a.c.a) * 0.38 * (1.0 - abs(w * 2.0 - 1.0))); a.c = mix(a.c, b.c, k); a.n = mix(a.n, b.n, k); }   // the higher grain wins at the seam`)
     .replace('#include <map_fragment>', /* glsl */`{
-      highp vec2 p = vLrWp.xz, dx = dFdx(p), dy = dFdy(p); vec3 base = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz); highp vec2 u = (p - vec2(-440.0, -800.0)) / 880.0; vec3 M = vec3(0.0, 0.2, 0.0); vec2 Q = vec2(1.0); float inn = 0.0;
+      highp vec2 p = vLrWp.xz, dx = dFdx(p), dy = dFdy(p); vec3 base = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz); highp vec2 u = (p - vec2(-440.0, -800.0)) / 880.0; vec3 M = vec3(0.0, 0.2, 0.0); vec2 Q = vec2(0.0, 1.0); float inn = 0.0;
       { vec2 e = min(u, 1.0 - u); inn = smoothstep(0.0, 0.012, min(e.x, e.y)); if (inn > 0.0) { M = mix(M, textureLod(tPlan, u, 0.0).rgb, inn); Q = mix(Q, textureLod(tShade, u, 0.0).rg, inn); } }
       float foot = max(length(dx), length(dy)), D = length(vLrWp - atCamPos); vec4 n1 = texture2D(tNoise, p / 41.0), n2 = texture2D(tNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 9.7), n3 = texture2D(tNoise, p.yx / 2.9 + 0.4);
       float far = smoothstep(0.02, 0.12, foot); mat2 R = mat2(0.6, 0.8, -0.8, 0.6);
@@ -29,7 +30,7 @@ export function jungleGround(ctx, tex) {
       float out_ = 1.0 - inn; vec3 can = mix(vec3(0.030, 0.052, 0.014), vec3(0.060, 0.088, 0.024), n1.g * 0.5 + n2.r * 0.5) * (0.65 + 0.7 * n3.b); if (out_ > 0.0) { vec4 w1 = texture2D(tNoise, p / 420.0), w2 = texture2D(tNoise, p.yx / 97.0 + 0.3); can *= (0.40 + 1.2 * w1.g) * (0.45 + 1.1 * w2.r); } alb = mix(alb, can, out_);                                         // past the edge the ground is the top of the forest
       float pud = wet * smoothstep(0.52, 0.60, n2.r * 0.55 + n1.b * 0.30 + 0.15 * (1.0 - h)) * (1.0 - smoothstep(0.0, 0.05, length(base.xz) - 0.05)) * (1.0 - far);
       float damp = max(wet, 0.35 * (1.0 - Q.g) * (1.0 - grass)); alb *= 1.0 - 0.42 * damp; cgR = mix(0.96, 0.52, damp * (0.4 + 0.6 * h)); alb = mix(alb, alb * 0.45, pud); cgR = mix(cgR, 0.06, pud);
-      cgN = normalize(base + vec3(g.n.x, 0.0, g.n.y) * 0.95 * (1.0 - 0.95 * pud) * (1.0 - 0.7 * out_) + out_ * (vec3(n2.g - 0.5, 0.0, n2.b - 0.5) * 0.9 + vec3(texture2D(tNoise, p / 130.0).a - 0.5, 0.0, texture2D(tNoise, p / 130.0 + 0.5).a - 0.5) * 1.6)); cgA = mix(0.55, 1.0, smoothstep(0.0, 0.55, h)); cgS = Q.r; diffuseColor.rgb = clamp(alb, vec3(0.0), vec3(0.7)); }`)
+      cgN = normalize(base + vec3(g.n.x, 0.0, g.n.y) * 0.95 * (1.0 - 0.95 * pud) * (1.0 - 0.7 * out_) + out_ * (vec3(n2.g - 0.5, 0.0, n2.b - 0.5) * 0.9 + vec3(texture2D(tNoise, p / 130.0).a - 0.5, 0.0, texture2D(tNoise, p / 130.0 + 0.5).a - 0.5) * 1.6)); cgA = mix(0.55, 1.0, smoothstep(0.0, 0.55, h)); cgS = lrOver(Q.r); diffuseColor.rgb = clamp(alb, vec3(0.0), vec3(0.7)); ${mode.look.jungleGround || ''}}`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = cgR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(cgN, 0.0)).xyz);')
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= cgA; reflectedLight.indirectSpecular *= cgA * mix(0.55, 1.0, smoothstep(0.3, 0.9, cgR)); reflectedLight.directSpecular *= 0.6;'); };
   return m;

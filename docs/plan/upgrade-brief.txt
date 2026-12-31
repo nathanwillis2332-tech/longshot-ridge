@@ -1,0 +1,91 @@
+You are upgrading Longshot Ridge, my browser shooter (plain JavaScript, Three.js, Jolt Physics, Vite, Blender 5.3 Python builds in tools/blender). There are three versions:
+- MISSION: repo longshot-ridge, branch main (single mission: stop the convoy, clear the valley; desert, city, jungle maps).
+- WAVES: repo longshot-ridge-waves, branch main (10 waves; desert, city, jungle).
+- DEAD WAVES: repo longshot-ridge-waves, branch zombies (zombie waves at night; town, city, jungle).
+
+MODE RULE: Before you change anything, state which version (MISSION, WAVES, or DEAD WAVES) and which map(s) you are changing. If I have not clearly told you which one, STOP and ask me. Never guess. When a change is shared logic (enemy AI, lighting, impact effects, tests), list which other versions need the same change and give me a port checklist at the end so nothing lands in only one game.
+
+Do the work in the phases below, in order. Finish, test, and commit one phase before starting the next. Use one commit per phase with a clear message, and bump the version label on the start screen (src/hud/overlay.js) each time.
+
+PHASE 0: FIX WHAT THE NEW WORK DEPENDS ON (do this first)
+These were confirmed by an outside review of main 912a5563 / waves e9b76f6f / zombies 3d72547b:
+1. Flanking overwrites the enemy specialty. src/enemies/fighter.js _doFlank sets this.trade = 'flank', so heavies lose armour (roles.js checks f.trade !== 'heavy'), radio men stop calling mortars, and role score breaks. Your earlier commit "Armoured men keep their armour when they flank" did not fix it. Keep the specialty on trade and put flank state in its own field, and make squad.js use that same field.
+2. MISSION: specialist roles (heavy, grenadier, radio) are only assigned in dir.reset on mission:reset, so the first game has none. Assign them on first boot too.
+3. All versions: the first enemy muster runs before ctx.player exists (src/enemies/index.js), so spawn distance rules use (0,0,0). Run the first muster after the player is placed. DEAD WAVES: inTown only counts sites over 45 m away, so wave 1 opens 100 to 120 m from the nearest zombie on every map; let it use the site the player is standing in.
+Write a test for each of these that fails before the fix and passes after.
+
+PHASE 1: ENEMIES USE MORE OF THE MAP, AND POSITIONS ARE LESS PREDICTABLE
+Problem: enemies keep going to the same fighting positions every run, only 18 of the city's 303 buildings can be entered, and the jungle ferry, swamp, dugouts and airstrip are scenery with no garrison (MISSION also has an unused squads table in src/jungle/map.js).
+1. Open more buildings. In the city, raise the number of enterable buildings substantially (aim for at least 60, spread across Long Street, the market quarter, and near the canal), including Market Hall. Each opened building needs navigable interiors, firing positions at windows and doors, and passing site checks. Keep draw calls in budget (see Performance rules).
+2. Garrison the scenery. Jungle: add posts and patrols at the ferry, swamp, dugouts and airstrip, or remove the unused squads table. Desert and city: add posts in places that currently never see fights (rooftops, alleys, courtyards, canal banks, wrecks).
+3. Build a large pool of candidate positions per map: cover points, windows, rooftops, doorways, ditches, wrecks and tree lines. Tag each with type, height, facing, cover quality, and which approach it covers. Generate them from the existing site and cover data where possible instead of hand-placing everything.
+4. Randomize which positions get used each run. Every run (and every wave in WAVES and DEAD WAVES) picks a different mix of posts, patrol routes, spawn points and squad sizes from that pool, weighted so positions still make tactical sense (cover the objective, overlapping fields of fire, no spawning in view of the player, keep existing distance rules). Use the game's seeded RNG (ctx.rng / makeRng), never Math.random, so a run looks different every time but can be replayed exactly with ?seed=.
+5. During the fight, enemies should pick their next cover from the pool based on where the player actually is, not a fixed script, so two fights in the same area play out differently.
+6. Prove it: add a test that runs at least 20 seeds per map and reports how many distinct positions were used and how often the most-used position appears. No single position should be used in more than about 40% of runs unless it is the objective itself. Report the before and after numbers.
+
+PHASE 2: SMARTER TEAM TACTICS THAT SCALE WITH DIFFICULTY
+I want difficulty to change how enemies behave, not just how much damage they deal.
+1. Organize enemies into fire teams of 2 to 4 with a leader, and pairs (buddy teams) inside them.
+2. Bounding overwatch: one pair moves while the other suppresses, then they swap. Pairs move cover to cover, never both exposed at once.
+3. Suppression: enemies fire at the player's last known position to pin them down while teammates move or flank. Add a player suppression effect (screen edge blur or shake, slight aim sway, audio muffling) when rounds pass close, and make sure it is readable, not frustrating.
+4. Coordinated flanking: one team fixes the player from the front while another moves around the side using cover. The flankers should actually go around (alleys, buildings, tree lines), not walk straight in.
+5. Teams react to the player: fall back when they take losses, regroup, rush when the player reloads or is suppressed, use grenades to flush the player out of cover, and call for help.
+6. Difficulty levels:
+   - Easy: loose individuals, slow reactions, rare flanking, little suppression.
+   - Normal: pairs, some suppression, occasional flanks.
+   - Hard: full fire teams, bounding overwatch, constant suppression, coordinated flanks, grenades to flush, faster reactions and better use of cover.
+   Damage scaling can stay, but the behavior change is the main point.
+7. DEAD WAVES: zombies are not soldiers, so adapt it: on harder difficulty they come from more directions at once, screamers pull hordes from multiple sides, leapers attack in pairs, and runners try to cut the player off instead of all chasing from behind.
+8. Prove it: add headless tests that show, per difficulty, how often pairs bound, how often suppression fire happens, and how often a flank succeeds in reaching the player's side. Hard should clearly differ from easy in those numbers.
+
+PHASE 3: BETTER END OF ROUND
+1. When only 2 or 3 enemies are left, show where they are: a compass marker or a brief ping, plus a short HUD line. Make it clear but not instant, for example a ping every 10 to 15 seconds or after 20 seconds with no contact.
+2. DEAD WAVES: add a wave-10 victory card ("You held the night") with stats (kills, headshots, best streak, time, points), then offer "Keep going (endless)" or "Finish".
+3. All versions: add a short end-of-round summary with best moment, accuracy, longest shot, kills by weapon, points, and rank progress.
+4. Prove it: add tests that the marker appears at 3 left, the wave-10 card appears, and the summary shows correct numbers from a scripted run.
+
+PHASE 4: TWO-PLAYER THAT MATTERS
+1. Revive: a downed player can be revived by the friend holding a key or button nearby (about 4 seconds) under a bleed-out timer. If revive already partly exists, finish it and make it work in all versions.
+2. Shared ammo: either player can give a magazine or ammo to the other with one key or button when close, and ammo crates show to both players.
+3. Spotter and sniper: one player can mark an enemy (key or button while aiming); the mark shows on the other player's screen and compass for a few seconds, with range. Give a points bonus for a kill on a spotted target.
+4. Shared objectives and scoring: both players get credit for team kills, enemies can see and hear both players, mortars and explosions affect both, and the start sheet explains the two-player roles.
+5. Security, which must ship with this phase: the host must not trust the guest. Ignore guest damage-to-host, restart, skip and over messages; recompute guest hit damage on the host from ammo and hit part; accept hits only right after a real guest shot near the target; clamp guest position and speed to the map and sprint speed; cap message size and messages per second; lock the session after the friend joins and use a longer join code with a secret in the link.
+6. Prove it: add a two-tab headless test that connects, revives, shares ammo, spots a target, and shows a malicious or oversized guest message being rejected.
+
+PHASE 5: LIGHTING (THE BIG GRAPHICS UPGRADE)
+1. Baked lighting and shadow inside and around buildings using Blender (tools/blender), so interiors have soft light from windows and doors and dark corners. Bake to lightmaps or vertex colors, whichever fits the budgets.
+2. Atmosphere: dust and haze in the air with height fog and light shafts where it fits (desert heat haze, city smog, jungle mist, Dead Waves rain mist).
+3. A better sky with a real sun or moon position, clouds that move, and a sky that matches the lighting.
+4. Time of day changing over a long mission (MISSION and WAVES: for example late afternoon to dusk across the run; DEAD WAVES: night with moon and clouds shifting). Lighting, shadows, fog color and sky must all change together.
+5. Keep phone mode in budget: give phone and low quality a cheaper version (baked only, no dynamic light shafts) and let high quality get the full effect.
+6. Prove it: before and after screenshots of the same views on low and high for every map, and draw call and triangle numbers for each.
+
+PHASE 6: HITS THAT LOOK LIKE THEY LAND
+1. Surface-based impact effects: dust puffs on sand and dirt, chips and sparks off stone and concrete, splinters off wood, sparks off metal, splashes in water, leaves off foliage.
+2. Lasting marks: bullet holes and scorch marks that stay (pooled and capped so they don't grow forever), blood that stays on surfaces where the game already allows it.
+3. Wrecks that keep burning and smoking for a while after an explosion, with light from the fire.
+4. Keep it fast: pool all effect objects, cap the counts, and drop detail on phones.
+5. Prove it: a test scene or screenshots showing each surface type, and the effect counts staying under the caps after a long fight.
+
+PERFORMANCE RULES (every phase)
+- Stay within the build contract in ARCHITECTURE.md: under 450 draw calls and under 2.5M triangles in every view on high quality as well as low, public/assets 45 MB or less, no file over 15 MB, textures 2048 or smaller, fighter LOD 24k / 7k / 1.8k. These are already over budget (assets 107 to 123 MB, city high about 719 draw calls, desert town high about 3.0M triangles). Do not make them worse. If a phase needs more, tell me first and show the numbers.
+- Measure on high quality, not only low.
+- Blender jobs must run in under 3 minutes and 1.5 GB of memory each.
+
+PROOF AND DOCS RULES (every fix and every phase)
+- Nothing is "fixed" or "done" until a test proves it. For every bug fix, first write a test that fails, then fix it, then show it passing. For every feature, add a test that shows it working.
+- Run the full test suite and npm run build before every commit. Fix tests that are out of date (the arsenal test currently fails on grenade count) instead of skipping them.
+- Every commit message must describe what the code actually does, not what you meant it to do. Re-read the diff before writing it.
+- After every phase update README.md (what the player sees and how to play), ARCHITECTURE.md (systems, files, budgets, maps, modes, networking), and the version label on the start screen.
+- Use seeded RNG for all gameplay randomness. No Math.random in gameplay code.
+
+REPORT BACK AFTER EACH PHASE
+- Which version and maps you changed, and the commit SHA.
+- What changed, in plain words.
+- Test results (which tests were added and the pass/fail output).
+- Draw calls, triangles, and asset size before and after.
+- Screenshots of the change.
+- The port checklist for the other versions.
+- Anything you could not finish or could not verify, marked clearly as unverified.
+
+Do not invent facts. If something in this prompt doesn't match the code, tell me what you found instead of forcing it.

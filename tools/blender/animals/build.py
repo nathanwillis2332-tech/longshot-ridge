@@ -1,6 +1,6 @@
 """build.py in.glb camel|donkey : one generated animal (nose along +Z, feet down) -> rigged, three detail levels, colour texture.
 Writes public/assets/animals/<name>.glb + <name>_c.webp. Joints are read off the side view (f = forward, u = up, model units) and pulled to the middle of the limb."""
-import sys, os, json, struct, subprocess, math, io; import numpy as np; import bpy
+import sys, os, json, struct, subprocess, math, io, tempfile; import numpy as np; import bpy
 from PIL import Image; from scipy.spatial import cKDTree
 src, name = sys.argv[1:3]; HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = HERE + '/../../../public/assets/animals/'; os.makedirs(ROOT, exist_ok=True)
 px = lambda x, y: ((1050 - x) / 583.33, (300 - y) / 583.33)
@@ -66,7 +66,7 @@ sz0, sz1 = ((px(1250, 0)[0], px(1002, 0)[0]) if name == 'camel' else (px(1192, 0
 o4 = np.argsort(-SW, 1)[:, :4]; w4 = np.take_along_axis(SW, o4, 1); w4[w4 < .02] = 0; w4 /= w4.sum(1, keepdims=True)
 sc = S['scale']; off = np.array([0, -base, 0]); V = (V + off) * sc; T = {n: (J[n] + off) * sc for n in J}; print('height', V[:, 1].max(), 'length', V[:, 2].max() - V[:, 2].min())
 # --- detail levels: index lists over the same vertices
-tmp = '/tmp/an'; os.makedirs(tmp, exist_ok=True); lock = np.zeros(len(V), np.uint8); open(tmp + '/s.in', 'wb').write((V / sc).astype('<f4').tobytes() + np.concatenate([N, U], 1).astype('<f4').tobytes() + I.astype('<u4').tobytes()); ts = [24000, 7000, 2200]
+tmp = os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'an'); os.makedirs(tmp, exist_ok=True); lock = np.zeros(len(V), np.uint8); open(tmp + '/s.in', 'wb').write((V / sc).astype('<f4').tobytes() + np.concatenate([N, U], 1).astype('<f4').tobytes() + I.astype('<u4').tobytes()); ts = [24000, 7000, 2200]
 subprocess.check_call(['node', HERE + '/lods.mjs', tmp + '/s.in', tmp + '/s.out', str(len(V)), str(I.size), *map(str, ts)]); b = open(tmp + '/s.out', 'rb').read(); cn = np.frombuffer(b, '<u4', 3); o = 12; LI = []
 for c in cn: LI.append(np.frombuffer(b, '<u4', c, o).astype(int)); o += int(c) * 4
 used, _ = np.unique(np.concatenate(LI), return_index=True); mp = np.full(len(V), -1); mp[used] = np.arange(len(used)); print('used', len(used))

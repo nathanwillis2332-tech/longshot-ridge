@@ -15,10 +15,11 @@ import { heightAt, normalAt } from '../world/height.js';
 import { SITES, CACHES, WEAPON_SPAWNS } from '../world/layout.js';
 import { makeRng } from '../core/noise.js';
 import { assetUrl } from '../core/assets.js';
+import { mode } from '../core/mode.js';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _n = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const ALIAS = { sniper: 'bolt', carbine: 'ak', carbineA: 'ak', carbineB: 'ar' };
-const COOLDOWN = 20, MAX_DROPS = 44, CRATE = { hx: 0.315, hy: 0.150, hz: 0.200 }, RACK_Y = 0.327, RACK_Z = [-0.22, 0.24];
+const COOLDOWN = mode.rules.crateWait ?? 20, MAX_DROPS = 44, CRATE = { hx: 0.315, hy: 0.150, hz: 0.200 }, RACK_Y = 0.327, RACK_Z = [-0.22, 0.24];
 const LOD = { gun: [3.2, 15, 170], crate: [4.5, 18, 260], prop: [4, 16, 150] };
 const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
@@ -30,7 +31,7 @@ export class WorldItems {
   build() {
     this._glints(); this.taken = []; let k = 0; const per = {}; for (const c of CACHES) { const p = c.site ? this._spot(c.site, 'cache') : this._free(c.x, c.z); this._cache(c.id, c.site, p, k++); per[c.site] = 1; }
     this.spawns = WEAPON_SPAWNS.map((w, i) => ({ ...w, i, p: this._spot(w.site, 'weapon') })); for (const s of this.spawns) { this._rack(s); this._display(s); }
-    this.offs.push(this.ctx.events.on('mission:reset', () => this.reset()), this.ctx.events.on('physics:blast', (e) => this._blast(e)));
+    this.offs.push(this.ctx.events.on('mission:reset', () => this.reset()), this.ctx.events.on('wave:start', () => this.reset()), this.ctx.events.on('physics:blast', (e) => this._blast(e)));
     return this;
   }
   /* ---------------------------------------------------------------- places */
@@ -72,7 +73,7 @@ export class WorldItems {
     const k = it.t / it.end; it.fire?.set?.(0.35 + 0.65 * k); it.pop -= dt; if (it.pop <= 0) {
       it.pop = R.range(0.04, 0.24) * (1.25 - 0.85 * k); const d = new V3(R.range(-1, 1), R.range(0.25, 1.2), R.range(-1, 1)).normalize(); const p = _b.clone().add(_a.set(R.range(-0.2, 0.2), R.range(-0.1, 0.06), R.range(-0.12, 0.12)));
       ctx.fx?.sparks?.({ pos: p, normal: d, count: 5 + ((R() * 9) | 0), speed: 7 + 7 * R(), life: 0.45 }); if (R() < 0.4) ctx.fx?.dust?.({ pos: p, vel: d.clone().multiplyScalar(1.4), size: 0.35, amount: 0.4, color: [0.5, 0.48, 0.45] });
-      it.kick = 0.05 + 0.05 * R(); if (R() < 0.3) { ctx.audio?.play?.('bulletSnap', { pos: p, gain: 0.35, pitch: R.range(0.8, 1.2) }); const h = ctx.hit?.cast?.(p.clone().addScaledVector(d, 0.6), d, 14, 'bullet'); if (h && h.owner !== 'crate') ctx.fx?.impact?.({ point: h.point, normal: h.normal, dir: d, surface: h.surface, energy: 0.25 }); }
+      it.kick = 0.05 + 0.05 * R(); if (R() < 0.3) { ctx.audio?.play?.('bulletSnap', { pos: p, gain: 0.35, pitch: R.range(0.8, 1.2) }); const h = ctx.hit?.cast?.(p.clone().addScaledVector(d, 0.6), d, 14, 'bullet'); if (h && h.owner !== 'crate') ctx.fx?.impact?.({ point: h.point, normal: h.normal, dir: d, surface: h.surface, energy: 0.25, hit: h }); }
     }
     if (it.t >= it.end) this._explode(it);
   }

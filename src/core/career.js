@@ -5,7 +5,7 @@ export class Career {
   /** ranks: [[name, xp]...] rising. tasks: {id: {text(n), n, xp}}; score calls count(id, by). */
   constructor(ctx, { ranks, tasks, share = 1 }) {
     this.ctx = ctx; this.ranks = ranks; this.tasks = tasks; const s = prefs.get('career', null) || {}; this.xp = Math.max(0, +s.xp || 0); this.done = +s.done || 0; this.tier = s.tier || {}; this.open = (s.open || []).filter((t) => tasks[t.id]).slice(0, 3); this.last = s.last || []; this.i = this.at(this.xp); this.run = 0; this.dirty = 0; while (this.open.length < 3) this._new();
-    const E = ctx.events; E.on('score', (e) => this.earn(e.n * share)); E.on('mission:reset', () => { this.run = 0; this.save(); for (const t of this.open) if (this.tasks[t.id].run) t.have = 0; }); for (const n of ['player:down', 'mission:clear', 'wave:clear']) E.on(n, () => this.save()); if (typeof addEventListener !== 'undefined') addEventListener('pagehide', () => this.save());
+    const E = ctx.events; E.on('score', (e) => this.earn(e.n * share)); E.on('score:friend', (e) => this.earn(e.n * share)); /* what the friend brings in counts for both */ E.on('mission:reset', () => { this.run = 0; this.save(); for (const t of this.open) if (this.tasks[t.id].run) t.have = 0; }); for (const n of ['player:down', 'mission:clear', 'wave:clear']) E.on(n, () => this.save()); if (typeof addEventListener !== 'undefined') addEventListener('pagehide', () => this.save());
   }
   at(xp) { let i = 0; while (i + 1 < this.ranks.length && xp >= this.ranks[i + 1][1]) i++; return i; }
   get name() { return this.ranks[this.i][0]; }

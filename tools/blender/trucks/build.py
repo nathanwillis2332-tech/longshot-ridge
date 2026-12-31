@@ -1,11 +1,11 @@
 """python3 tools/blender/trucks/build.py [ids|glass|all]  then  node tools/blender/trucks/pack.mjs
-Models the trucks (bpy + kernel), bakes the atlases and leaves raw meshes in /tmp/trk/raw for pack.mjs, which simplifies the
+Models the trucks (bpy + kernel), bakes the atlases and leaves raw meshes in <work folder>/trk/raw (LR_TMP, default the system's temp folder) for pack.mjs, which simplifies the
 LODs, quantises, meshopt-compresses and writes public/assets/trucks/<name>.glb + trucks.json."""
-import sys, os, json, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, json, time, tempfile; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, cv2
 from designs import *
 import textures as X
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')); OUT = os.path.join(ROOT, 'public/assets/trucks'); RAW = '/tmp/trk/raw'; os.makedirs(OUT, exist_ok=True); os.makedirs(RAW, exist_ok=True)
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')); OUT = os.path.join(ROOT, 'public/assets/trucks'); RAW = os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'trk/raw'); os.makedirs(OUT, exist_ok=True); os.makedirs(RAW, exist_ok=True)
 NAMES = ['scout', 'mule', 'ochre', 'pearl', 'brick']; TEX = 2048
 SURF = {**{m: 0 for m in MATS}, **{m: 1 for m in ('lens', 'reflector', 'amber', 'red')}, **{m: 2 for m in ('rubber', 'rubbermat')}, 'wood': 3, 'crate': 3, **{m: 4 for m in ('canvas', 'seat', 'vinyl', 'blanketA', 'blanketB', 'rope', 'mat', 'sack', 'tarp', 'cloth', 'foam', 'liner')}}
 def flat(B, ref, S):

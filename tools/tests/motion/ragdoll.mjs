@@ -9,4 +9,4 @@ for (const [x0, z0, nm] of [[10, -430, 'road'], [-54, -26, 'slope']]) for (const
   rig.root.updateMatrixWorld(true); for (const b of rig.list) { const q = wp(rig, b.name); low = Math.min(low, q.y - G(q.x, q.z)); } const d = r.pos.distanceTo(s.pos); const f = [st > .04 && 'STRETCH', vm > 15.5 && 'FAST', fz == null && 'NOT SETTLED', low < -.12 && 'SUNK', jump > .15 && 'JUMP'].filter(Boolean); if (f.length) bad++;
   console.log(nm.padEnd(6), name.padEnd(12), 'start jump', jump.toFixed(3), 'stretch', st.toFixed(3), 'headV', vm.toFixed(1), 'settled', fz?.toFixed(1), 'travel', d.toFixed(2), 'low', low.toFixed(3), 'headY', hy.join(' '), f.join(' ')); r.dispose();
 }
-console.log(bad ? bad + ' bad' : 'ALL OK'); process.exit(0);
+console.log(bad ? bad + ' bad' : 'ALL OK'); process.exit(bad ? 1 : 0);

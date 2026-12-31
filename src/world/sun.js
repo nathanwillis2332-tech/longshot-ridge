@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CITY, JUNGLE } from '../core/map.js';
-// Direction TO the sun. Low, from the left and slightly behind a player who looks north (-Z). Shadows fall right and a little forward.
-export const SUN_DIR = (JUNGLE ? new THREE.Vector3(-0.59, 0.735, 0.334) : new THREE.Vector3(-0.82, 0.31, 0.44)).normalize();
-export const SUN_COLOR = JUNGLE ? new THREE.Color(1.0, 0.92, 0.77) : CITY ? new THREE.Color(1.0, 0.80, 0.58) : new THREE.Color(1.0, 0.86, 0.68);
+import { sunAt } from './sunpath.js';
+import { KEYS } from './daylight.js';
+// Direction TO the sun, or the moon. At the start low, from the left and slightly behind a player who looks north (-Z): shadows fall right and a little forward. day.js moves this very vector through the day.
+export const SUN_DIR = sunAt(KEYS[0].el, new THREE.Vector3());
+export const SUN_COLOR = new THREE.Color(...KEYS[0].sun);

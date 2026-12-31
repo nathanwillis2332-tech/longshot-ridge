@@ -7,6 +7,7 @@ import { groundMaterial } from './groundMaterial.js';
 import { CITY, JUNGLE, DESERT, MAP_ID } from '../core/map.js';
 import { cityGround } from '../city/ground.js';
 import { jungleGround } from '../jungle/ground.js';
+import { mode } from '../core/mode.js';
 
 const idxCache = new Map(); function freeArray() { this.array = EMPTY; } const EMPTY = new Float32Array(0);
 function gridIndex(nx, nz, st, flip) { // grid + 4 skirts; skirt vertices follow the grid vertices in order: z0 row, z1 row, x0 col, x1 col
@@ -26,7 +27,7 @@ function decode(raw, o, W, n) { // inverse of the 2D gradient predictor in bake.
 export async function createTerrain(ctx, tex) {
   const res = await fetch(assetUrl(DESERT ? 'world/terrain.dat' : MAP_ID + '/terrain.dat')); const raw = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const dv = new DataView(raw.buffer), jl = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + jl))); let o = 4 + jl;
-  const group = new THREE.Group(); group.name = 'terrain'; const mat = CITY ? cityGround(ctx, tex) : JUNGLE ? jungleGround(ctx, tex) : groundMaterial(ctx, tex), chunks = [], P = {}, far = [], sectors = [], cells = new Map(), groups = [];
+  const group = new THREE.Group(); group.name = 'terrain'; const mat = CITY ? cityGround(ctx, tex) : JUNGLE ? jungleGround(ctx, tex) : (mode.world?.ground || groundMaterial)(ctx, tex), chunks = [], P = {}, far = [], sectors = [], cells = new Map(), groups = [];
   const all = [...terrainChunks(), ...stripChunks()];
   all.forEach((c, ci) => {
     const [lo, r, ql] = head.ranges[ci], W = c.nx + 1, H = c.nz + 1, n = W * H, ns = 2 * W + 2 * H, pos = new Float32Array((n + ns) * 3), nor = new Int16Array((n + ns) * 4); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;

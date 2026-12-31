@@ -1,4 +1,5 @@
 // Every number that shapes how the rifle, the scope and the player feel lives here.
+import { mode } from '../core/mode.js';
 export const T = {
   // --- cartridge / rifle
   muzzleSpeed: 850, bc: 0.30, bulletMass: 0.0113, zero: 100, sightHeight: 0.06, dispersionMrad: 0.045,
@@ -59,3 +60,4 @@ export const T = {
   drag: { wood: 38, metal: 420, rock: 34, glass: 5, rubber: 30, cloth: 4 },   // stopping power per metre in the same unit as AMMO.pen
 };
 export default T;
+for (const [k, v] of Object.entries(mode.rules.tuning || {})) T[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...T[k], ...v } : v;   // a mode's own numbers

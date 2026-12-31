@@ -4,4 +4,4 @@ import * as D from './layoutDesert.js';
 import * as C from '../city/layout.js';
 import * as J from '../jungle/layout.js';
 const M = CITY ? C : JUNGLE ? J : D;
-export const CACHES = M.CACHES, CROSSINGS = M.CROSSINGS, GARRISON = M.GARRISON, HOSTILES = M.HOSTILES, KNOLL = M.KNOLL, MAP = M.MAP, OUTPOSTS = M.OUTPOSTS, ROCKS = M.ROCKS, SHELVES = M.SHELVES, SITES = M.SITES, TRAIL = M.TRAIL, WEAPON_SPAWNS = M.WEAPON_SPAWNS, trailAt = M.trailAt, wadiDist = M.wadiDist, wadiMask = M.wadiMask, wadiX = M.wadiX;
+export const ARMS = M.ARMS, CACHES = M.CACHES, CROSSINGS = M.CROSSINGS, GARRISON = M.GARRISON, HOSTILES = M.HOSTILES, KNOLL = M.KNOLL, MAP = M.MAP, OUTPOSTS = M.OUTPOSTS, ROCKS = M.ROCKS, SHELVES = M.SHELVES, SITES = M.SITES, TRAIL = M.TRAIL, WEAPON_SPAWNS = M.WEAPON_SPAWNS, trailAt = M.trailAt, wadiDist = M.wadiDist, wadiMask = M.wadiMask, wadiX = M.wadiX, WAYS = M.WAYS;

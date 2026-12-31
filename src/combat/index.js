@@ -18,6 +18,7 @@ import { heightAt } from '../world/height.js';
 import { atmosUniforms } from '../world/atmos.js';
 import { viewQuat } from '../player/camera.js';
 import { clamp, damp, lerp, makeRng, smoothstep } from '../core/noise.js';
+import { mode } from '../core/mode.js';
 const D = Math.PI / 180, V = () => new THREE.Vector3();
 const stops = (id) => { const s = WEAPONS[id].scope; if (!s) return [WEAPONS[id].aimFov]; if (id === 'bolt') return T.fovStops; const n = Math.max(3, Math.round(Math.log(s[0] / s[1]) / 0.32) + 1); return Array.from({ length: n }, (_, i) => s[0] * (s[1] / s[0]) ** (i / (n - 1))); };
 
@@ -102,6 +103,7 @@ export default async function init(ctx) {
   C.debugAim = (pt, still) => { const e = view.eye; e.copy(P.eye); const dx = pt.x - e.x, dy = pt.y - e.y, dz = pt.z - e.z; P.yaw = Math.atan2(dx, dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); rx = P.yaw; ry = P.pitch; vx = vy = 0; C.still = !!still; };
   /** Test hook: put a gun straight into the hands. */
   C.debugWeapon = (id) => { let w = arsenal.has(id); if (!w) { arsenal.choose(id); arsenal.update(9); w = arsenal.has(id); } arsenal.swap = null; arsenal.cur = arsenal.slots.indexOf(w); arsenal.raise = 1; equip(); return w; };
+  const extra = mode.combat?.(ctx, C);   // what only this mode has in a fight
   const hud = (C.hud = new Hud(ctx, C));
   // The pipeline picks the near plane from the zoom, which would cut away a rear sight 20 cm from the eye, or the wall of the room the player stands in.
   if (ctx.pipeline?.syncCamera) { const orig = ctx.pipeline.syncCamera.bind(ctx.pipeline); ctx.pipeline.syncCamera = (cam) => { orig(cam); const want = ctx.freeCam ? 0 : view.a > 0.02 ? 0.045 : view.inScope && C.range && C.range < 12 ? Math.max(0.05, C.range * 0.45) : 0; if (want && cam.near > want) { cam.near = want; cam.updateProjectionMatrix(); atmosUniforms.atNearFar.value.x = want; } }; }
@@ -109,7 +111,7 @@ export default async function init(ctx) {
   /** From the gun menu or a number key. */
   C.chooseGun = (id) => { if (P.dead || gren.busy || !arsenal.choose(id)) return false; hipT = 0; scopeOn = opened = false; return true; };
   function update(dt) {
-    const I = ctx.input, live = P.controls && !ctx.freeCam && !P.dead, ctl = P.controller; bullets.update(dt); boom.update(dt); arsenal.update(dt); let w = arsenal.weapon; const held = live && I.buttons.has(0); let press = false;
+    const I = ctx.input, live = P.controls && !ctx.freeCam && !P.dead && !P.hold?.by, ctl = P.controller; extra?.update(dt); bullets.update(dt); boom.update(dt); arsenal.update(dt); let w = arsenal.weapon; const held = live && I.buttons.has(0); let press = false;
     if (live) {
       // --- aim button: click toggles, hold keeps
       if (I.clicked.has(2)) { if (!scopeOn) { scopeOn = true; opened = true; pressT = 0; } else { scopeOn = false; opened = false; } }

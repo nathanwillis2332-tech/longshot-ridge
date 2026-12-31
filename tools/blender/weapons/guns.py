@@ -1,5 +1,5 @@
 from sniper import *
-OUT = os.path.join(os.path.dirname(__file__), '../../../public/assets/weapons'); SH = '/home/claude/longshot/shots/humans/'
+OUT = os.path.join(os.path.dirname(__file__), '../../../public/assets/weapons'); SH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../shots/humans/'); os.makedirs(SH, exist_ok=True)
 def P(lod):
     CFG['k'] = [.8, .6, .5][lod]; hi = lod == 0; return hi, dict(seg=2 if hi else 1, guard=.004 if hi else 1.), dict(seg=1, guard=.003 if hi else 1.), (lambda n: max(6, int(n * [1, .5, .3][lod]) // 2 * 2))
 def ringpoly(r, cy, n=12): return [(r * np.cos(a), cy + r * np.sin(a), 0) for a in np.arange(n) / n * 6.2832]

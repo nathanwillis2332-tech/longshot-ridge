@@ -1,0 +1,15 @@
+// Fine steady rain round the camera: one draw of stretched drops in a box that wraps, faded by hand against the scene depth. Thinner in the scope, kept away from the eye indoors.
+import * as THREE from 'three';
+import { applyAtmos, ATMOS_GLSL } from '../../../world/atmos.js';
+export function createRain(ctx) {
+  const N = Math.round({ high: 2600, medium: 1700, low: 900 }[ctx.settings.quality] * (ctx.settings.phone ? 0.7 : 1)), a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random();
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iS', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = N;
+  const U = { tDepth: { value: ctx.pipeline.depthTexture }, uK: { value: 1 }, uIn: { value: 0 }, uT: { value: 0 }, uW: { value: new THREE.Vector2() } };
+  const m = applyAtmos(new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: ATMOS_GLSL + `attribute vec4 iS; uniform float uIn; uniform highp float uT; uniform vec2 uW; varying float vA, vZ; varying vec2 vQ;
+void main(){ const vec3 B = vec3(26.0, 15.0, 26.0); float sp = 8.5 + 3.0 * iS.w; highp vec3 p = iS.xyz * B; p.y -= uT * sp; p.xz += uW * (0.6 + 0.4 * iS.w); p = mod(p - atCamPos, B) - B * 0.5; vec3 v = normalize(vec3(uW.x * 0.0, 0.0, 0.0) + vec3(atWind.x * 0.35, -sp, atWind.z * 0.35)); float d = length(p); vec3 side = normalize(cross(v, p / max(d, 0.01)));
+  float w = max(0.0014, d * atNearFar.z / atRes.y * 0.75), len = 0.30 + 0.22 * iS.w; vec3 q = p + side * position.x * w - v * position.y * len; vec4 mv = viewMatrix * vec4(q + atCamPos, 1.0); vZ = -mv.z; vQ = position.xy; vA = smoothstep(0.5, 1.6, d) * smoothstep(13.0, 7.0, d) * smoothstep(uIn * 8.0 - 0.5, uIn * 8.0 + 0.5, d) * (0.0014 / w * 0.6 + 0.4); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: ATMOS_GLSL + `varying float vA, vZ; varying vec2 vQ; uniform highp sampler2D tDepth; uniform float uK; void main(){ float z = atmosViewZ(texture2D(tDepth, gl_FragCoord.xy / atRes).r); if (z < vZ) discard; float e = (1.0 - vQ.x * vQ.x) * vQ.y * (1.0 - vQ.y) * 4.0; gl_FragColor = vec4(vec3(0.34, 0.42, 0.48) * (0.16 * uK * vA * e * (1.0 + 6.0 * atFlash)), 1.0); }` }));
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 40; mesh.name = 'rain'; ctx.fxScene.add(mesh); let k = 1;
+  return { mesh, get amount() { return k; }, set amount(v) { k = v; }, update(dt) { U.uT.value = (U.uT.value + dt) % 3000; const w = ctx.wind?.vec; if (w) { U.uW.value.x += w.x * 0.35 * dt; U.uW.value.y += w.z * 0.35 * dt; } }, preRender() { const s = ctx.pipeline.scope.active || 0; U.uK.value = k * (1 - 0.75 * s); U.uIn.value = ctx.pipeline.indoor || 0; mesh.visible = k > 0.01; } };
+}

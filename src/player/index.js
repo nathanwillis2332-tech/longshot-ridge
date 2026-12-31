@@ -4,19 +4,21 @@ import { T } from '../combat/tuning.js';
 import { heightAt, surfaceAt } from '../world/height.js';
 import { clamp, damp, makeRng } from '../core/noise.js';
 import { Physio } from './physio.js';
+import { Pressure } from './pressure.js';
 import { Controller, groundTilt, angDiff } from './controller.js';
 import { PlayerCamera, viewQuat } from './camera.js';
 import { Health } from './health.js';
 import { STARTS } from '../core/settings.js';
 import { fallbackHuman, fallbackRifle } from './fallback.js';
+import { mode } from '../core/mode.js';
 const lazy = import.meta.glob('../human/animator.js');   // tolerates the file not existing yet
-const START = { x: STARTS.ridge.x, z: STARTS.ridge.z, yaw: Math.PI, pitch: T.cam.pitch * Math.PI / 180 };   // the ridge; other places to begin are in core/settings.js
+const FIRST = STARTS[mode.start || 'ridge'], START = { x: mode.rules.first?.x ?? FIRST.x, z: mode.rules.first?.z ?? FIRST.z, yaw: Math.PI, pitch: T.cam.pitch * Math.PI / 180 };   // the ridge; other places to begin are in core/settings.js
 
 export default async function init(ctx) {
   const rng = makeRng((+(ctx.params?.get('seed') || 0) || Date.now()) ^ 0x51f1);
   const player = { pos: new THREE.Vector3(), yaw: START.yaw, pitch: START.pitch, bodyYaw: START.yaw, stance: 'stand', vel: new THREE.Vector3(), speed: 0, fatigue: 0, heart: T.restHr, breath: null, eye: new THREE.Vector3(), eyeH: T.eye.stand,
     aiming: false, aim: 0, aimDir: new THREE.Vector3(0, 0, -1), human: null, animator: null, rifle: null, physio: new Physio(), look: new THREE.Vector3(), controls: true, visible: true, nodes: {}, health: 100, dead: null, stamina: 1, grounded: true };
-  ctx.player = player; const phys = player.physio; player.breath = phys.breath;
+  ctx.player = player; const phys = player.physio, press = (player.pressure = new Pressure()); player.breath = phys.breath;
   const ctl = (player.controller = new Controller(ctx, player)), cam = (player.camera = new PlayerCamera(ctx, player));
 
   // --- body
@@ -30,7 +32,7 @@ export default async function init(ctx) {
   player.setWeapon = (m, w) => { const old = player.rifle; if (old && old !== m) old.removeFromParent(); player.rifle = m; for (const n of NODES) { const o = (player.nodes[n] = m.getObjectByName(n) || null); if (o && !o.userData.rest) o.userData.rest = { p: o.position.clone(), q: o.quaternion.clone(), r: o.rotation.clone() }; } player.nodes.socket_scopeEye ||= player.nodes.socket_sight; const s = player.nodes.socket_sight || player.nodes.socket_scopeEye, z = player.nodes.socket_muzzle; player.nodes.muzzleAhead = s && z ? Math.max(0.3, z.position.z - s.position.z) : 0.98; m.visible = true; if (ST) ST.weapon = m; if (m.parent !== H.rig.root) H.rig.root.add(m); player.weaponInfo = w || null; };
   if (Animator) try { player.animator = new Animator(ctx, H.rig, { seed: 5, scale: 1, who: 'player' }); } catch (e) { console.warn('animator failed', e); }
   ST = (player.animState = { pos: player.pos, yaw: player.bodyYaw, vel: player.vel, stance: 'stand', aim: 0, aimDir: player.aimDir, look: player.look, fatigue: 0, breath: phys.breath, weapon: player.rifle, weaponHold: 'ready', seat: null, platformVel: null, ground: (x, z) => (player.grounded && !player.vaulting ? ctl.floor(x, z, player.pos.y) : player.pos.y) });
-  const health = (player.healthSys = new Health(ctx, player));
+  const health = (player.healthSys = new Health(ctx, player)), extra = mode.player?.(ctx, player);
   if (!player.animator) H.root.add(player.rifle);
 
   player.setWeapon(player.rifle);
@@ -44,10 +46,10 @@ export default async function init(ctx) {
   // --- footsteps: the animator reports real contacts; without it, time them from speed
   let stepAcc = 0;
 
-  ctx.events.on('player:suppress', (e = {}) => { const d = e.dist ?? 2, a = clamp(e.amount ?? 1 - d / 8, 0.15, 1); phys.suppress = clamp(phys.suppress + 0.55 * a); cam.shake = Math.max(cam.shake, 0.33 * a); player.flinch = { t: 0, a, s: rng() < 0.5 ? -1 : 1, up: rng.range(-0.3, 1) }; player.animator?.play?.('flinch', { amount: 0.5 * a }); if (d < 4 && !e.impacted) { const an = player.yaw + rng.range(-1, 1), r = rng.range(1.2, 2.6), x = player.pos.x + Math.sin(an) * r, z = player.pos.z + Math.cos(an) * r; ctx.fx?.dust?.({ pos: new THREE.Vector3(x, heightAt(x, z) + 0.05, z), vel: new THREE.Vector3(0, 1.1, 0), size: 0.5, amount: 0.5 * a }); } });
+  ctx.events.on('player:suppress', (e = {}) => { const d = e.dist ?? 2, a = press.pass(clamp(e.amount ?? 1 - d / 8, 0.15, 1)); phys.suppress = press.unrest(phys.suppress, a); cam.shake = Math.max(cam.shake, 0.33 * a); player.flinch = { t: 0, a, s: rng() < 0.5 ? -1 : 1, up: rng.range(-0.3, 1) }; if (a > 0.2) player.animator?.play?.('flinch', { amount: 0.5 * a }); if (d < 4 && !e.impacted) { const an = player.yaw + rng.range(-1, 1), r = rng.range(1.2, 2.6), x = player.pos.x + Math.sin(an) * r, z = player.pos.z + Math.cos(an) * r; ctx.fx?.dust?.({ pos: new THREE.Vector3(x, heightAt(x, z) + 0.05, z), vel: new THREE.Vector3(0, 1.1, 0), size: 0.5, amount: 0.5 * a }); } });
 
   const axis = { x: 0, z: 0, sprint: false, scope: false, shoulder: false, jump: false }, touch = (player.touchMove = { x: 0, z: 0, sprint: false });
-  player.resetState = () => { const s0 = STARTS[ctx.settings?.start] || STARTS.ridge, q0 = s0 === STARTS.ridge ? s0 : ctx.nav?.nearestFree?.(s0.x, s0.z, 10) || s0; START.x = q0.x; START.z = q0.z; START.yaw = s0.yaw; const drop = player.weaponDropped; player.weaponDropped = null; health.reset(); player.controls = true; player.vaulting = null; player.stamina = 1; H.root.visible = true; if (drop) { drop.removeFromParent?.(); }  player.pos.set(START.x, heightAt(START.x, START.z), START.z); player.vel.set(0, 0, 0); player.yaw = START.yaw; player.pitch = START.pitch; player.bodyYaw = START.yaw; player.stance = 'stand'; player.eyeH = T.eye.stand; player.aim = 0; player.fatigue = 0; player.flinch = null; phys.reset(); phys.breath = player.breath; ctl.reset(); cam.reset(); bip = 0; ST.yaw = player.bodyYaw; ST.stance = 'stand'; ST.aim = 0; ST.weapon = player.rifle; player.animator?.teleport?.(ST); };
+  player.resetState = () => { const s0 = STARTS[ctx.settings?.start] || FIRST, q0 = s0 === STARTS.ridge ? s0 : ctx.nav?.nearestFree?.(s0.x, s0.z, 10) || s0; START.x = q0.x; START.z = q0.z; START.yaw = s0.yaw; const drop = player.weaponDropped; player.weaponDropped = null; health.reset(); player.controls = true; player.vaulting = null; player.stamina = 1; H.root.visible = true; if (drop) { drop.removeFromParent?.(); }  player.pos.set(START.x, heightAt(START.x, START.z), START.z); player.vel.set(0, 0, 0); player.yaw = START.yaw; player.pitch = START.pitch; player.bodyYaw = START.yaw; player.stance = 'stand'; player.eyeH = T.eye.stand; player.aim = 0; player.fatigue = 0; player.flinch = null; phys.reset(); press.reset(); phys.breath = player.breath; ctl.reset(); cam.reset(); bip = 0; ST.yaw = player.bodyYaw; ST.stance = 'stand'; ST.aim = 0; ST.weapon = player.rifle; player.animator?.teleport?.(ST); };
   player.debugSet = (o) => { // test hook: {x,z,yaw,pitch,stance,fatigue,hr}
     if (o.x != null) player.pos.x = o.x; if (o.z != null) player.pos.z = o.z; player.pos.y = o.y ?? heightAt(player.pos.x, player.pos.z); player.vel.set(0, 0, 0); ctl.vault = player.vaulting = null; ctl.grounded = true; ctl.vy = 0; if (o.health != null) player.health = o.health; if (o.yaw != null) { player.yaw = player.bodyYaw = ctl.bodyYaw = o.yaw; } if (o.pitch != null) player.pitch = o.pitch;
     if (o.stance) { player.stance = ctl.want = o.stance; ctl.lock = 0; ctl.autoKnelt = false; player.eyeH = T.eye[o.stance]; } if (o.fatigue != null) phys.fatigue = o.fatigue; if (o.hr != null) phys.hr = o.hr; ST.yaw = player.bodyYaw; ST.stance = player.stance; player.animator?.teleport?.(ST); cam.reset(); return player;
@@ -56,7 +58,7 @@ export default async function init(ctx) {
   player.hands = { lookScale: 1, scopeScale: 1 };
 
   function update(dt) {
-    ctx.combat?.bot?.tick(dt); const I = ctx.input, on = player.controls && !ctx.freeCam, C = ctx.combat;
+    ctx.combat?.bot?.tick(dt); const I = ctx.input, on = player.controls && !ctx.freeCam && !player.hold?.by, C = ctx.combat; extra?.update(dt);
     // --- look
     if (on) {
       const s = T.lookScale * player.hands.lookScale * (C?.lookScale ?? 1) * (C?.scoped > 0.5 ? player.hands.scopeScale : 1), lim = player.stance === 'prone' ? [-0.62, 0.32] : [-1.05, 0.75];
@@ -66,7 +68,7 @@ export default async function init(ctx) {
       axis.x = (I.down('KeyD') || I.down('ArrowRight') ? 1 : 0) - (I.down('KeyA') || I.down('ArrowLeft') ? 1 : 0) + touch.x; axis.z = (I.down('KeyW') || I.down('ArrowUp') ? 1 : 0) - (I.down('KeyS') || I.down('ArrowDown') ? 1 : 0) + touch.z;
     } else axis.x = axis.z = 0;
     axis.scope = !!C?.wantAim; axis.light = !!C?.arsenal?.weapon && !C.arsenal.weapon.sniper; axis.jump = on && I.hit('Space'); /* who wants to run runs: the gun comes down at once (not from behind a scope with Shift, that holds the breath) */ const want = on && axis.z > 0.3 && (touch.sprint || I.down('ShiftLeft') || I.down('ShiftRight')) && !(axis.scope && !axis.light && !touch.sprint); if (want && C?.breakOff?.()) axis.scope = false; axis.shoulder = !!C?.shoulder; axis.sprint = want && !axis.scope && !axis.shoulder;
-    if (!player.dead) ctl.update(dt, axis); else player.vel.set(0, 0, 0); health.update(dt);
+    if (!player.dead) ctl.update(dt, axis); else player.vel.set(0, 0, 0); press.update(dt); health.update(dt);
     player.aiming = axis.scope; player.aim = damp(player.aim, (axis.scope || C?.shoulder) && !C?.arsenal?.swap && !player.vaulting && player.grounded !== false ? 1 : 0, C?.shoulder ? T.shoulder.raise : axis.scope ? 9 : 6, dt);
     const sprinting = player.speed > 4.3 && ctl.sinceRun < 0.2; phys.update(dt, sprinting ? 1 : player.speed > 2.4 ? 0.35 : player.speed > 0.2 ? 0.15 : 0, on && player.aiming && (I.down('ShiftLeft') || I.down('ShiftRight') || !!player.touchHold), player.stance === 'prone' ? 1.6 : player.stance === 'kneel' ? 1.2 : 1); if (health.low > 0.3) phys.suppress = Math.max(phys.suppress, 0.22 * health.low);
     player.fatigue = phys.fatigue; player.heart = phys.hr;

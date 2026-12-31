@@ -1,8 +1,8 @@
-# python3 build.py [chunk ids | props | pack | all]   bakes to /tmp/sites, then packs everything found into public/assets/sites/sites.dat
+# python3 build.py [chunk ids | props | pack | all]   bakes to <work folder>/sites (LR_TMP, default the system's temp folder), then packs everything found into public/assets/sites/sites.dat
 import sys, os, json, time, glob, numpy as np
 import shells, special, props, pack, kit
 from kit import *
-plan=json.load(open('/tmp/sites/plan.json')); by={c['id']:c for c in plan}; T='/tmp/sites/'
+T=pack.WORK; plan=json.load(open(T+'plan.json')); by={c['id']:c for c in plan}
 def bake(c):
     t=time.time(); k={p['k'] for p in c['prims']}; v=None; mats={p.get('mat') for p in c['prims']}
     if c['id'] in special.CH: o,v=special.CH[c['id']](c)

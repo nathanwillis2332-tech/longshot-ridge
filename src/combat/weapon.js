@@ -4,7 +4,10 @@ import { AMMO, WEAPONS } from '../core/ammo.js';
 import { smoothstep } from '../core/noise.js';
 const B = T.bolt, M = T.reload, F = T.boxReload, R = T.rpgReload;
 export class Weapon {
-  constructor(id = 'bolt', on = {}) { this.id = id; this.def = WEAPONS[id]; this.ammo = AMMO[this.def.ammo]; this.on = on; this.isBolt = this.def.mode === 'bolt'; this.isTube = this.def.cls === 'launcher'; this.sniper = this.def.cls === 'sniper'; this.auto = true; this.magSize = this.def.mag; this.modes = this.def.mode === 'auto' && this.def.cls !== 'mg' ? ['auto', 'semi'] : [this.def.mode]; this.reset(); }
+  /** what the player has picked up on the way (ctx.perks of a mode that has them) */
+  static mods = { reload: 1, mag: 1 };
+  get magSize() { return this.isTube || this.def.cls === 'gl' ? this.def.mag : Math.round(this.def.mag * Weapon.mods.mag); }
+  constructor(id = 'bolt', on = {}) { this.id = id; this.def = WEAPONS[id]; this.ammo = AMMO[this.def.ammo]; this.on = on; this.isBolt = this.def.mode === 'bolt'; this.isTube = this.def.cls === 'launcher'; this.sniper = this.def.cls === 'sniper'; this.auto = true; this.modes = this.def.mode === 'auto' && this.def.cls !== 'mg' ? ['auto', 'semi'] : [this.def.mode]; this.reset(); }
   reset() { this.state = 'ready'; this.t = 0; this.prev = 0; this.mag = this.isTube ? 0 : this.magSize - 1; this.chamber = 'live'; this.reserve = Math.ceil(this.def.reserve * (this.isBolt ? T.startReserveBolt : T.startReserve)); this.wantReload = false; this.magIn = true; this.lift = this.slide = this.charge = 0; this.needBolt = false; this.mode = this.modes[0]; this.cool = 0; this.pulse = 9; this.count = 0; }
   get rounds() { return this.mag + (this.chamber === 'live' ? 1 : 0); }
   get chambered() { return this.chamber === 'live'; }
@@ -47,7 +50,8 @@ export class Weapon {
     const t = this.t - o; this.lift = smoothstep(B.reach, B.lift, t) * (1 - smoothstep(B.fwd, B.down, t)); this.slide = smoothstep(B.lift, B.back, t) * (1 - smoothstep(B.hold, B.fwd, t));
   }
   update(dt, held = false) {
-    if (this.cool > 0) this.cool = Math.max(held && this.mode === 'auto' ? -dt : 0, this.cool - dt); this.pulse += dt; const on = this.on;
+    const dt0 = dt; if (this.state === 'reload') dt *= Weapon.mods.reload;
+    if (this.cool > 0) this.cool = Math.max(held && this.mode === 'auto' ? -dt0 : 0, this.cool - dt0); this.pulse += dt0; const on = this.on;
     if (!this.isBolt && !this.isTube && this.state !== 'reload') { const locked = this.chamber === 'empty' && this.mag === 0 && this.id !== 'ak' && this.def.cls !== 'gl' ? 1 : 0, k = this.pulse < 0.07 ? Math.sin(Math.PI * Math.min(1, this.pulse / 0.07)) : 0; this.slide = Math.max(locked, k); }
     if (this.state === 'ready') { if (this.recock) { this.recock = false; this.cycle(0.05); } return; }
     this.prev = this.t; this.t += dt;

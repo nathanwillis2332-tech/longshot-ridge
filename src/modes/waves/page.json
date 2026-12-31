@@ -1,0 +1,7 @@
+{
+ "title": "Longshot Ridge: Waves",
+ "app": "Longshot Waves",
+ "about": "Longshot Ridge is a 3D desert sniper game that runs in the browser. The player walks a large sunlit desert map with a hamlet, checkpoint, watchtower and rock cover, and stops a convoy using sniper rifles, assault rifles, grenades and a rocket launcher. First and third person shooter, military simulation, WebGL game.",
+ "load": "<b>Longshot Ridge</b><b style=\"font-size:16px\">Waves</b><span><i></i></span><p>Loading</p>",
+ "css": "#load{background:linear-gradient(#5d7ea6,#b9b6a8 52%,#c9b48f 53%,#8d7655)}#load i{background:#fff}"
+}

@@ -1,10 +1,19 @@
 // After `vite build`: folds dist/assets/<folders> into a few pack files. JS stays separate.
-// What only one map needs goes into packs of its own (map: 'desert' | 'city'), so nobody downloads the other one.
+// What only one map or only some modes need goes into packs of its own (map: 'desert' | 'city' | 'jungle', modes: ['zombies']), so nobody downloads what he does not play.
+// Which files belong to a mode: src/modes/<mode>/files.json (own: its versions of files, or files of its own; unused: shared files it never loads).
 import fs from 'node:fs'; import path from 'node:path';
-const D = path.resolve(import.meta.dirname, '../dist/assets'), MAX = 14e6; const files = {}, packs = []; const HEAD = Buffer.from('LONGSHOTPACK0001'); let cur = [HEAD], size = HEAD.length, map = null;
+const ROOT = path.resolve(import.meta.dirname, '..'), D = path.join(ROOT, 'dist/assets'), MAX = 14e6, HEAD = Buffer.from('LONGSHOTPACK0001'), files = {}, packs = [];
+const MODES = fs.readdirSync(path.join(ROOT, 'src/modes'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(), skip = {};
+for (const m of MODES) { const f = path.join(ROOT, 'src/modes', m, 'files.json'), l = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { own: [], unused: [] }; skip[m] = new Set([...l.own, ...l.unused]); }
 const DESERT = /^(animals\/|sites\/sites\.dat|world\/(cirrus|mask_far|mask_near|zones)\.webp|world\/(mountains|rocks|terrain)\.dat)/, mapOf = (f) => (f.startsWith('city/') ? 'city' : f.startsWith('jungle/') ? 'jungle' : DESERT.test(f) ? 'desert' : null);
-const flush = () => { if (cur.length < 2) return; const file = `pack${packs.length}.bin`; fs.writeFileSync(path.join(D, file), Buffer.concat(cur)); packs.push({ file, size, ...(map && { map }) }); cur = [HEAD]; size = HEAD.length; };
-const dirs = fs.readdirSync(D, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(), all = dirs.flatMap((d) => fs.readdirSync(path.join(D, d)).sort().map((f) => `${d}/${f}`));
-for (const m of [null, 'desert', 'city', 'jungle']) { flush(); map = m; for (const f of all) { if (mapOf(f) !== m) continue; const b = fs.readFileSync(path.join(D, f)); if (size + b.length > MAX) flush(); files[f] = [packs.length, size, b.length]; cur.push(b); size += b.length; } }
-for (const d of dirs) fs.rmSync(path.join(D, d), { recursive: true });
-flush(); fs.writeFileSync(path.join(D, 'pack.json'), JSON.stringify({ packs, files })); console.log(packs.length, 'packs', (packs.reduce((a, p) => a + p.size, 0) / 1e6).toFixed(1), 'MB');
+/** 'map|mode,mode', empty = everybody */
+const groupOf = (f) => { const m = /^modes\/([^/]+)\/(.*)/.exec(f), who = m ? [m[1]] : MODES.filter((k) => !skip[k].has(f)); return `${mapOf(m ? m[2] : f) || ''}|${who.length === MODES.length ? '' : who.join()}`; };
+const walk = (d, p = '') => fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), p + e.name + '/') : p ? [p + e.name] : []));
+const groups = new Map(); for (const f of walk(D)) { const g = groupOf(f); if (g.endsWith('|') || g.split('|')[1]) (groups.get(g) || groups.set(g, []).get(g)).push(f); }
+for (const g of [...groups.keys()].sort()) {
+  const [map, modes] = g.split('|'); let cur = [HEAD], size = HEAD.length; const flush = () => { if (cur.length < 2) return; const file = `pack${packs.length}.bin`; fs.writeFileSync(path.join(D, file), Buffer.concat(cur)); packs.push({ file, size, ...(map && { map }), ...(modes && { modes: modes.split(',') }) }); cur = [HEAD]; size = HEAD.length; };
+  for (const f of groups.get(g)) { const b = fs.readFileSync(path.join(D, f)); if (size + b.length > MAX) flush(); files[f] = [packs.length, size, b.length]; cur.push(b); size += b.length; } flush();
+}
+for (const e of fs.readdirSync(D, { withFileTypes: true })) if (e.isDirectory()) fs.rmSync(path.join(D, e.name), { recursive: true });
+fs.writeFileSync(path.join(D, 'pack.json'), JSON.stringify({ packs, files })); const mb = (l) => (l.reduce((a, p) => a + p.size, 0) / 1e6).toFixed(1);
+console.log(packs.length, 'packs', mb(packs), 'MB'); for (const m of MODES) console.log(' ', m, ['desert', 'city', 'jungle'].map((k) => `${k} ${mb(packs.filter((p) => (!p.map || p.map === k) && (!p.modes || p.modes.includes(m))))} MB`).join(', '));

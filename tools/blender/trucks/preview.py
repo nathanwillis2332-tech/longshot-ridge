@@ -1,7 +1,7 @@
 import warnings; warnings.filterwarnings('ignore')
-"""quick look: python3 preview.py <idx> [views] -> /tmp/trk/pv_<idx>_<view>.png  (flat material colours, Cycles)"""
+"""quick look: python3 preview.py <idx> [views] -> <work folder>/trk/pv_<idx>_<view>.png  (flat material colours, Cycles)"""
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
-import bpy, time
+import bpy, time, tempfile; WORK = os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'trk'); os.makedirs(WORK, exist_ok=True)
 from designs import *
 COL = dict(paintA=(.48, .24, .08), paintB=(.5, .42, .3), steel=(.08, .07, .06), chrome=(.5, .48, .45), rubber=(.05, .045, .04), plastic=(.04, .04, .04), canvas=(.25, .23, .15), wood=(.3, .2, .11), seat=(.2, .14, .09), vinyl=(.13, .1, .07), lens=(.6, .6, .6), reflector=(.7, .7, .7), amber=(.7, .25, .03), red=(.4, .02, .01), blanketA=(.35, .1, .07), blanketB=(.12, .15, .2), rope=(.45, .35, .2), mat=(.4, .28, .15), gauge=(.02, .02, .02), jerry=(.1, .12, .06), barrel=(.25, .08, .05), zinc=(.4, .4, .4), liner=(.3, .27, .2), void=(.005, .005, .005), sack=(.4, .32, .2), rubbermat=(.05, .05, .05), tarp=(.2, .24, .27), gunmetal=(.04, .04, .045), wheel=(.35, .2, .1), foam=(.6, .5, .3), ammo=(.1, .11, .06), cloth=(.3, .3, .25))
 VIEWS = dict(f34=((4.6, 1.9, 6.2), (0, .92, -.1), 40), side=((8.5, 1.35, -.15), (0, 1.0, -.15), 42), r34=((4.6, 2.4, -6.2), (0, .92, -.2), 40), front=((.6, 1.2, 7), (0, .95, 0), 24), inside=((2.1, 1.75, 1.3), (-.1, 1.1, .3), 40), wheel=((2.2, .7, 2.6), (.75, .5, 1.4), 30), top=((2.5, 5, -2), (0, 1, 0), 40), r2=((-4.6, 2.1, -5.6), (0, .92, -.2), 40))
@@ -30,4 +30,4 @@ if __name__ == '__main__':
     by = {}
     for p in B.parts: k = p['chart'].split(':')[0]; by[k] = by.get(k, 0) + len(p['F'])
     print(sorted(by.items(), key=lambda a: -a[1])[:22])
-    sc = scene(B); [shoot(sc, v, f'/tmp/trk/pv_{i}_{v}.png') for v in vs]; print(f'{time.time() - t:.1f}s')
+    sc = scene(B); [shoot(sc, v, f'{WORK}/pv_{i}_{v}.png') for v in vs]; print(f'{time.time() - t:.1f}s')

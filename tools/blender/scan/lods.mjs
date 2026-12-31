@@ -1,10 +1,11 @@
 // node tools/blender/scan/lods.mjs : extra detail levels for every person that reuse the vertices of lod0 (index lists only), so a man keeps his
-// textures, skin and dyes when the level changes. Writes public/assets/human/lods.dat (gzip): u32 header length, JSON {name: [[count, offset] x4]}, u16 indices.
+// textures, skin and dyes when the level changes. Writes public/assets/[modes/zombies/]human/lods.dat (gzip): u32 header length, JSON {name: [[count, offset] x4]}, u16 indices.
 // 0: 16k textured (vertices of lod0)   1, 2: shadow casters 4k and 1k (vertices of lod0, shape only)   3: 4.5k of lod1 (vertex colours)
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
-const { MeshoptSimplifier: S, MeshoptEncoder: E } = await import(process.env.MESHOPT || '/tmp/mo/node_modules/meshoptimizer/index.js'); await S.ready; await E.ready;
-const dir = path.resolve(import.meta.dirname, '../../../public/assets/human'), head = {}, bufs = []; let off = 0;
-for (const n of ['man0', 'man1', 'man2', 'man3', 'man4', 'man5', 'sniper']) {
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib';
+const { MeshoptSimplifier: S, MeshoptEncoder: E } = await import(process.env.MESHOPT || path.join(process.env.LR_TMP || os.tmpdir(), 'mo/node_modules/meshoptimizer/index.js')); await S.ready; await E.ready;
+const DEAD = process.argv.includes('zombies'); // node lods.mjs [zombies] : the people of the desert, or the walking dead and the survivors
+const dir = path.resolve(import.meta.dirname, '../../../public/assets', DEAD ? 'modes/zombies/human' : 'human'), head = {}, bufs = []; let off = 0;
+for (const n of DEAD ? ['nurse', 'hoodie', 'office', 'fat', 'riot', 'brute', 'woman', 'man'] : ['man0', 'man1', 'man2', 'man3', 'man4', 'man5', 'sniper']) {
   const b = fs.readFileSync(path.join(dir, n + '.glb')), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl)), bin = b.subarray(28 + jl), prim = (l) => j.meshes.find((m) => m.name === 'lod' + l).primitives[0], P = prim(0);
   const get = (k) => { const a = j.accessors[k], v = j.bufferViews[a.bufferView], c = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], T = { 5126: Float32Array, 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array }[a.componentType], s = v.byteStride || c * T.BYTES_PER_ELEMENT, o = (v.byteOffset || 0) + (a.byteOffset || 0), r = new T(a.count * c), d = new DataView(bin.buffer, bin.byteOffset); for (let i = 0; i < a.count; i++) for (let q = 0; q < c; q++) { const p = o + i * s + q * T.BYTES_PER_ELEMENT; r[i * c + q] = T === Float32Array ? d.getFloat32(p, true) : T === Int8Array ? d.getInt8(p) : T === Uint8Array ? d.getUint8(p) : T === Uint16Array ? d.getUint16(p, true) : d.getUint32(p, true); } return r; };
   const pos = get(P.attributes.POSITION), nor = get(P.attributes.NORMAL), uv = get(P.attributes.TEXCOORD_0), idx = Uint32Array.from(get(P.indices)), nv = pos.length / 3, at = new Float32Array(nv * 5), lock = new Uint8Array(nv); // eyes, nose and mouth keep their vertices
@@ -12,8 +13,8 @@ for (const n of ['man0', 'man1', 'man2', 'man3', 'man4', 'man5', 'sniper']) {
   const map = new Map(), weld = new Uint32Array(nv); for (let i = 0; i < nv; i++) { const k = `${Math.round(pos[i * 3] * 5e4)},${Math.round(pos[i * 3 + 1] * 5e4)},${Math.round(pos[i * 3 + 2] * 5e4)}`; if (!map.has(k)) map.set(k, i); weld[i] = map.get(k); }
   const wi = []; for (let i = 0; i < idx.length; i += 3) { const t = [weld[idx[i]], weld[idx[i + 1]], weld[idx[i + 2]]]; if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) wi.push(...t); } const wx = Uint32Array.from(wi); head[n] = []; const log = [];
   const save = (r, e) => { const o = Uint16Array.from(r); head[n].push([o.length, off]); off += o.length; bufs.push(Buffer.from(o.buffer)); log.push(o.length / 3 + ' (' + e.toFixed(4) + ')'); };
-  save(...S.simplifyWithAttributes(idx, pos, 3, at, 5, [.25, .25, .25, 3, 3], lock, 39000, +(process.env.ERR || .015), [])); for (const t of [4200, 1100]) save(...S.simplifySloppy(wx, pos, 3, null, t * 3, 1));
-  for (const [l, t] of [[1, 4500]]) { const Q = prim(l), p = get(Q.attributes.POSITION), N = get(Q.attributes.NORMAL), c = get(Q.attributes.COLOR_0), m = p.length / 3, A = new Float32Array(m * 7); for (let i = 0; i < m; i++) { for (let k = 0; k < 3; k++) { A[i * 7 + k] = N[i * 4 + k] / 127; A[i * 7 + 3 + k] = c[i * 4 + k] / 255; } A[i * 7 + 6] = c[i * 4 + 3] / 255; }
+  if (DEAD && idx.length <= 54000) save(idx, 0); else save(...S.simplifyWithAttributes(idx, pos, 3, at, 5, [.25, .25, .25, 3, 3], lock, 39000, +(process.env.ERR || .015), [])); for (const t of (DEAD ? [3600, 1000] : [4200, 1100])) save(...S.simplifySloppy(wx, pos, 3, null, t * 3, 1));
+  for (const [l, t] of [[1, DEAD ? 4000 : 4500]]) { const Q = prim(l), p = get(Q.attributes.POSITION), N = get(Q.attributes.NORMAL), c = get(Q.attributes.COLOR_0), m = p.length / 3, A = new Float32Array(m * 7); for (let i = 0; i < m; i++) { for (let k = 0; k < 3; k++) { A[i * 7 + k] = N[i * 4 + k] / 127; A[i * 7 + 3 + k] = c[i * 4 + k] / 255; } A[i * 7 + 6] = c[i * 4 + 3] / 255; }
     save(...S.simplifyWithAttributes(Uint32Array.from(get(Q.indices)), p, 3, A, 7, [.2, .2, .2, .5, .5, .5, .5], null, t * 3, 1, [])); }
   console.log(n, nv, 'verts', log.join('  '));
 }

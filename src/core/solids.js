@@ -68,7 +68,7 @@ export class Solids {
   clear(a, b) { _d.subVectors(b, a); const l = _d.length(); if (l < 0.01) return true; _d.divideScalar(l); if (this.raycast(a, _d, l - 0.05, false).length) return false; const steps = Math.min(60, Math.ceil(l / 6)); for (let i = 1; i < steps; i++) { const t = (i / steps) * l; if (a.y + _d.y * t < heightAt(a.x + _d.x * t, a.z + _d.z * t)) return false; } return true; }
 }
 const _d = new THREE.Vector3();
-function prep(s) { s.c = Math.cos(s.yaw || 0); s.s = Math.sin(s.yaw || 0); s.br = s.kind === 'box' ? Math.hypot(s.hx, s.hz) : s.kind === 'cyl' ? s.r : s.len + s.hw; return s; }
+function prep(s) { s.gy = undefined; /* ground under its middle, filled in by nav.js */ s.c = Math.cos(s.yaw || 0); s.s = Math.sin(s.yaw || 0); s.br = s.kind === 'box' ? Math.hypot(s.hx, s.hz) : s.kind === 'cyl' ? s.r : s.len + s.hw; return s; }
 /** Real outline of a boulder: box corners stick out past the rounded stone, so sight lines and bullets are tested on its triangles. mesh: {tri (xyz*3 per triangle), inv (world -> model, column-major)} */
 function rayMesh(s, o, d, max) {
   const m = s.mesh.inv, T = s.mesh.tri, H = s.mesh.half, ox = m[0] * o.x + m[4] * o.y + m[8] * o.z + m[12], oy = m[1] * o.x + m[5] * o.y + m[9] * o.z + m[13], oz = m[2] * o.x + m[6] * o.y + m[10] * o.z + m[14], dx = m[0] * d.x + m[4] * d.y + m[8] * d.z, dy = m[1] * d.x + m[5] * d.y + m[9] * d.z, dz = m[2] * d.x + m[6] * d.y + m[10] * d.z;

@@ -1,5 +1,6 @@
-# /tmp/sites/m_*.npz style meshes -> public/assets/sites/sites.dat (gzip): [u32 header length][json][u8 planes]
-import numpy as np, json, gzip, os
+# <work folder>/sites/m_*.npz style meshes (LR_TMP, default the system's temp folder) -> public/assets/sites/sites.dat (gzip): [u32 header length][json][u8 planes]
+import numpy as np, json, gzip, os, tempfile
+WORK=os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(),'sites')+os.sep
 from kit import *
 from numba import njit
 @njit(cache=True)

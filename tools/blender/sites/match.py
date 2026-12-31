@@ -1,8 +1,8 @@
 # distance between drawn shells and collision solids (metres), per chunk
 import json,numpy as np,pack
-plan=json.load(open('/tmp/sites/plan.json'))
+plan=json.load(open(pack.WORK+'plan.json'))
 for c in plan:
-    try: m=pack.load(f'/tmp/sites/c_{c["id"]}.npz')[0]
+    try: m=pack.load(f'{pack.WORK}c_{c["id"]}.npz')[0]
     except Exception: continue
     L=np.round(m.L).astype(int); k=np.isin(L,[32,3,36,35] if c['site']!='wreck' else [7])&(m.P[:,1]>.35)&(m.P[:,1]<2.3); P=m.P[k]
     if len(P)<50: continue

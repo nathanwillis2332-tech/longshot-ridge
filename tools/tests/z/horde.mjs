@@ -1,0 +1,12 @@
+// a street in the town with a mixed crowd coming: S = town | hamlet | road, K = kinds
+export default async ({ shot, ev, log }) => {
+  await ev((o) => { const g = game, P = g.player; P.healthSys.god = true; window.put = (x, z, yaw, pitch = 0) => { P.pos.set(x, g.solids.floorAt(x, z, 1e9), z); P.yaw = yaw; P.pitch = pitch; P.vel.set(0, 0, 0); };
+    window.street = (id) => { const s = g.sites.list.find((q) => q.id === id), L = s.posts.filter((p) => p.kind === 'patrol' && !p.indoor); let best = null; for (const p of L) for (let i = 0; i < 24; i++) { const a = i * 0.2618, ex = p.x + Math.sin(a) * 26, ez = p.z + Math.cos(a) * 26; let l = 0; for (; l < 34; l += 1.5) if (!g.nav.free(p.x + Math.sin(a) * l, p.z + Math.cos(a) * l)) break; const lm = g.world.lamps.lit.reduce((n, q) => n + (Math.hypot(q.x - p.x - Math.sin(a) * 9, q.z - p.z - Math.cos(a) * 9) < 12 ? 4 : 0), 0); if (!best || l + lm > best.s) best = { s: l + lm, x: p.x, z: p.z, a }; } return best; };
+    window.crowd = (kinds, d0 = 5, mode = 'hunt') => { const E = g.enemies, used = new Set(), a0 = P.yaw; kinds.forEach((k, i) => { const f = E.pool.find((q) => q.kind === k && !used.has(q) && !q.keep); if (!f) return; used.add(f); f.keep = true; const a = a0 + (i % 5 - 2) * 0.17 + 0.05 * Math.sin(i * 7), d = d0 + (i % 3) * 1.6 + Math.floor(i / 5) * 3.5; f.rise({ pos: { x: P.pos.x + Math.sin(a) * d, y: P.pos.y + 1, z: P.pos.z + Math.cos(a) * d }, yaw: a + Math.PI, mode }); if (!E.list.includes(f)) E.list.push(f); }); };
+    const b = street(o); put(b.x, b.z, b.a); g.advance(0.6); crowd(['hoodie', 'nurse', 'office', 'riot', 'fat', 'office', 'brute', 'hoodie', 'nurse', 'riot', 'fat', 'hoodie'], 6); }, process.env.S || 'town');
+  const show = async (n) => { await ev(() => { for (let i = 0; i < 12; i++) game.draw(1 / 20); }); await shot(n); };
+  await ev((w) => { const A = game.combat.arsenal; game.input.pressed.add('Digit4'); game.advance(1.2); void A; void w; });
+  for (let i = 0; i < 4; i++) { await ev((i) => { if (i === 1) game.input.clicked.add(2); game.advance(1.1); }, i); await show('z/s' + (i + 1)); }
+  log(await ev(() => JSON.stringify({ c: game.enemies.census(), d: game.enemies.list.filter((f) => f.alive).map((f) => f.kind + ' ' + f.dist.toFixed(1) + ' ' + f.S.stance).join(), hits: game.player.healthSys.hits.length, sw: game.combat.weaponId, h: game.player.health, err: game.errors })));
+};
+export const mode = 'zombies'; // opened with ?mode=zombies (tools/shot.mjs)

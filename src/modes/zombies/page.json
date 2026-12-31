@@ -1,0 +1,7 @@
+{
+ "title": "Longshot Ridge: Dead Waves",
+ "app": "Dead Waves",
+ "about": "Longshot Ridge: Dead Waves is a 3D zombie survival shooter that runs in the browser. Ten waves of flesh-eating zombies come out of the fog and rain of a dead town at night; the player holds out with sniper rifles, assault rifles, grenades and a rocket launcher. First and third person shooter, horror, gore, WebGL game.",
+ "load": "<b>Longshot Ridge</b><b style=\"font-size:16px;color:#c8342a\">Dead Waves</b><span><i></i></span><p>Loading</p>",
+ "css": "#load{background:radial-gradient(ellipse at 50% 38%,#26303a 0,#10151a 45%,#070809 100%)}#load i{background:#c8342a}vercel-live-feedback{display:none!important}"
+}

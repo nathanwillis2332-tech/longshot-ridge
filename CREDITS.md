@@ -31,7 +31,8 @@ CC0 means public domain: free for any use, no credit required. Credit is given a
 | Concrete Pavement | Charlotte Baglioni | pavements | https://polyhaven.com/a/concrete_pavement |
 | Painted Metal Shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni | shop shutters | https://polyhaven.com/a/painted_metal_shutter |
 | Square Cobblestone | Sơn Nguyễn | old streets | https://polyhaven.com/a/square_cobblestone |
-| Scythian Tombs (Pure Sky) | Jarod Guest, Sergej Majboroda | the sky over the city | https://polyhaven.com/a/scythian_tombs_puresky |
+| House details, rooms behind the windows, litter (`city/kit.dat`, `city/rooms_*.webp`, `sites/litter.dat`) | own work, modelled in Blender | fronts, windows and ground of the city and the desert town | `tools/blender/city` |
+| Scythian Tombs (Pure Sky) | Jarod Guest, Sergej Majboroda | the sky over the city, its sun taken out | https://polyhaven.com/a/scythian_tombs_puresky |
 
 ### Jungle map
 
@@ -59,7 +60,7 @@ CC0 means public domain: free for any use, no credit required. Credit is given a
 | Bamboo Wall | Amal Kumar | bamboo walls | https://polyhaven.com/a/bamboo_wall |
 | Wooden Rough Planks | Rob Tuytel | timber walls | https://polyhaven.com/a/wooden_rough_planks |
 | White Sandstone Blocks 02 | Rob Tuytel | the temple | https://polyhaven.com/a/white_sandstone_blocks_02 |
-| Kloofendal 48d Partly Cloudy (Pure Sky) | Greg Zaal, Jarod Guest | the sky over the jungle | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| Kloofendal 48d Partly Cloudy (Pure Sky) | Greg Zaal, Jarod Guest | the sky over the jungle, its sun taken out | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 
 ## Characters and animals
 
@@ -67,7 +68,7 @@ The six people, the camel and the donkey were generated for this game with Higgs
 
 ## Made for this game
 
-Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and textures not listed above were made in code and in Blender (scripts in `tools/blender`). All sounds are synthesised in the browser (`src/audio/synth.js`); no recordings are used.
+Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and textures not listed above were made in code and in Blender (scripts in `tools/blender` and `tools/textures`). All sounds are synthesised in the browser (`src/audio/synth.js`); no recordings are used.
 
 ## Software
 
@@ -75,5 +76,4 @@ Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and t
 |---|---|---|
 | three.js | MIT | https://github.com/mrdoob/three.js |
 | Jolt Physics (jolt-physics for JavaScript) | MIT | https://github.com/jrouwe/JoltPhysics.js |
-| PeerJS, and its free public service that brings two players together | MIT | https://github.com/peers/peerjs |
 | Vite (build only) | MIT | https://github.com/vitejs/vite |

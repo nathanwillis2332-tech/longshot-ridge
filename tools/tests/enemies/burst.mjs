@@ -1,5 +1,6 @@
 // Vehicle and drum explosions: everybody near dies in pieces, also on the far side of the truck; a wall protects; restart puts all together again.
-export default async ({ev,log,page,out='/tmp/lead'})=>{
+import fs from 'node:fs'; import path from 'node:path';
+export default async ({ev,log,page,out=path.resolve(import.meta.dirname,'../../../shots/enemies')})=>{ fs.mkdirSync(out,{recursive:true});
  const pic=async(n)=>{await ev(()=>game.draw());await page.screenshot({path:`${out}/x_${n}.png`})};
  log(await ev(async()=>{await game.combat?.hud?.ready;const T=game.THREE,P=game.player;P.health.god=true;if(P.healthSys)P.healthSys.god=true;window.__adv=(s)=>{for(let i=0;i<Math.round(s*60);i++)game.update(1/60)};game.advance(1);
   window.__ring=(c,rs)=>{const f=game.enemies.list.filter(e=>e.alive&&!e.seat).slice(0,rs.length);f.forEach((e,i)=>{const a=i/rs.length*6.283+.4,x=c.x+Math.cos(a)*rs[i],z=c.z+Math.sin(a)*rs[i];e.pos.set(x,game.solids.floorAt(x,z,60),z);e.path=null;e.spot=null;e.post=null;e.S.stance='stand';e.S.yaw=-a;e.vel.set(0,0,0);e.animator.teleport(e.S)});return f};

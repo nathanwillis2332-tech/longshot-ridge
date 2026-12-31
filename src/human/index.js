@@ -8,6 +8,7 @@ import { variant, makeWarp, PLAYER, COUNT } from './outfits/variants.js';
 import { growGhillie } from './outfits/ghillie.js';
 import { loadScans, scanFactory, scanPlayer, PLAYER_BASE } from './outfits/scans.js';
 import { makeRng } from '../core/noise.js';
+import { mode } from '../core/mode.js';
 /* ctx.humans: every visible person. Parts are baked in tools/blender/human, merged here per character into 2 skinned meshes per LOD (cloth + skin). */
 const TOP = 0, LEGS = 1, HEADC = 2, SECOND = 3, WEB = 4, LEATHER = 5, SOLE = 6, HARD = 7, LACE = 8, HAIR = 11;
 const MIR = BONES.map((b) => BI[/L$/.test(b.name) && BI[b.name.slice(0, -1) + 'R'] != null ? b.name.slice(0, -1) + 'R' : /R$/.test(b.name) && BI[b.name.slice(0, -1) + 'L'] != null ? b.name.slice(0, -1) + 'L' : b.name]);
@@ -16,10 +17,10 @@ const onArm = (x, y, z) => (Math.abs(x) - A0.x) * D45.x + (y - A0.y) * D45.y;
 
 export default async function init(ctx) {
   const weapons = await loadWeapons(ctx).catch((e) => { console.warn('weapons failed', e); return null; }); let lib = null, tex = null;
-  const all = new Set(); let person = null, hero = null; if (!ctx.params?.has('oldpeople')) try { const b = await loadScans(ctx); person = scanFactory(ctx, b); const [s] = await loadScans(ctx, PLAYER_BASE); hero = scanPlayer(ctx, s, b.find((x) => x.name === 'man3')); } catch (e) { console.warn('people missing, using the older bodies:', String(e.stack || e).slice(0, 300)); }
+  const all = new Set(); let person = null, hero = null; const friends = {}, own = mode.people?.heroes(ctx); if (!ctx.params?.has('oldpeople')) try { const b = await loadScans(ctx); person = scanFactory(ctx, b); const [s] = await loadScans(ctx, own ? [{ name: own.me[1] }] : PLAYER_BASE); hero = scanPlayer(ctx, s, own ? null : b.find((x) => x.name === 'man3')); if (own && ctx.params.has('duo')) { /* the other player may be either of the two, and has wounds of his own */ const [b2] = await loadScans(ctx, [{ name: own.other[1] }]); friends[own.me[0]] = scanPlayer(ctx, s); friends[own.other[0]] = scanPlayer(ctx, b2); } } catch (e) { console.warn('people missing, using the older bodies:', String(e.stack || e).slice(0, 300)); }
   try {
     const t = (f, srgb, rep = false, an = 8) => ctx.assets.texture('human/' + f, { srgb, repeat: rep, aniso: an });
-    if (hero) { tex = { foliage: await ctx.assets.texture('human/foliage.webp', { srgb: true, repeat: false, aniso: 8, max: ctx.settings?.phone ? 1024 : 0 }) }; lib = { parts: {}, outer: null }; } // the older bodies and their 150 MB of textures stay on the server
+    if (hero) { tex = hero.grow ? { foliage: await ctx.assets.texture('human/foliage.webp', { srgb: true, repeat: false, aniso: 8, max: ctx.settings?.phone ? 1024 : 0 }) } : {}; lib = { parts: {}, outer: null }; } // the older bodies and their 150 MB of textures stay on the server
     else {
       const [l, n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm] = await Promise.all([loadParts(ctx), t('cloth0_normal.jpg'), t('cloth1_normal.jpg'), t('cloth0_mask.jpg'), t('cloth1_mask.jpg'), t('weave.webp', false, true), t('crumple.webp', false, true), t('camo.webp', false, true), t('check.webp', false, true), t('foliage.webp', true), t('hair.webp', false, true), t('skin_albedo.jpg', true), t('skin_normal.jpg'), t('skin_mask.jpg')]);
       lib = l; tex = { n0, n1, m0, m1, weave, crumple, camo, check, foliage, hair, sa, sn, sm }; }
@@ -30,9 +31,9 @@ export default async function init(ctx) {
     weapon: (k) => weapons?.create(k) || new THREE.Group(),
     /** 0 folded .. 1 deployed bipod legs of any weapon that has them */
     setBipod: (w, k) => w?.userData?.setBipod?.(k),
-    create({ role = 'fighter', variant: v = 0, civil = false } = {}) {
-      if (person && role !== 'player') { const h = person(v, civil); all.add(h); const d = h.dispose; h.dispose = () => { all.delete(h); d(); }; return h; }
-      if (make) { const h = make(role, v); all.add(h); const d = h.dispose; h.dispose = () => { all.delete(h); d(); }; return h; }
+    create({ role = 'fighter', variant: v = 0, civil = false, kind = null, who = null } = {}) {
+      if (person && role !== 'player') { const h = person(v, kind ?? civil); all.add(h); const d = h.dispose; h.dispose = () => { all.delete(h); d(); }; return h; }
+      if (make) { const h = make(role, v, friends[who] || undefined); all.add(h); const d = h.dispose; h.dispose = () => { all.delete(h); d(); }; return h; }
       const rig = new Rig(); makeStubMesh(rig, role === 'player' ? 0x5c5a3c : 0x8a7a5c); return { rig, root: rig.root, role, variant: v, height: 1.78, setLod() {}, setQuality() {}, meshes: rig.meshes, gear: {}, headMesh: null, stub: true, dispose() { rig.root.removeFromParent(); }, update() {} };
     },
   };
@@ -43,7 +44,7 @@ export default async function init(ctx) {
   return humans;
 }
 
-function factory(ctx, { parts, outer }, tex, hero = null) {
+function factory(ctx, { parts, outer }, tex, main = null) {
   const cache = new Map(), q = ctx.settings?.quality || 'high'; const row = (c, w) => new THREE.Vector4(c[0], c[1], c[2], w);
   const part = (n, l) => { const p = parts[n]; if (!p) return null; const g = p[Math.min(l, p.length - 1)]; return g && g.I.length ? g : null; };
   /** pouch-like piece sitting on the outfit */
@@ -117,18 +118,18 @@ function factory(ctx, { parts, outer }, tex, hero = null) {
     const roll = v.top === 'rolled'; for (const mirror of [false, true]) { B.add(part('hand', l), { mirror, mir: MIR, keep: roll ? null : (x, y, z) => onArm(x, y, z) > (v.top === 'tunic' ? .415 : .447) }); if (v.feet === 'sandal') B.add(part('foot', l), { mirror, mir: MIR }); } return B;
   }
   const depth = {};
-  return function create(role, vi) {
+  return function create(role, vi, hero = main) {
     const player = role === 'player', v = player ? PLAYER : variant(vi), key = player ? 'player' : v.id, rig = new Rig(); rig.root.name = 'human-' + key;
     if (!cache.has(key)) cache.set(key, {}); const geos = cache.get(key), P = v.pal, blank = [.1, .1, .1];
     const u = { ...(player && hero ? hero.sway : { uSway: { value: new THREE.Vector4() }, uFlut: { value: new THREE.Vector4(.01, 0, 0, 0) } }), uDust: { value: new THREE.Vector4(.30, .225, .140, player ? .34 : .50) }, uWear: { value: new THREE.Vector4(v.fade, v.sweat, v.dirt, 1) }, uA: { value: [] }, uB: { value: [] }, uC: { value: [] }, uTone: { value: new THREE.Vector4(...v.tone) }, uHairC: { value: new THREE.Vector4(...v.hair, 1) }, uHairK: { value: new THREE.Vector4(v.beard === 'stubble' ? .55 : v.beard === 'moustache' ? .42 : .86, .95, 1.4, 15) }, uPaint: { value: new THREE.Vector4(v.paint || 0, 0, 0, 0) } };
     const set = (i, p, scale, rough) => { u.uA.value[i] = row(p.a, p.m); u.uB.value[i] = row(p.b, scale); u.uC.value[i] = row(p.c, rough); }, one = (c) => ({ m: 0, a: c, b: c, c }); for (let i = 0; i < 12; i++) set(i, one(blank), 32, .9);
     set(TOP, P.top, 40, .93); set(LEGS, P.legs, 40, .94); set(HEADC, P.head, 32, .95); set(SECOND, P.second, 30, .95); set(WEB, one(P.web), 22, .92); set(LEATHER, one(P.boots), 60, .70); set(SOLE, one([.035, .032, .028]), 60, .82); set(HARD, one(player ? [.030, .030, .026] : [.20, .125, .045]), 60, player ? .55 : .42); set(LACE, one(P.boots.map((c) => c * 1.25 + .02)), 60, .92);
-    const mats = { cloth: tex.n0 ? clothMaterial(tex, u) : aerialMaterial(u), skin: tex.sa ? skinMaterial(tex, u) : null, leaf: player ? foliageMaterial(tex, u) : null }, dm = { cloth: depthMaterial(tex, u, 'cloth'), skin: depthMaterial(tex, u, 'skin'), leaf: player ? depthMaterial(tex, u, 'leaf') : null };
+    const mats = { cloth: tex.n0 ? clothMaterial(tex, u) : aerialMaterial(u), skin: tex.sa ? skinMaterial(tex, u) : null, leaf: player && (!hero || hero.grow) ? foliageMaterial(tex, u) : null }, dm = { cloth: depthMaterial(tex, u, 'cloth'), skin: depthMaterial(tex, u, 'skin'), leaf: player && (!hero || hero.grow) ? depthMaterial(tex, u, 'leaf') : null };
     const lods = [null, null, null]; let cur = -1, leafMesh = null, tris = [0, 0, 0];
     const mk = (geo, kind, l) => { const m = new THREE.SkinnedMesh(geo, mats[kind]); m.name = `${key}-${kind}${l}`; m.castShadow = m.receiveShadow = true; m.frustumCulled = true; m.customDepthMaterial = dm[kind]; rig.root.add(m); m.bind(rig.skeleton, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 1.7); m.computeBoundingSphere = () => {}; rig.meshes.push(m); m.visible = false; tris[l] += geo.index.count / 3; return m; };
     const ensure = (l) => { if (lods[l]) return lods[l]; if (player && hero) return (lods[l] = heroParts(l)); let g = geos[l]; if (!g) { const cb = cloth(v, l, player); g = geos[l] = { cloth: cb.build(), skin: skin(v, l).build() }; if (player) g.leaf = ghillie(cb, l).build(); } const r = [mk(g.cloth, 'cloth', l), mk(g.skin, 'skin', l)]; if (g.leaf) { leafMesh = mk(g.leaf, 'leaf', l); r.push(leafMesh); } lods[l] = r; return r; };
     function heroParts(l) {
-      const r = hero.make(rig, l); for (const m of r) { rig.meshes.push(m); m.visible = false; } const n = [q === 'low' ? 2000 : q === 'medium' ? 3200 : 4300, 1400, 400][l]; let g = geos[l];
+      const r = hero.make(rig, l); for (const m of r) { rig.meshes.push(m); m.visible = false; } if (!hero.grow) return r; const n = [q === 'low' ? 2000 : q === 'medium' ? 3200 : 4300, 1400, 400][l]; let g = geos[l];
       if (!g) { const G = growGhillie(hero.host(l), hero.grow, 5, n), A = new Builder(), bw = [BI.chest, BI.upperChest, .5, .5], ax = .135, y0 = 1.36, z0 = -.235, len = .92; if (l < 2) { const c = new THREE.CatmullRomCurve3([V3(ax, y0, z0), V3(ax + .012, y0 + .3, z0 - .012), V3(ax + .040, y0 + .6, z0 - .045), V3(ax + .085, y0 + len, z0 - .115)]); A.add(fromGeometry(new THREE.TubeGeometry(c, l ? 8 : 22, q === 'high' ? .0022 : .0036, l ? 3 : 6), { row: HARD, bones: bw, sway: (x, y) => Math.max(0, (y - y0) / len) ** 2 * .9 }), { row: HARD, noAtlas: true }); const b = new THREE.CylinderGeometry(.0075, .010, .14, 10); b.translate(ax, y0 - .02, z0); A.add(fromGeometry(b, { row: HARD, bones: bw }), { row: HARD, noAtlas: true }); } g = geos[l] = { leaf: new Builder().add(G, {}).build(), aerial: l < 2 ? A.build() : null }; }
       leafMesh = mk(g.leaf, 'leaf', l); r.push(leafMesh); if (g.aerial) r.push(mk(g.aerial, 'cloth', l)); return r;
     }

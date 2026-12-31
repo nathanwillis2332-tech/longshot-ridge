@@ -144,7 +144,7 @@ export class Animator {
     // --- pose
     this._pose(s, dt, speed, want);
     // --- actions
-    for (const a of this.arms) a.w = 0; this.jawT = 0;
+    for (const a of this.arms) a.w = 0; this.jawT = 0; if (s.z) this._undead(p, s.z, dt, speed);
     for (let i = this.actions.length - 1; i >= 0; i--) {
       const a = this.actions[i]; a.t += dt; if (a.out) { a.out += dt; a.w = 1 - ss(0, 0.22, a.out); if (a.w <= 0) a.done = true; }
       if (a.t >= a.dur && !a.def.hold) a.done = true; if (a.done) { a.def.end?.(this, a, a.o); this.actions.splice(i, 1); a.o.onDone?.(a); continue; } a.def.pose?.(this, a, p, a.w, dt);
@@ -156,6 +156,17 @@ export class Animator {
     this.first = false;
   }
 
+  /** What death does to a body that still walks: bent, crooked, twitching, arms hanging or stretched out for you. z: {hunch, tilt, lean (deg), reach 0..1, arm: [L, R] 0 = hangs dead or is gone, wild} */
+  _undead(p, z, dt, speed) {
+    const t = this.time, S = this.seed, n = (f, o) => noise2(t * f, S, o), up = this.node === 'stand' || this.node === 'crouch', run = ss(2.4, 4.0, speed), R = (this.zR = damp(this.zR || 0, z.reach, 3.5, dt)), P = 6.2831853 * this.phase;
+    if ((this.zT = (this.zT ?? 1) - dt) < 0) { this.zT = 0.5 + this.rng() * 3.2; const k = 0.5 + this.rng(); this.sp.hside.kick((this.rng() - 0.5) * 9 * k); this.sp.hpitch.kick((this.rng() - 0.5) * 6 * k); if (this.rng() < 0.45) { this.sp.side.kick((this.rng() - 0.5) * 3.5 * k); this.sp.yaw.kick((this.rng() - 0.5) * 5 * k); } }
+    if (up) { const sw = Math.sin(P + 0.6) * this.gw * (1 - run * 0.6); p[I.cpitch] += (z.hunch * (1 - 0.25 * run) + 7 * n(0.5, 11) + 9 * run) * D; p[I.ppitch] += (z.hunch * 0.28 + 4 * run) * D; p[I.cside] += (z.lean + 6 * n(0.45, 14) + 7 * sw) * D; p[I.cyaw] += (9 * n(0.4, 15) - 8 * sw) * D; p[I.pside] -= 4 * sw * D; p[I.hx] += 0.030 * sw; p[I.hy] -= 0.030 + 0.02 * run; p[I.hpitch] += (4 + 9 * n(0.8, 12) - 6 * R) * D; }
+    p[I.hroll] += (z.tilt * (1 - 0.4 * R) + 9 * n(0.6, 13)) * D; p[I.hyaw] += 8 * n(0.55, 16) * D * (1 - R); p[I.clav] += 1.5 * R; this.jawT = Math.max(this.jawT, 0.28 + 0.38 * R + 0.35 * Math.max(0, n(2.6, 30)));
+    for (let i = 0; i < 2; i++) { const a = z.arm[i], r = R * a, o = 20 + i * 7, sg = i ? -1 : 1;
+      if (up) { const swing = Math.sin(P + (i ? 0 : Math.PI)) * this.gw; this.setArmFK(i, 0.97, lerp(6 + 9 * n(0.5, o) + swing * lerp(7, 34, run) * a, 74 + 13 * n(0.9, o) + swing * lerp(5, 22, run), r), lerp(10 + 5 * n(0.4, o + 1), 9 + 9 * n(0.7, o + 1), r), lerp(24, 6, r), lerp(16 + 10 * n(0.6, o + 2) + run * 34 * a, 24 + 20 * n(0.8, o + 2), r), lerp(20, 58, r), lerp(8, -26 + 22 * n(1.3, o + 3), r), r > 0.35 ? 'spread' : 'relaxed'); }
+      else if (this.node === 'prone' && a > 0) { const ph = frac(this.crawlPh + i * 0.5), pull = ph < 0.6, u = pull ? ph / 0.6 : (ph - 0.6) / 0.4, zz = pull ? lerp(0.98, 0.62, u) : lerp(0.62, 0.98, s5(u)); this.setArmIK(i, 0.95, sg * (0.22 + 0.05 * Math.sin(u * 3.14)), 0.03 + (pull ? 0 : 0.13 * Math.sin(u * 3.14)), zz, sg * -0.12, -0.15, 1, 0, -1, -0.1, 'spread', 'root'); } }
+    if (this.node === 'prone') { p[I.hpitch] -= 14 * D; }
+  }
   _begin(to) {
     const from = this.tr ? (this.trT / this.tr.dur > 0.5 ? this.tr.keys.findLast?.((k) => k.t <= this.trT + 0.12)?.pose || this.tr.to : this.tr.from) : this.node; const base = { fours: 'prone', low: 'prone' }[from] || from;
     let tr = transition(base, to); if (!tr) tr = { dur: base === to ? 0.45 : 0.55, keys: [{ t: base === to ? 0.45 : 0.55, pose: to, w: 1 }], feet: [], from: base, to, generic: true };
@@ -420,7 +431,7 @@ export class Animator {
   // ------------------------------------------------------------------ weapon
   _useWeapon(w) {
     const had = this.weaponSeen; this.weapon = w; this.wInit = false; if (w && had && !this.first) { this.wPos.fromArray(HOLDS.sling.p); this.wPos.x = -0.12; eul(this.wQ, ...HOLDS.sling.r); this.wInit = true; } /* a new gun comes from the back */ this.weaponSeen = true; if (!w) { this.ws = null; return; } const nm = (w.userData.kind || w.name || '').toLowerCase(), d = WDEF[/rpg|launch/.test(nm) ? 'rpg' : /smg/.test(nm) ? 'smg' : /carb|lmg|mmg|shotgun|^gl$|^ak|^ar/.test(nm) ? 'carbine' : 'sniper'], ws = this.ws = { bipodH: d.hb, rpg: d === WDEF.rpg, smg: d === WDEF.smg, heavy: /amr|mmg|lmg5/.test(nm) };
-    if (w.parent !== this.rig.root) this.rig.root.add(w); w.position.set(0, 0, 0); w.quaternion.identity(); w.scale.setScalar(1 / this.scale); w.updateMatrixWorld(true); m0.copy(w.matrixWorld).invert();
+    if (w.parent !== this.rig.root) this.rig.root.add(w); w.position.set(0, 0, 0); w.quaternion.identity(); w.scale.setScalar(1 / this.scale); w.updateWorldMatrix(true, true); /* the body may just have been moved: parents first, or the grips and the muzzle end up as places on the map */ m0.copy(w.matrixWorld).invert();
     const get = (n, def) => { const o = w.getObjectByName(n); if (o) { o.updateWorldMatrix(true, false); return new V3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(m0); } return def ? new V3(...def) : null; };
     ws.gripR = get('socket_gripR', [0, 0, 0]); ws.gripL = get('socket_gripL', d.gripL); ws.butt = get('socket_butt', d.butt); ws.eye = get('socket_scopeEye', null) || get('socket_sight', d.scopeEye); ws.mag = get('socket_magGrab', [0, -0.09, 0.12]); ws.rocket = get('socket_rocket', [0, 0.10, 0.5]); if (ws.rpg) ws.butt.set(0, ws.rocket.y, Math.min(-0.18, ws.butt.z * 0.5)); /* the tube lies on the shoulder, the sight sits left of it */ if (ws.rpg) ws.eye.x = Math.max(ws.eye.x, 0.095); ws.bipod = d === WDEF.sniper ? get('BipodL', w.children.length > 3 ? null : d.bipod) : null; { const bp = get('socket_bipod', null); if (bp) { ws.bipod = bp; const f = get('socket_footL', null); ws.bipodH = w.userData.bipodLength || (f && f.y < bp.y - 0.1 ? bp.y - f.y : 0.2266); } if (ws.bipod) ws.bipod.x = 0; } ws.muzzle = get('socket_muzzle', d.muzzle); ws.long = ws.muzzle.z > 0.7;
     if (this.scale !== 1) for (const k of ['gripR', 'gripL', 'butt', 'eye', 'bipod', 'muzzle']) ws[k]?.multiplyScalar(1 / this.scale);

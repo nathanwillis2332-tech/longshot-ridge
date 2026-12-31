@@ -8,11 +8,13 @@ import { Touch } from './touch.js';
 import { Compass, bearing, compassWord } from './compass.js';
 import { Marks } from './marks.js';
 import { Guide } from './guide.js';
-import { Summary } from './summary.js';
+import { Last } from './last.js';
 import { ScoreHud } from './score.js';
 import { HOSTILES } from '../world/layout.js';
 import { T } from '../combat/tuning.js';
+import { PressureEdge } from '../player/pressure.js';
 import { clamp, smoothstep } from '../core/noise.js';
+import { mode, SAVE } from '../core/mode.js';
 const CSS = `
 #ui{position:fixed;inset:0;pointer-events:none;font-family:${FONT};text-transform:uppercase;overflow:hidden}
 #ui canvas,#ui .eb{position:absolute;inset:0;width:100%;height:100%}
@@ -41,21 +43,23 @@ export class Hud {
     this.ctx = ctx; this.c = combat; this.root = document.getElementById('ui') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ui' }));
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this.eb = this.root.appendChild(Object.assign(document.createElement('div'), { className: 'eb' })); this.cv = this.root.appendChild(document.createElement('canvas')); this.cv.className = 'ret'; this.g = this.cv.getContext('2d'); this.cv.style.display = 'none';
-    const mk = (c, p = this.root, t = 'div') => p.appendChild(Object.assign(document.createElement(t), { className: c })); this.smear = mk('smear'); this.hurt = mk('hurt'); this.dot = mk('dot'); this.hp = mk('hp'); this.hpB = mk('', this.hp, 'b'); this.hpI = mk('', this.hp, 'i'); this.pr = mk('prompt'); this.gun = mk('gun'); this.fadeEl = mk('fade'); this.end = mk('end'); this.end.textContent = 'Killed in action'; this.why = mk('why'); this.pow = mk('pow'); this.powI = mk('', this.pow, 'i'); this.hv = 1; this.ht = 1; this.el = mk('count'); this.sig = ''; this.pending = null; this.fade = 0; this.wind = null; this.checkT = -1;
-    this.total = () => ctx.enemies?.list?.length || HOSTILES; this.set(ctx.enemies?.remaining ?? HOSTILES, true);
-    ctx.events.on('enemies:remaining', (e) => this.set(e?.n ?? ctx.enemies?.remaining ?? 0)); ctx.events.on('mission:clear', () => this.set(0)); ctx.events.on('resize', () => { this.sig = ''; });
+    const mk = (c, p = this.root, t = 'div') => p.appendChild(Object.assign(document.createElement(t), { className: c })); this.edge = new PressureEdge(this.root); this.smear = mk('smear'); this.hurt = mk('hurt'); this.dot = mk('dot'); this.hp = mk('hp'); this.hpB = mk('', this.hp, 'b'); this.hpI = mk('', this.hp, 'i'); this.pr = mk('prompt'); this.gun = mk('gun'); this.below = mode.hudBelow?.(ctx, this); this.fadeEl = mk('fade'); this.end = mk('end'); this.end.textContent = mode.texts.killed; this.why = mk('why'); this.pow = mk('pow'); this.powI = mk('', this.pow, 'i'); this.hv = 1; this.ht = 1; this.el = mk('count'); this.sig = ''; this.pending = null; this.fade = 0; this.wind = null; this.checkT = -1;
+    this.most = mode.rules.hostiles ?? HOSTILES; this.total = () => (mode.rules.hostiles == null && ctx.enemies?.list?.length) || this.most; this.set(ctx.enemies?.remaining ?? this.most, true);
+    ctx.events.on('enemies:remaining', (e) => this.set(e?.n ?? ctx.enemies?.remaining ?? 0)); ctx.events.on('mission:clear', () => this.set(0, !!mode.hudParts)); mode.hudEvents?.(ctx, combat, this); ctx.events.on('resize', () => { this.sig = ''; });
     this.ready = loadFont().then(() => { this.sig = ''; });
-    this.marks = new Marks(ctx, combat, this); this.compass = new Compass(ctx, combat, this); this.touch = new Touch(ctx, combat, this); this.guide = new Guide(ctx, combat, this); this.sum = new Summary(ctx, combat, this); this.guns = new GunMenu(ctx, combat, this); this.score = new ScoreHud(ctx, combat, this); this.overlay = new Overlay(ctx, combat, this);
+    this.marks = new Marks(ctx, combat, this); this.compass = new Compass(ctx, combat, this); this.touch = new Touch(ctx, combat, this); this.guide = new Guide(ctx, combat, this); this.last = new Last(ctx, combat, this); this.sum = new mode.Summary(ctx, combat, this); this.guns = new GunMenu(ctx, combat, this); if (!mode.ownScore) this.score = new ScoreHud(ctx, combat, this); this.extra = mode.hudParts?.(ctx, combat, this); /* cards and numbers only this mode has */ this.overlay = new Overlay(ctx, combat, this);
   }
-  static label(n) { return n <= 0 ? 'Area clear' : n === 1 ? '1 hostile remaining' : `${n} hostiles remaining`; }
-  set(n, now) { if (n === this.n && !now) return; const was = this.n; this.n = n; if (now) { this.el.textContent = Hud.label(n); this.el.style.opacity = 1; this.pending = null; } else { this.pending = Hud.label(n); this.fade = 0.16; this.el.style.opacity = 0; } if (n <= 0 && was > 0 && !this.c.cleared) { this.c.cleared = true; } }
-  reset() { this.set(this.ctx.enemies?.remaining ?? this.ctx.enemies?.list?.length ?? HOSTILES, true); this.checkT = 0.4; this.hv = this.ht = 1; this.htT = 0; for (const m of [this.marks, this.compass, this.guide, this.sum]) m?.reset(); }
-  restart() { // soft reset; if a module did not come back to its starting state, reload the page with the same settings
-    this.ctx.events.emit('mission:reset', {}); this.set(this.ctx.enemies?.list?.length || HOSTILES, true); this.checkT = 0.35;
+  /** The line at the foot of the screen. */
+  label(n) { return mode.texts.label(this.ctx, n); }
+  set(n, now) { if (n === this.n && !now) return; const was = this.n; this.n = n; if (now) { this.el.textContent = this.label(n); this.el.style.opacity = 1; this.pending = null; } else { this.pending = this.label(n); this.fade = 0.16; this.el.style.opacity = 0; } if (n <= 0 && was > 0 && !this.c.cleared) { this.c.cleared = true; } }
+  reset() { this.set(this.ctx.enemies?.remaining ?? (mode.rules.hostiles ?? this.ctx.enemies?.list?.length ?? HOSTILES), true); this.checkT = 0.4; this.hv = this.ht = 1; this.htT = 0; for (const m of [this.marks, this.compass, this.guide, this.sum]) m?.reset(); }
+  /** wave: which one to begin with, in a mode that has waves; none = the first. */
+  restart(wave) { // soft reset; if a module did not come back to its starting state, reload the page with the same settings
+    const E = this.ctx.enemies; this.ctx.events.emit('mission:reset', { wave }); this.set(mode.rules.hostiles == null ? E?.list?.length || HOSTILES : E?.remaining ?? 0, true); if (mode.hudParts) { this.checkT = 0; this._verify(); } else this.checkT = 0.35;
   }
   _verify() {
-    const E = this.ctx.enemies, K = this.ctx.trucks, badE = E?.list?.length && ((E.remaining ?? E.list.length) !== E.list.length || E.list.some((e) => e.alive === false)), badT = K?.list?.some?.((t) => ['burning', 'wreck', 'disabled'].includes(t.state));
-    if (badE || badT) { console.warn('soft reset incomplete, reloading', { badE, badT }); if (this.ctx.params.get('auto') === '0') { this.ctx.errors.push('soft reset incomplete'); return; } try { sessionStorage.setItem('lr.again', '1'); } catch {} location.reload(); }
+    const E = this.ctx.enemies, K = this.ctx.trucks, badE = mode.badStart ? mode.badStart(E) : E?.list?.length && ((E.remaining ?? E.list.length) !== E.list.length || E.list.some((e) => e.alive === false)), badT = K?.list?.some?.((t) => ['burning', 'wreck', 'disabled'].includes(t.state));
+    if (badE || badT) { console.warn('soft reset incomplete, reloading', { badE, badT }); if (this.ctx.params.get('auto') === '0') { this.ctx.errors.push('soft reset incomplete'); return; } try { sessionStorage.setItem(SAVE + 'again', '1'); this.ctx.waves?.keep(); } catch {} location.reload(); }
   }
   _css(el, k, v) { const c = (el._c ||= {}); if (c[k] !== v) { c[k] = v; el.style[k] = v; } }
   /** Weapon, rounds and grenades, bottom right. */
@@ -66,7 +70,7 @@ export class Hud {
   }
   /** Health line, blows, prompt, aiming dot and the end of the road. */
   _body(dt, hide, W, H) {
-    const { ctx, c } = this, P = ctx.player, S = P.healthSys, css = this._css, h = clamp((P.health ?? 100) / 100), v = c.view; if (!S) return;
+    const { ctx, c } = this, P = ctx.player, S = P.healthSys, css = this._css, h = clamp((P.health ?? 100) / (P.healthSys?.max || 100)), v = c.view; if (!S) return;
     this.hv += (h - this.hv) * (1 - Math.exp(-(h < this.hv ? 16 : 5) * dt)); if (h < this.ht - 0.002) { if (this.lastH !== h) this.htT = 0.55; if ((this.htT -= dt) <= 0) this.ht = Math.max(h, this.ht - Math.max(0.12, (this.ht - h) * 2.2) * dt); } else this.ht = Math.max(h, this.hv); this.lastH = h;
     css(this.hpI, 'transform', `scaleX(${this.hv.toFixed(4)})`); css(this.hpB, 'transform', `scaleX(${Math.max(this.ht, this.hv).toFixed(4)})`); const low = h < 0.3; if (low !== this.isLow) { this.isLow = low; this.hp.classList.toggle('low', low); } css(this.hp, 'opacity', hide || P.dead?.t > 0.8 ? '0' : '1');
     const red0 = ctx.settings.blood ? '58,5,4' : '14,11,9';
@@ -79,14 +83,14 @@ export class Hud {
     const dk = hide || v.inScope || P.dead ? 0 : smoothstep(0.55, 0.95, v.shoulder) * (1 - smoothstep(0.02, 0.2, v.k)) * (1 - 0.7 * c.recoil.eyebox); css(this.dot, 'opacity', (hide || P.dead ? 0 : v.a > 0.85 && c.weapon?.def.optic === 'dot' ? (v.gun.rl > 0.08 ? 0 : 0.95) : v.a > 0.05 ? 0 : dk).toFixed(2)); css(this.dot, 'transform', v.a > 0.5 ? `translate(${(v.gun.side * -90).toFixed(1)}px,${(v.gun.up * -160).toFixed(1)}px)` : '');
     const it = c.interact?.text, near = it && !v.inScope && !v.ads && !hide ? (this.touch.on ? '' : 'E  ') + it : ''; const gr = c.grenadier, pin = !hide && gr?.state === 'pin'; css(this.pow, 'opacity', pin ? '1' : '0'); if (pin) { css(this.dot, 'opacity', '0.9'); css(this.powI, 'transform', `scaleX(${smoothstep(0, 1, clamp(gr.hold / T.frag.full)).toFixed(3)})`); const hot = gr.hold > T.frag.cook + 1.2; if (hot !== this.hot) { this.hot = hot; this.pow.classList.toggle('hot', hot); } } this._gun(c, hide || !!P.dead);
     const red = !hide && v.a > 0.85 && c.weapon?.def.optic === 'dot' ? 1 : 0; if (red !== this.red) { this.red = red; this.dot.classList.toggle('red', !!red); } if (near && this.pr.textContent !== near) this.pr.textContent = near; css(this.pr, 'opacity', near ? '1' : '0'); css(this.pr, 'pointerEvents', near && this.touch.on ? 'auto' : 'none');
-    if (!!P.dead !== this.wasDead) { this.wasDead = !!P.dead; this.root.classList.toggle('downed', this.wasDead); if (this.wasDead) this.touch?.release?.(); } const T0 = P.dead ? P.dead.t : -1, f = smoothstep(0.9, 3.3, T0) * 0.95; css(this.fadeEl, 'display', f > 0.001 && !hide ? 'block' : 'none'); css(this.fadeEl, 'opacity', f.toFixed(3)); css(this.end, 'opacity', (hide ? 0 : smoothstep(1.7, 2.5, T0)).toFixed(3)); css(this.why, 'opacity', (hide ? 0 : smoothstep(2.0, 2.8, T0)).toFixed(3)); if (P.dead && this.whyFor !== P.dead) { this.whyFor = P.dead; const f = P.dead.from; this.why.textContent = P.dead.blast ? 'Explosion' : f ? `Shot from ${Math.max(1, Math.round(f.distanceTo(P.pos)))} m, ${compassWord(bearing(f.x - P.pos.x, f.z - P.pos.z))}` : 'Fall'; } this.el.style.visibility = T0 > 0.6 ? 'hidden' : ''; void W; void H;
+    if (!!P.dead !== this.wasDead) { this.wasDead = !!P.dead; this.root.classList.toggle('downed', this.wasDead); if (this.wasDead) this.touch?.release?.(); } const T0 = P.dead ? P.dead.t : -1, wait = !!P.dead && !!ctx.duo?.live && !P.dead.over && !ctx.duo.mate?.dead /* the friend may still come */, f = smoothstep(0.9, 3.3, T0) * (wait ? 0.42 : 0.95); css(this.fadeEl, 'display', f > 0.001 && !hide ? 'block' : 'none'); css(this.fadeEl, 'opacity', f.toFixed(3)); css(this.end, 'opacity', (hide || wait ? 0 : smoothstep(1.7, 2.5, T0)).toFixed(3)); css(this.why, 'opacity', (hide || wait ? 0 : smoothstep(2.0, 2.8, T0)).toFixed(3)); if (P.dead && this.whyFor !== P.dead) { this.whyFor = P.dead; const f = P.dead.from; this.why.textContent = P.dead.blast ? 'Explosion' : f ? mode.texts.killer || `Shot from ${Math.max(1, Math.round(f.distanceTo(P.pos)))} m, ${compassWord(bearing(f.x - P.pos.x, f.z - P.pos.z))}` : 'Fall'; } this.el.style.visibility = T0 > 0.6 ? 'hidden' : ''; void W; void H;
   }
   update(dt) {
-    const { ctx, c } = this, v = c.view, I = ctx.input; if (I.hit('Enter') || I.hit('NumpadEnter')) this.restart();
+    const { ctx, c } = this, v = c.view, I = ctx.input; if (this.extra) this.extra.keys(I); else if (I.hit('Enter') || I.hit('NumpadEnter')) this.restart();
     if (this.checkT > 0 && (this.checkT -= dt) <= 0) this._verify();
     if (this.pending && (this.fade -= dt) <= 0) { this.el.textContent = this.pending; this.pending = null; this.el.style.opacity = 1; }
     const hide = ctx.freeCam && !ctx.params.has('hud'), W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
-    this._body(dt, hide, W, H); this.compass.update(dt, hide); this.marks.update(dt, hide, W, H); this.guide.update(dt, hide); this.sum.update(dt); this.score.update(dt, hide);
+    this._body(dt, hide, W, H); this.edge.update(ctx.player?.pressure?.k || 0, hide || !!ctx.player?.dead); this.below?.update(dt, hide); this.last.update(dt, hide, W, H); this.compass.update(dt, hide); this.marks.update(dt, hide, W, H); this.extra?.update(dt, hide, W, H); this.guide.update(dt, hide); this.sum.update(dt); if (!mode.ownScore) this.score.update(dt, hide);
     // --- eyepiece shadow
     const rc = c.recoil, d = hide ? 0 : v.dark, e = v.inScope && !hide ? rc.eyebox : 0, fl = v.inScope && !hide ? c.flash || 0 : 0;
     if (d > 0.004 || e > 0.01) {

@@ -1,3 +1,4 @@
+import { mode } from '../core/mode.js';
 /** A button that also answers a second finger while a thumb rests on the stick: browsers send no "click" for that one. A finger that slides (scrolling) does not count. */
 export function onTap(el, fn) {
   let id = null, x = 0, y = 0, t = -1e9;
@@ -6,3 +7,5 @@ export function onTap(el, fn) {
   el.addEventListener('pointercancel', (e) => { if (e.pointerId === id) id = null; });
   el.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - t < 700) return; fn(e); });
 }
+/** A button on a card over the game. */
+export function press(el, fn) { if (mode.rules.plainTap) el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); else onTap(el, fn); }

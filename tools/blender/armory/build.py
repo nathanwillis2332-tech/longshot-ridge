@@ -25,5 +25,5 @@ if __name__ == '__main__':
         json.dump(J, open(fn, 'w'), indent=1)
         if '--view' in sys.argv: preview(Ls[0], f'{SHOT}/{k}_L.png', (1, .18, .2), size=(1300, 600)); preview(Ls[0], f'{SHOT}/{k}_R.png', (-1, .25, -.2), size=(1300, 600))
         print(k, round(time.time() - t, 1), 's')
-    mo = os.environ.get('MESHOPT', '/tmp/mo/node_modules/meshoptimizer/index.js')
+    import tempfile; mo = os.environ.get('MESHOPT') or os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'mo/node_modules/meshoptimizer/index.js')
     if os.path.exists(mo) and '--raw' not in sys.argv: import subprocess, glob; print(subprocess.run(['node', os.path.join(HERE, 'pack.mjs'), *sorted(glob.glob(OUT + '/*.glb'))], env={**os.environ, 'MESHOPT': mo}, capture_output=True, text=True))

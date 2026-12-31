@@ -2,6 +2,7 @@
 // Every house is made by bld(): walls with doors and windows, rooms, a roof you can fight from, furniture and firing posts. Local +z is always the street front.
 import { Chunk } from './kit.js';
 import { heightAt } from '../../world/height.js';
+import { mode } from '../../core/mode.js';
 const F = 0.12, D = Math.PI / 180;
 const win = (at, w = 0.9, y0 = 1.05, y1 = 1.95) => ({ at, w, y0, y1, kind: 'window' }), door = (at, w = 1.35) => ({ at, w, y0: 0, y1: 2.15, kind: 'door' }), up = (q, y) => ({ ...q, y0: q.y0 + y, y1: q.y1 + y });
 const mk = (S, out) => (id, x, z, yaw = 0, o) => { const c = new Chunk(S, id, x, z, yaw * D, o); out.push(c); return c; };
@@ -63,6 +64,7 @@ export const MARKET = [
   [-2.9, -4.8, 1, 3, [['bread', -0.45], ['basket', 0.75, { sc: 0.8 }]]], [2.95, -4.3, -1, 5, [['pans', -0.4], ['potS', 0.6], ['potS', 0.95, { sc: 1.2 }]]], [-2.8, -11.4, 1, 1, [['pans', 0.55], ['kettle', -0.3], ['bowls', -0.75]]],
 ];
 export function town() {
+  const market = !mode.sites?.deserted; // a town whose people have left has wrecks in the street instead of the market
   const out = [], C = mk('town', out);
   // ---- west side of the main street, fronts face east (+x)
   { const c = C('w1', -8.9, 17.2, 88); // general store
@@ -132,18 +134,20 @@ export function town() {
     c.prim('ring', { x: 0.2, z: -6.6, r: 1.25, t: 0.34, h: 0.72, mat: 'stone' }); c.cyl(0.2, -6.6, 1.25, -0.3, 0.72, 'rock', { part: 'well' }); c.prop('stakes', 0.2, -6.6, { y: 0, well: 1 }); c.prop('bucket', 1.8, -6.2, {});
     c.prop('awning', -1.7, 9.7, { w: 3.0, d: 2.2, h: 2.3, v: 0, yaw: 90 * D }); c.prop('table', -1.6, 9.2, { yaw: 90 * D }); c.prop('table', -1.6, 10.5, { yaw: 90 * D }); c.prop('basket', -2.5, 9.8, {}); c.prop('sack', -2.6, 10.6, { yaw: 0.4 }); c.prop('fruit', -1.6, 8.88, { y: 0.74, v: 0, yaw: 90 * D }); c.prop('fruit', -1.6, 9.5, { y: 0.74, v: 1, yaw: 90 * D }); c.prop('fruit', -1.6, 10.2, { y: 0.74, v: 2, yaw: 90 * D }); c.prop('bolts', -1.6, 10.8, { y: 0.74, yaw: 90 * D }); c.prop('fruit', -0.75, 11.5, { v: 3, yaw: 0.3 }); c.prop('fruit', -0.75, 8.3, { v: 1, yaw: 1.4 });
     c.prop('awning', 1.9, -11.2, { w: 3.0, d: 2.2, h: 2.3, v: 1, yaw: 90 * D }); c.prop('table', 1.8, -11.6, { yaw: 90 * D }); c.prop('jarL', 2.7, -10.6, {}); c.prop('jarL', 2.7, -11.4, { sc: 0.85 }); c.prop('jarM', 2.6, -12.1, {}); c.prop('potS', 1.8, -11.9, { y: 0.76 }); c.prop('potS', 1.6, -11.5, { y: 0.76, sc: 1.2 }); c.prop('bowls', 1.9, -11.2, { y: 0.76 }); c.prop('jarM', 2.0, -10.4, {}); c.prop('basket', 1.3, -10.5, {});
-    // the market: stalls down both sides of the street, what they sell, and flags on lines overhead. MARKET (below) tells the sellers where to stand
-    for (const [x, z, f, v, goods] of MARKET) { const yaw = f * 90 * D, on = (t, u, w, o = {}) => c.prop(t, x + f * w, z - f * u, { y: 0.785, yaw, ...o }); c.prop('stall', x, z, { v, yaw, y: 0 }); goods.forEach(([t, u, o]) => (t === 'scarves' ? c.prop(t, x + f * 0.80, z - f * u, { y: 2.08, yaw }) : on(t, u, 0, o))); }
-    for (const [x, z, t, o] of [[4.3, 4.9, 'sack', { yaw: 0.6 }], [4.35, 2.5, 'basket'], [4.4, 6.9, 'rugRolled', { yaw: 1.4 }], [3.0, 9.6, 'rugRolled', { yaw: 0.2 }], [-4.3, -3.3, 'basket'], [-4.4, -3.9, 'sack', { yaw: 1.2 }], [4.3, -5.9, 'sacks', { yaw: 1.5 }], [2.2, -2.8, 'fruit', { v: 1, yaw: 0.2 }], [-2.1, -13.2, 'jarM'], [-4.0, -13.0, 'crate', { yaw: 0.3 }], [2.0, 12.9, 'fruit', { v: 0, yaw: 0.1 }], [3.7, 15.6, 'crate', { yaw: 0.2 }], [1.9, 5.2, 'fruit', { v: 3, yaw: 1.4 }]]) c.prop(t, x, z, o || {});
-    for (const [a, b, g] of [[[-5.2, 3.3, 14.2], [5.6, 3.5, 11.4], 0.45], [[-5.2, 3.2, 6.6], [5.6, 4.6, 5.0], 0.5], [[-5.4, 3.3, -2.4], [5.6, 4.6, -3.2], 0.5], [[-5.3, 3.3, -9.2], [5.8, 3.4, -10.0], 0.45]]) { const dx = b[0] - a[0], dz = b[2] - a[2]; c.prop('bunting', a[0], a[2], { y: a[1], yaw: Math.atan2(-dz, dx), len: Math.round(Math.hypot(dx, dz) * 100) / 100, dy: Math.round((b[1] - a[1]) * 100) / 100, sag: g }); }
+    if (market) { // the market: stalls down both sides of the street, what they sell, and flags on lines overhead. MARKET (below) tells the sellers where to stand
+      for (const [x, z, f, v, goods] of MARKET) { const yaw = f * 90 * D, on = (t, u, w, o = {}) => c.prop(t, x + f * w, z - f * u, { y: 0.785, yaw, ...o }); c.prop('stall', x, z, { v, yaw, y: 0 }); goods.forEach(([t, u, o]) => (t === 'scarves' ? c.prop(t, x + f * 0.80, z - f * u, { y: 2.08, yaw }) : on(t, u, 0, o))); }
+      for (const [x, z, t, o] of [[4.3, 4.9, 'sack', { yaw: 0.6 }], [4.35, 2.5, 'basket'], [4.4, 6.9, 'rugRolled', { yaw: 1.4 }], [3.0, 9.6, 'rugRolled', { yaw: 0.2 }], [-4.3, -3.3, 'basket'], [-4.4, -3.9, 'sack', { yaw: 1.2 }], [4.3, -5.9, 'sacks', { yaw: 1.5 }], [2.2, -2.8, 'fruit', { v: 1, yaw: 0.2 }], [-2.1, -13.2, 'jarM'], [-4.0, -13.0, 'crate', { yaw: 0.3 }], [2.0, 12.9, 'fruit', { v: 0, yaw: 0.1 }], [3.7, 15.6, 'crate', { yaw: 0.2 }], [1.9, 5.2, 'fruit', { v: 3, yaw: 1.4 }]]) c.prop(t, x, z, o || {});
+      for (const [a, b, g] of [[[-5.2, 3.3, 14.2], [5.6, 3.5, 11.4], 0.45], [[-5.2, 3.2, 6.6], [5.6, 4.6, 5.0], 0.5], [[-5.4, 3.3, -2.4], [5.6, 4.6, -3.2], 0.5], [[-5.3, 3.3, -9.2], [5.8, 3.4, -10.0], 0.45]]) { const dx = b[0] - a[0], dz = b[2] - a[2]; c.prop('bunting', a[0], a[2], { y: a[1], yaw: Math.atan2(-dz, dx), len: Math.round(Math.hypot(dx, dz) * 100) / 100, dy: Math.round((b[1] - a[1]) * 100) / 100, sag: g }); }
+    }
     // barricades at the road end
     c.prop('sandbags', -2.6, 26.4, { yaw: 0.1 }); c.prop('sandbags', -4.6, 26.0, { yaw: -0.15 }); c.prop('sandbags', 3.4, 26.8, { yaw: -0.1 }); c.prop('jersey', 5.6, 26.0, { yaw: 0.25 }); c.prop('block', 0.6, 23.2, { yaw: 0.3 }); c.prop('barrel', -5.9, 25.4, { fuel: 1 }); c.prop('barrel', 6.9, 25.2, { yaw: 1 }); c.prop('tyres', 7.6, 25.0, {});
+    if (!market) { c.prop('carShell', 1.7, 4.2, { yaw: 0.35 }); c.boxC(1.7, 4.2, 0.85, 2.05, 0, 1.35, 0.35, 'metal', { part: 'carShell' }); }
     c.prop('cart', -2.3, -16.4, { yaw: 0.4 }); c.prop('crateL', 2.6, 20.8, { yaw: 0.2 }); c.prop('crate', 1.7, 21.1, { yaw: 0.7 }); c.prop('firewood', -3.4, -20.6, { yaw: 0.2 }); c.prop('trough', 3.3, -19.6, { yaw: 0.1 });
     for (const [x, z] of [[-4.1, 11.6], [4.2, 9.0], [-4.2, -6.4], [4.1, -7.2], [-4.0, 23.4]]) c.prop('lampPost', x, z, { yaw: x < 0 ? 0 : Math.PI });
     for (const [a, b, g] of [[[-4.0, 5.1, 23.4], [-4.0, 5.1, 11.6], 0.55], [[-4.0, 5.1, 11.6], [-4.1, 5.1, -6.4], 0.8], [[-4.0, 5.1, 11.6], [4.1, 5.1, 9.0], 0.35], [[4.1, 5.1, 9.0], [4.0, 5.1, -7.2], 0.75], [[4.1, 5.1, 9.0], [5.7, 3.4, 13.0], 0.12], [[-4.1, 5.1, -6.4], [-5.5, 3.45, -9.6], 0.12], [[4.0, 5.1, -7.2], [5.6, 5.9, -3.2], 0.15], [[-4.1, 5.1, -6.4], [0.4, 3.5, -24.7], 0.6], [[-4.0, 5.1, 23.4], [-5.3, 3.5, 20.6], 0.1], [[4.0, 5.1, -7.2], [5.9, 3.45, -10.4], 0.12]]) cable(c, a, b, g);
     for (const s of [-0.78, 0.78]) c.prim('track', { w: 0.42, pts: [[0.6 + s, 29.5], [-0.2 + s, 24.8], [-1.6 + s, 19.5], [-0.9 + s, 14.5], [0.9 + s * 0.98, 10.5], [-1.2 + s, 4.2], [-1.7 + s, -1.5], [-1.9 + s, -7.0], [-0.4 + s, -12.8], [0.4 + s, -17.5], [0.2 + s, -21.5]] }); for (const s of [-0.75, 0.75]) c.prim('track', { w: 0.38, pts: [[2.6 + s, 28.4], [1.6 + s, 23.4 + s * 0.4], [2.4 + s * 0.7, 18.6 + s], [4.9, 15.4 + s]] });
     c.prop('carShell', -8.6, 30.6, { yaw: 1.05 }); c.boxC(-8.6, 30.6, 0.85, 2.05, 0, 1.35, 1.05, 'metal', { part: 'carShell' }); c.prop('tyre', -6.4, 30.9, {}); c.prop('scrapSheet', -9.8, 28.9, { yaw: 2 });
-    c.prop('stones', 0, 14, {}); c.prop('stones', -1, -20, {}); c.prop('tyre', -0.4, 17.8, {}); c.prop('brush', 4.0, 23.6, {});
+    c.prop('stones', 0, 14, {}); c.prop('stones', -1, -20, {}); if (!market) c.prop('scrapSheet', 0.6, 0.4, { yaw: 1 }); c.prop('tyre', -0.4, 17.8, {}); c.prop('brush', 4.0, 23.6, {});
     c.patrol(0.4, 13, 0); c.patrol(-1.2, 0.8, 0); c.patrol(0.5, -14.6, Math.PI); c.patrol(0, 21.6, 0); c.post(-2.6, 25.5, 0, 'wall', { low: true, y: 0.02 }); c.post(3.3, 25.9, 0, 'wall', { low: true, y: 0.02 }); }
   { const c = pair(C('tyardw', 0, 0), C('tyarde', 0, 0), (x) => x < 0);
     // yard between the shops and the long house

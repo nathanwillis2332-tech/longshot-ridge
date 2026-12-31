@@ -1,5 +1,6 @@
 # Leaves the library does not have, drawn blade by blade with their own shading and normals: palm frond, banana leaves, reeds, grass, bamboo spray, hanging vines, rice
-import numpy as np,cv2
+import numpy as np,cv2,os,tempfile
+CELLS=os.environ.get('LR_CELLS') or os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(),'jungle/cells'); os.makedirs(CELLS,exist_ok=True)
 S=1024; Q=2
 class Pic:
     def __init__(s,seed): s.c=np.zeros((S*Q,S*Q,3),np.float32); s.n=np.zeros((S*Q,S*Q,3),np.float32)+np.array([.5,.5,1.],np.float32); s.a=np.zeros((S*Q,S*Q),np.float32); s.r=np.random.default_rng(seed)
@@ -14,7 +15,7 @@ class Pic:
         if rib is not None:
             for i in range(seg): a,b=c[i],c[i+1]; r=max(.0011,w.max()*.07*(1-t[i]*.7)); s.poly([a-m[i]*r,b-m[i+1]*r,b+m[i+1]*r,a+m[i]*r],np.array(rib)*shade,(.5,.5,1))
     def save(s,name):
-        a=cv2.resize(s.a,(S,S),interpolation=cv2.INTER_AREA); c=cv2.resize(s.c*s.a[...,None],(S,S),interpolation=cv2.INTER_AREA)/np.maximum(a,1e-3)[...,None]; n=cv2.resize(s.n*s.a[...,None],(S,S),interpolation=cv2.INTER_AREA)/np.maximum(a,1e-3)[...,None]; np.savez_compressed(f'cells/{name}.npz',c=c,n=n,a=a)
+        a=cv2.resize(s.a,(S,S),interpolation=cv2.INTER_AREA); c=cv2.resize(s.c*s.a[...,None],(S,S),interpolation=cv2.INTER_AREA)/np.maximum(a,1e-3)[...,None]; n=cv2.resize(s.n*s.a[...,None],(S,S),interpolation=cv2.INTER_AREA)/np.maximum(a,1e-3)[...,None]; np.savez_compressed(f'{CELLS}/{name}.npz',c=c,n=n,a=a)
 r_=lambda p:p.r.random()
 G=lambda k:np.array([.060+.02*k,.112+.03*k,.022+.006*k])
 # palm frond: rib along x from left (stem) to right, leaflets both sides hanging a little

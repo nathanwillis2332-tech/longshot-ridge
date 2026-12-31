@@ -1,5 +1,6 @@
 // Where things are on the walkable map. Used by terrain shape, sites, scatter, AI and player limits. (x east+, z north-)
 import { noise2, smoothstep, clamp } from '../core/noise.js';
+import { mode } from '../core/mode.js';
 export const MAP = { x0: -430, x1: 430, z0: -790, z1: 66 };        // player may walk anywhere in here
 export const SITES = [
   // pad: ground is levelled inside r*0.7 and blended out to r. h: extra height, null = level to local ground
@@ -47,18 +48,27 @@ export function trailAt(x, z) { // -> {d: distance, y} or null
   for (let i = 0; i < TRAIL.length - 1; i++) { const a = TRAIL[i], b = TRAIL[i + 1], dx = b[0] - a[0], dz = b[1] - a[1]; const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)); const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; by = a[2] + (b[2] - a[2]) * t; } }
   return best < 11 ? { d: best, y: by } : null;
 }
-/** Fighters who are not in the convoy. */
+/** Fighters who are not in the convoy: which places they may hold, w = how much each one matters, main = one of these is always held, max = how many men at most (soldiers/deploy.js). */
 export const GARRISON = [
-  { site: 'hamlet', n: 4 }, { site: 'town', n: 4 }, { site: 'farm', n: 2 }, { site: 'checkpoint', n: 3 }, { site: 'watchpost', n: 2 }, { site: 'wreck', n: 1 },
+  { site: 'hamlet', w: 4, main: 1 }, { site: 'town', w: 4, main: 1 }, { site: 'farm', w: 2, max: 4 }, { site: 'checkpoint', w: 1.8, max: 3 }, { site: 'watchpost', w: 1.2, max: 2 }, { site: 'wreck', w: 1.6, max: 3 }, { site: 'roadhouse', w: 1.8, max: 3 }, { site: 'oasis', w: 1.4, max: 3 }, { site: 'camp', w: 1.2, max: 3 },
 ];
+/** Their weapons: marksman's rifles, launchers, short guns, ARs; the rest have an AK. */
+export const ARMS = { dmr: mode.rules.towerMarksmen ?? 2, rpg: 1, smg: 2, ar: 3 };
 export const HOSTILES = 40; // 20 convoy + 16 garrison + 4 riders (animals/index.js)
+/** Where people walk: tracks between the settlements and the river bed. [id, kind, points] (enemies/places.js) */
+export const WAYS = [
+  { id: 'down', kind: 'path', pts: TRAIL.map((q) => [q[0], q[1]]) }, { id: 'approach', kind: 'path', pts: [[-42, -200], [-38, -232], [-12, -262], [2, -300], [-6, -340], [-4, -392], [2, -424]] },
+  { id: 'west', kind: 'track', pts: [[-40, -236], [-86, -300], [-108, -380], [-118, -424], [-128, -474]] }, { id: 'villages', kind: 'track', pts: [[-128, -474], [-70, -482], [-20, -478], [30, -484]] }, { id: 'back', kind: 'track', pts: [[30, -484], [36, -530], [70, -556], [92, -566], [180, -590], [268, -610]] },
+  { id: 'farm', kind: 'track', pts: [[-12, -262], [60, -268], [122, -256], [150, -320], [176, -376], [188, -392]] }, { id: 'east', kind: 'track', pts: [[188, -392], [214, -470], [240, -548], [268, -610]] }, { id: 'knoll', kind: 'track', pts: [[-108, -380], [-180, -360], [-250, -334], [-285, -318]] }, { id: 'hills', kind: 'track', pts: [[-128, -474], [-150, -560], [-90, -620], [-20, -600], [30, -540]] },
+  { id: 'wadi', kind: 'bed', pts: Array.from({ length: 30 }, (_, i) => [wadiX(-196 - i * 19), -196 - i * 19]) },
+];
 
 /** Ammunition caches (refill everything) and weapons lying in the world. y is resolved with solids.floorAt; SITES places the crate/rack props and may nudge them. */
 export const CACHES = [
   { id: 'spawn', x: 7, z: 21, site: null }, { id: 'camp', site: 'camp' }, { id: 'watchpost', site: 'watchpost' }, { id: 'checkpoint', site: 'checkpoint' },
   { id: 'roadhouse', site: 'roadhouse' }, { id: 'hamletA', site: 'hamlet' }, { id: 'hamletB', site: 'hamlet' }, { id: 'wreck', site: 'wreck' }, { id: 'oasis', site: 'oasis' }, { id: 'townA', site: 'town' }, { id: 'townB', site: 'town' }, { id: 'farm', site: 'farm' }, { id: 'approach', site: 'approach' },
 ];
-export const WEAPON_SPAWNS = [
+export const WEAPON_SPAWNS = mode.spots || [
   { weapon: 'dmr', site: 'camp' }, { weapon: 'amr', site: 'watchpost' }, { weapon: 'rpg', site: 'checkpoint' }, { weapon: 'smg', site: 'roadhouse' },
   { weapon: 'rpg', site: 'hamlet' }, { weapon: 'ak', site: 'hamlet' }, { weapon: 'smg', site: 'wreck' }, { weapon: 'dmr', site: 'oasis' }, { weapon: 'rpg', site: 'town' }, { weapon: 'smg', site: 'town' }, { weapon: 'ak', site: 'farm' },
   { weapon: 'lmg', site: 'camp' }, { weapon: 'mmg', site: 'checkpoint' }, { weapon: 'shotgun', site: 'town' }, { weapon: 'gl', site: 'town' }, { weapon: 'shotgun', site: 'roadhouse' }, { weapon: 'gl', site: 'watchpost' },

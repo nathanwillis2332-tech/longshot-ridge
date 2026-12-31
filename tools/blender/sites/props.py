@@ -502,7 +502,7 @@ def bake_all(plan,only=None):
             L.append(m)
         if p['t'] in TINY: L[2]=M()
         elif L[2].tris()>1500: import shells; L[2]=thin(L[2],1500 if p['t']!='palm' else 3400)
-        pack.save(f'/tmp/sites/p_{k}.npz',L); print(k,[m.tris() for m in L],round(time.time()-t,1),flush=True)
+        pack.save(f'{pack.WORK}p_{k}.npz',L); print(k,[m.tris() for m in L],round(time.time()-t,1),flush=True)
 TINY={'poster','bulb','mat','plant','drip','jack','dish','bolts','coats','bowls','potS','potBroken','kettle','lantern','straw','jerrycan','cushions','rope','saddle','firepit','stool','bucket','wallShelf','hoe','blanketHeap','basket','sack','chairBroken','pouch','stones','frondFallen','tyre','rugRolled','bundle','jarM','shutter'}
 def thin(m,n): # drop a share of the disconnected bits
     import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components as cc

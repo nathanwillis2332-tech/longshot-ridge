@@ -3,15 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Browser desert sniper game (Three.js + Jolt Physics)",
+  "description": "Longshot Ridge: a browser sniper game with three modes, Mission, Waves and Zombies (Three.js + Jolt Physics)",
   "scripts": {
     "start": "node start.mjs",
     "dev": "vite --host 127.0.0.1 --port 5173",
-    "build": "vite build && node tools/pack.mjs"
+    "build": "node tools/build.mjs",
+    "build:mission": "node tools/build.mjs mission",
+    "build:waves": "node tools/build.mjs waves",
+    "build:zombies": "node tools/build.mjs zombies",
+    "test": "node tools/tests/run.mjs",
+    "test:unit": "node tools/tests/run.mjs --unit"
   },
   "dependencies": {
     "jolt-physics": "^1.1.2",
-    "peerjs": "^1.5.5",
     "three": "^0.188.0"
   },
   "devDependencies": {
