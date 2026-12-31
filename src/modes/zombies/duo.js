@@ -130,7 +130,7 @@ export class DeadDuo extends DuoBase {
   }
   /** A hit of this player on a puppet: his perks count, so they go along. */
   hit(f, info, h, steel) { const { ctx } = this, k = (info.damageScale ?? 1) * (ctx.perks?.v.dmg ?? 1) * (ctx.power?.on('one') ? (f.kind === 'brute' ? 6 : 40) : 1); this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), 0, v3(info.dir), h.part, h.bone, v3(h.point), +k.toFixed(3));
-    const ammo = info.ammo || '.338', am = AMMO[ammo], head = h.part === 'head' && !steel && f.kind !== 'brute'; if (this.live && !info.fragment && (head || (h.part === 'torso' && f.kind !== 'fat' && damageAt(ammo, info.speed || 700, 'torso') * k * f.type.torso > f.max * 1.15))) this._expect(f, () => { f.by = 'player'; f.told = true; try { if (head && am.dmg >= 70) f._popHead(info.dir, am); f.down('shot', { amount: 100, part: h.part, bone: h.bone, dir: info.dir.clone(), point: h.point.clone(), ammo, speed: info.speed || 700 }); } finally { f.told = false; } }); }
+    const ammo = info.ammo || '.338', am = AMMO[ammo], head = h.part === 'head' && !steel && f.kind !== 'brute'; if (!steel && !head) f.dealt = (f.dealt || 0) + damageAt(ammo, info.speed || 700, h.part) * k * (h.part === 'torso' ? f.type.torso : 0.75); if (this.live && !info.fragment && (head || (f.kind !== 'fat' && f.dealt > f.max * 1.15))) this._expect(f, () => { f.by = 'player'; f.told = true; try { if (head && am.dmg >= 70) f._popHead(info.dir, am); f.down('shot', { amount: 100, part: h.part, bone: h.bone, dir: info.dir.clone(), point: h.point.clone(), ammo, speed: info.speed || 700 }); } finally { f.told = false; } }); }
 
   // ------------------------------------------------------------------ who is there
   _muster(why) { this._retell(); const { ctx } = this, E = ctx.enemies, W = ctx.waves; this.say('R', { why, g: this.game, n: W.n, diff: ctx.settings.difficulty, all: E.total, left: E.remaining, men: E.list.filter((f) => f.alive).map((f) => this._card(f)) }); this._wave(); }
@@ -148,7 +148,7 @@ export class DeadDuo extends DuoBase {
   say(...m) { if (m[0] === 'Q') (this.took ||= new Set()).add(m[1]); super.say(...m); }
   /** Called by the director on the guest instead of choosing the dead itself. False: nothing has been heard yet. */
   muster(dir) { if (!this.must) return false; dir.rule = this.ctx.waves.rule; dir.toCome = []; dir.list.length = 0; for (const f of this.men) if (!f.benched) f.bench(); for (const m of this.must) this._up(dir, this.man(m[0]), m); dir.total = this.mustAll; dir.remaining = this.mustLeft; return true; }
-  _up(dir, f, m) { if (!f) return; f.track?.clear(); f.led = false; f.become(m[1]); f.rise({ pos: new V3(m[2], m[3], m[4]), yaw: m[5], mode: m[6] }); f.runner = !!m[7]; if (!dir.list.includes(f)) dir.list.push(f); }
+  _up(dir, f, m) { if (!f) return; f.track?.clear(); f.led = false; f.dealt = 0; f.become(m[1]); f.rise({ pos: new V3(m[2], m[3], m[4]), yaw: m[5], mode: m[6] }); f.runner = !!m[7]; if (!dir.list.includes(f)) dir.list.push(f); }
   _clock(o) { const { ctx } = this, W = ctx.waves; if (!W) return; const was = W.phase; W.n = o.n; W.phase = o.phase; W.t = o.t; this.stands = !!o.hold; if (was !== o.phase) { if (o.phase === 'break') ctx.events.emit('wave:clear', { n: o.n }); else if (o.phase === 'done') ctx.events.emit('mission:clear', {}); } }
 
   // ------------------------------------------------------------------ every frame
@@ -182,7 +182,7 @@ export class DeadDuo extends DuoBase {
   // --- guest: they follow what was heard
   puppets(dir, dt) { for (const f of dir.list) this._puppet(f, dt, dir); }
   _puppet(f, dt, dir) {
-    f.downT += dt; if (!f.alive) return; f.t += dt; f.busy -= dt; f.dist = f.pos.distanceTo(this.me.pos); if (f.rising) { f._getUp(dt); f.led = false; return; } const R = f.track, T = this.head.t, S = f.S, z = f.z; if (!R?.n || T == null) return; if (!f.led) { f.led = true; R.from(T, f.pos.x, f.pos.y, f.pos.z); } R.place(T, dt, f.pos); const { a, b, k } = R, s = R.now;
+    f.downT += dt; if (!f.alive) return; f.t += dt; f.busy -= dt; f.dist = f.pos.distanceTo(this.me.pos); if (f.rising) { this._hasten(f); f._getUp(dt); f.led = false; return; } const R = f.track, T = this.head.t, S = f.S, z = f.z; if (!R?.n || T == null) return; if (!f.led) { f.led = true; R.from(T, f.pos.x, f.pos.y, f.pos.z); } R.place(T, dt, f.pos); const { a, b, k } = R, s = R.now;
     f.vel.set(mix(a.vx, b.vx, k), 0, mix(a.vz, b.vz, k)); if (R.over) f.vel.multiplyScalar(Math.max(0, 1 - R.over / 0.13)); S.yaw = wrap(a.yaw + wrap(b.yaw - a.yaw) * k); S.stance = s.st; f.state = s.state; f.crawl = !!(s.w & 1); f.strafe = !!(s.w & 2); f.mode = s.w & 4 ? 'hold' : 'net'; S.limp = s.w & 8 ? Object.assign(S.limp || {}, { side: s.w & 16 ? 1 : 0, w: (s.w >> 5 & 15) / 15 }) : null; f.helmet = s.w & 512 ? Math.max(1, f.helmet) : 0; S.look = s.w & 4096 ? this.me.eye : s.w & 2048 && this.mate?.here ? this.mate.eye : null;
     z.hunch = mix(a.hunch, b.hunch, k); z.tilt = mix(a.tilt, b.tilt, k); z.lean = mix(a.lean, b.lean, k); z.reach = mix(a.reach, b.reach, k); z.arm[0] = mix(a.a0, b.a0, k); z.arm[1] = mix(a.a1, b.a1, k); f.sink = mix(a.sink, b.sink, k);
     if (s.w & 1024) { f.cudK = Math.min(1, (f.cudK || 0) + dt); dir.spit.cud(f, f.cudK); } else if (f.cudK) { f.cudK = 0; dir.spit.cud(f, 0); }
