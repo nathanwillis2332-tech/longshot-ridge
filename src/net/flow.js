@@ -22,7 +22,7 @@ export class Playhead {
   when(t, now) { return this.n ? Math.min(now, t + this.base) : now; }
   /** Once a picture. Goes on evenly, a little quicker or slower to stay where it should be; after a gap it runs up to two and a half times as fast until it has caught up. */
   advance(now) {
-    const el = this.wall == null ? 0 : Math.max(0, Math.min(0.25, now - this.wall)); this.wall = now; if (!this.n || this.newest < -1e11) return this.t; this.buf += Math.max(-0.05 * el, Math.min(0.12 * el, this.want - this.buf)); const goal = now - this.base - this.buf, cap = this.newest + OVER + 0.05;
+    const el = this.wall == null ? 0 : Math.max(0, Math.min(0.12, now - this.wall)); this.wall = now; if (!this.n || this.newest < -1e11) return this.t; this.buf += Math.max(-0.05 * el, Math.min(0.12 * el, this.want - this.buf)); const goal = now - this.base - this.buf, cap = this.newest + OVER + 0.05;
     if (this.t == null || Math.abs(goal - this.t) > 3) { this.t = Math.min(goal, cap); return this.t; } const err = goal - this.t - el; this.rate = 1 + Math.max(-0.4, Math.min(1.5, err * 1.6)); this.t = Math.max(this.t, Math.min(cap, this.t + el * this.rate)); return this.t;
   }
 }

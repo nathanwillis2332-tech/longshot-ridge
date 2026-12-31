@@ -32,7 +32,7 @@ const both = (w, bag = bagOf(w)) => ({
   k: { is: [one(['launch', 'lob', 'throwFrag']), place, speed3, flag, num(0, 4)], per: 6, more: 24 },
   x: { is: [place, word(w.ammo), num(0.1, 4), or0(way), int(0, 3), int(-1, 40)], per: 8, more: 40 },
   up: { is: [flag], per: 5, more: 30 }, thx: { is: [], per: 0.5, more: 4 }, am: { is: [word(w.guns), int(1, 400)], per: 1.5, more: 4 }, back: { is: [word(w.guns), int(1, 400)], per: 1.5, more: 4 },
-  sp: { is: [int(0, 255)], per: 1.5, more: 5 }, sh: { is: [int(0, 255)], per: 4, more: 12 }, my: { is: [num(0, 1e8), int(0, 1e5), int(0, 1e5), int(0, 1e6), int(0, 1e6), int(0, 1e4)], per: 3, more: 20 },
+  bk: { is: [int(0, 1e5)], per: 6, more: 60 }, sp: { is: [int(0, 255)], per: 1.5, more: 5 }, sh: { is: [int(0, 255)], per: 4, more: 12 }, my: { is: [num(0, 1e8), int(0, 1e5), int(0, 1e5), int(0, 1e6), int(0, 1e6), int(0, 1e4)], per: 3, more: 20 },
 });
 const hit = (w) => [int(0, 255), word(w.ammo), num(1, 2000), num(0, 1e6), unit, one(['head', 'torso', 'arm', 'leg']), text(16), place, num(0, 80)];
 /** What the host listens to: the guest. There is no "h" (he hurts me), "over", "again", "skip" and "c" (a house falls): those are the host's alone. "ask" is a wish the host's player sees. */

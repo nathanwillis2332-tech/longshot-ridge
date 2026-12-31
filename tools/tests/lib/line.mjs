@@ -14,13 +14,13 @@ export class Way {
   }
 }
 export async function line({ h, g }, p, seed = 5) {
-  for (const e of [h, g]) await e((STEP) => {
-    const D = game.duo, L = D.link; pair.out = []; pair.in = []; D.head?.clear(); const b64 = (b) => { const a = new Uint8Array(b); let s = ''; for (let i = 0; i < a.length; i += 4096) s += String.fromCharCode(...a.subarray(i, i + 4096)); return btoa(s); };
+  for (const e of [h, g]) await e((order) => {
+    const D = game.duo, L = D.link; L.relayed = !!order; /* a relay counts every message: places and words go together */ pair.out = []; pair.in = []; D.head?.clear(); const b64 = (b) => { const a = new Uint8Array(b); let s = ''; for (let i = 0; i < a.length; i += 4096) s += String.fromCharCode(...a.subarray(i, i + 4096)); return btoa(s); };
     L.say = (m) => { if (L.up) pair.out.push(['s', pair.ms(), JSON.stringify(m)]); }; L.blurt = (b) => { if (L.up) pair.out.push(['b', pair.ms(), b64(b)]); };
     pair.take = (k, d) => { const G = D.gate; if (k === 's') { const m = G ? G.text(d) : JSON.parse(d); if (m) L.on.say(m); } else { const s = atob(d), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); if (!G || G.bytes(a.buffer, L.per)) L.on.blurt(a.buffer); } };
     /** n steps with what has arrived in them: [when, kind, text] in order */
-    pair.turn = (n, news) => { pair.in.push(...news); pair.in.sort((x, y) => x[0] - y[0]); pair.deliver = () => { const t = pair.ms(); while (pair.in.length && pair.in[0][0] <= t) { const [, k, d] = pair.in.shift(); pair.take(k, d); } }; pair.steps(n); const o = pair.out; pair.out = []; return { o, t: pair.ms() }; }; void STEP;
-  }, STEP);
+    pair.turn = (n, news) => { pair.in.push(...news); pair.in.sort((x, y) => x[0] - y[0]); pair.deliver = () => { const t = pair.ms(); while (pair.in.length && pair.in[0][0] <= t) { const [, k, d] = pair.in.shift(); pair.take(k, d); } }; pair.steps(n); const o = pair.out; pair.out = []; return { o, t: pair.ms() }; };
+  }, p.order);
   const S = { toHost: { n: 0, bytes: 0, says: 0, blurts: 0, most: 0 }, toGuest: { n: 0, bytes: 0, says: 0, blurts: 0, most: 0 }, sec: 0, kinds: {} }, way = [new Way(p, seed), new Way(p, seed + 77)], least = Math.max(1, Math.floor((p.ms - p.jitter) / STEP)), T = [await h(() => pair.ms()), await g(() => pair.ms())], news = [[], []], N = Math.min(6, least);
   const turn = async (n) => {
     const r = await Promise.all([h(([n, w]) => pair.turn(n, w), [n, news[0]]), g(([n, w]) => pair.turn(n, w), [n, news[1]])]); news[0] = []; news[1] = [];

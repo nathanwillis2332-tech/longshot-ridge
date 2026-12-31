@@ -55,10 +55,10 @@ export class DuoBase {
   /** at: when it happened, on the other one's clock (null: not said). */
   _one(m, at, now) {
     if (this.team.heard(m)) return; if (this.host) { this.at = Math.max(this.at, Math.min(now, Math.max(now - 4, at == null ? now : this.head.when(at, now)))); if (!this._weigh(m, this.at)) return; }
-    const k = m[0], H = this.head, W = this.wait; if (k === 'R') { this._due(1e12); this.since = at ?? -1e12; } if (at == null || H.t == null || ATONCE.has(k) || this._mine_(m) || k === 'R' || (this.host && k === 'x') || (at <= H.t && !W.length)) { if (!this.host && ABOUT.has(k) && W.length) this._before(k === 'z' ? m[1][0] : m[1]); if (at > H.t && (k === 'd' || k === 'T')) this.early.set(k + m[1], at); this._do(m); } else W.push({ at, by: now + 1.2, m });
+    const k = m[0], H = this.head, W = this.wait; if (k === 'R') { this._due(1e12); this.since = at ?? -1e12; } if (at == null || H.t == null || ATONCE.has(k) || this._own(m) || k === 'R' || (this.host && k === 'x') || (at <= H.t && !W.length)) { if (!this.host && ABOUT.has(k) && W.length) this._before(k === 'z' ? m[1][0] : m[1]); if (at > H.t && (k === 'd' || k === 'T')) this.early.set(k + m[1], at); this._do(m); } else W.push({ at, by: now + 1.2, m });
   }
   /** What this player has done himself: he does not wait for it a second time. */
-  _mine_(m) { return !this.host && ((m[0] === 'd' && m[6] === 1) || (m[0] === 'T' && m[4] === 2) || (m[0] === 'x' && m[5] === 3)); }
+  _own(m) { return !this.host && ((m[0] === 'd' && m[6] === 1) || (m[0] === 'T' && m[4] === 2) || (m[0] === 'x' && m[5] === 3)); }
   /** Guest: a hit after which nobody stands (net/judge.js reckons the same way). He falls at once, not when the host's word is here; but who has fallen, and whose it is, still says the host: until then nothing is counted. No word after a while: he was not hit, and stands again.   fall(): lets him fall */
   _expect(f, fall) { const dir = this.ctx.enemies, own = Object.hasOwn(dir, 'onDown'), real = dir.onDown; let held = null; dir.onDown = (...a) => { held = a; }; try { fall(); } finally { if (own) dir.onDown = real; else delete dir.onDown; } if (held) this.hope.set(f.id, { a: held, t: clock() + 1.6 + 2 * Math.min(1, this.behind) }); }
   /** The host's word about somebody who already lies there. False: nobody waits for it. */
@@ -69,11 +69,15 @@ export class DuoBase {
   /** Everything that has happened up to t. */
   _due(t) { const W = this.wait, now = clock(); while (W.length && (W[0].at <= t || W[0].by < now)) { const m = W.shift().m; this._try(() => this._do(m), m[0]); } }
   /** The two that are the same in every mode, then the mode's own. */
-  _do(m) { if (m[0] === 'need') { this._muster('sync'); this._all(); } else if (m[0] === '=') this._same(m[1]); else this._say(m); }
+  _do(m) { if (m[0] === 'bk') this._thing(m[1]); else if (m[0] === 'need') { this._muster('sync'); this._all(); } else if (m[0] === '=') this._same(m[1]); else this._say(m); }
   /** Before anything else in a step: which moment of the other machine are we looking at? */
   _look(dt) { const t = this.head.advance(clock()); if (this.hope.size) this._broken(clock()); if (this.wait.length) this._due(t ?? -1e12); if (this.guest && t != null) for (const k of this.trucks) if (k.track?.n && !k.benched) this._ride(k, t, dt); }
   /** The line stands, for the first time or again. */
-  _joined(more) { this.up = true; this.heardT = clock(); this._hook(); this.hisIn = false; this.judge?.clear(); this.sT = undefined; this.head.clear(); this.mail.clear(); this.wait.length = 0; this.early.clear(); this.hope.clear(); this.since = -1e12; this.at = 0; this.nextT = 0; this.mate?.track.clear(); for (const f of this.men) f.track?.clear(); for (const t of this.trucks) { t.track?.clear(); t.want = null; } this.say('hi', { v: 3, map: MAP_ID, ...more }); if (this.meIn) this.say('in'); }
+  _joined(more) { this.up = true; this.heardT = clock(); if (!this.hooked) this._hookThings(); this._hook(); this.hisIn = false; this.judge?.clear(); this.sT = undefined; this.head.clear(); this.mail.clear(); this.wait.length = 0; this.early.clear(); this.hope.clear(); this.since = -1e12; this.at = 0; this.nextT = 0; this.mate?.track.clear(); for (const f of this.men) f.track?.clear(); for (const t of this.trucks) { t.track?.clear(); t.want = null; } this.say('hi', { v: 3, map: MAP_ID, ...more }); if (this.meIn) this.say('in'); }
+  /** Two versions of the game do not understand one another: a page that has been open since before the last release. */
+  _old(o) { if (o?.v === 3) return false; this.menu?.('error', 'One of you still has an older version of the game open. Both load the page again'); this.link.close(); return true; }
+  /** Everybody is sent anew, also who stands still. */
+  _retell() { for (const L of [this.men, this.trucks]) for (const f of L) { f.toldT = -9; f.calm = 0; } }
   _again() { this.game++; const J = this.judge, p = J.p; J.clear(); J.p = p; J.pt = clock(); if (p) J.path.push(p); for (const t of this.trucks) t.killer = null; J.leap(Object.values(STARTS).map((s) => ({ x: s.x, y: heightAt(s.x, s.z), z: s.z })), 26, 8, clock()); }
   /** False: it did not happen. */
   _weigh(m, t) {
@@ -85,6 +89,7 @@ export class DuoBase {
       case 'x': m[3] = 1; m[5] = 0; m[6] = -1; return m[2] === 'ammobox' ? this._crate(m[1], true) : !!J.boom(m[1], m[2], t);
       case 'f': return this._weighHit(m, t);
       case 't': return this._weighTruck(m, t);
+      case 'bk': { const o = this.ctx.sites?.breakables?.list[m[1]]; return !!o?.alive && (!!J.cause([o.pos.x, o.pos.y + 0.5, o.pos.z], t) || !!J.refuse('thing')); }
       case 'br': return !!J.cause(m[1], t) || !!J.refuse('drum');
       default: return true;
     }
@@ -138,7 +143,7 @@ export class DuoBase {
   _same(o) {
     if (o.g !== this.gid || !this.must) return; const { ctx } = this, S = ctx.sites, W = ctx.waves, ahead = (k) => (this.early.get(k) ?? -1e12) >= o.t - 0.001, on = new Set(o.men), fix = (this.fixed ||= {}), note = (k) => { fix[k] = (fix[k] || 0) + 1; }; if (W && (W.n !== o.n || W.phase !== o.phase)) { note('wave'); if (W.n !== o.n) { this._need(); return; } this._clock({ n: o.n, phase: o.phase, t: o.left }); }
     let need = false; for (const f of this.men) { if (f.isCivilian) continue; const is = f.alive && !f.benched; if (is && !on.has(f.id)) { note('man'); this._gone(f); } else if (!is && on.has(f.id) && !ahead('d' + f.id) && !this.hope.has(f.id)) { note('man'); need = true; } }
-    for (const [id, st, blown, flat] of o.trucks) { const k = this.trucks.find((q) => q.id === id); if (!k) continue; if (k.benched) { need = true; continue; } if (ahead('T' + id)) continue; k.net = true; try { if (blown && !k.exploded) { note('truck'); k.explode({}); } else if (!blown && k.exploded) { note('truck'); const w = k.want; if (w) k.reset(w.p, w.q, 0); } if (STATES[st] === 'burning' && k.state !== 'burning' && !k.exploded) { note('truck'); k.ignite('fire'); } for (let i = 0; i < 4; i++) if (flat & 1 << i && !k.v.w[i].pop) { note('truck'); k.popTyre(i, null); } if (STATES[st] === 'disabled' && ['driving', 'braking', 'stopped'].includes(k.state)) k.disable('driver'); } finally { k.net = false; } }
+    for (const [id, st, blown, flat] of o.trucks) { const k = this.trucks.find((q) => q.id === id); if (!k) continue; if (k.benched) { need = true; continue; } if (ahead('T' + id)) continue; if (blown && !k.exploded) k.killer = 'friend'; k.net = true; try { if (blown && !k.exploded) { note('truck'); k.explode({}); } else if (!blown && k.exploded) { note('truck'); const w = k.want; if (w) k.reset(w.p, w.q, 0); } if (STATES[st] === 'burning' && k.state !== 'burning' && !k.exploded) { note('truck'); k.ignite('fire'); } for (let i = 0; i < 4; i++) if (flat & 1 << i && !k.v.w[i].pop) { note('truck'); k.popTyre(i, null); } if (STATES[st] === 'disabled' && ['driving', 'braking', 'stopped'].includes(k.state)) k.disable('driver'); } finally { k.net = false; } }
     const down = new Set(this._houses()); for (const id of o.houses) if (!down.has(id)) { note('house'); this._say(['c', id]); } const C = ctx.items?.caches || []; for (const i of o.crates) if (C[i] && C[i].state !== 'gone') { note('crate'); this._crate([C[i].pos.x, C[i].pos.y, C[i].pos.z]); } const B = S?.breakables; if (B) for (const i of o.broken) { const q = B.list[i]; if (q?.alive) { note('thing'); q.fuse = null; B._off(q); } }
     this._extraSame?.(o); if (need) this._need();
   }
@@ -162,6 +167,9 @@ export class DuoBase {
 
   /** A fuel drum near this place: off = gone without a bang (the bang comes over the line), else it goes up here. */
   _drum(p, off) { const L = this.ctx.sites?.breakables, o = L?.list?.find((q) => q.alive && q.d.fuel && q.pos.distanceTo(p) < 1.2); if (!o) return; if (off) { o.fuse = null; L._off(o); } else { o.shooter = this.host ? 'friend' : 'player'; L._boom(o); } }
+  /** Doors, crates, jugs: whoever shoots one to pieces says so, else it would still stand on the other machine (and stop bullets and eyes there). Explosions break the same things on both by themselves. */
+  _hookThings() { const B = this.ctx.sites?.breakables; if (!B?._hit) return; const hit = B._hit.bind(B), at = new Map(); B._hit = (o, i) => { const n = B.queue.length; hit(o, i); if (this.up && B.queue.length > n && (this.host || (i?.shooter ?? 'player') === 'player')) { if (!at.size) B.list.forEach((q, k) => at.set(q, k)); this.say('bk', at.get(o)); } }; }
+  _thing(i) { const B = this.ctx.sites?.breakables, o = B?.list[i]; if (o?.alive && !o.d.fuel) B.smash(o, null); }
   hurtMate(o) { this.say('h', strip({ amount: o.amount, from: o.from, part: o.part, dir: o.dir, ammo: o.ammo, blast: !!o.blast }) || {}); }
   lateUpdate(dt) { this.mate?.lateUpdate(dt); const H = this.ctx.combat.hud, R = H.root; this.hud.update(dt, this.ctx.freeCam && !this.ctx.params.has('hud'), R.clientWidth || innerWidth, R.clientHeight || innerHeight); }
   _mine() {
