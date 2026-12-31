@@ -1,5 +1,5 @@
 // Two players at the end of a round, in two pages with a line made by the check (no internet): the guest sees the last three too; in Zombies the host decides on the card after wave 10 and the guest follows, to the upgrade or to the page of a won run.
-// node tools/shot.mjs tools/tests/end/duo.mjs --mode zombies --q low --url "?map=desert&seed=7&wave=10&perks=1&duo=CHECK1&host=1&broker=127.0.0.1:9"
+// node tools/shot.mjs tools/tests/end/duo.mjs --mode zombies --q low --url "?map=desert&seed=7&wave=10&perks=1&duo=CHECK1&host=1&relay=127.0.0.1:9"
 export default async ({ ev, log, page, shot }) => {
   let bad = 0; const ok = (n, c, x) => { if (!c) bad++; log((c ? 'ok   ' : 'FAIL ') + n + ' ' + JSON.stringify(x ?? '')); };
   const cut = async (p) => { await p.waitForFunction(() => !!window.game.duo, null, { polling: 200 }); await p.evaluate(() => { const L = game.duo.link; L.close(); L.on = { ...L.on, state() {} }; }); }; await cut(page);   // no real line, the check carries the messages

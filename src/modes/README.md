@@ -29,7 +29,7 @@ A mode is a folder with three files that every mode has, and whatever else only 
 | Name | What the shared game does with it |
 |---|---|
 | `heading`, `version`, `texts`, `keys`, `maps`, `page` | words on the start sheet, in the guide, at the foot of the screen |
-| `line` | two players only find each other in the same line. `duo()` loads the class for two players |
+| `duo()` | loads the class for two players. They share one room in all modes (`net/door.js`) |
 | `soldiers` | true: hostiles talk, surrender ground in groups, civilians are about |
 | `rules` | single numbers: `bleed` and `out` (two players: seconds until one who is down has bled out, and until he is back after that; standard 40, 30, 22 by difficulty, and 20), `hostiles`, `overAt`, `enterRestarts`, `crateWait`, `first`, `slots`, `back`, `tuning`, `trucks`, `towerMarksmen`, `anySecond`, `anyGun`, `plainTap`, `wander`; `moment`: what is remarkable at the end of a run (`far` metres, `row` kills in a row, `bang` down with one explosion; `hud/tally.js`) |
 | `difficulty`, `starts`, `start`, `choices` | instead of the standard ones in `core/settings.js`; `choices` are further things to choose, kept on the device |

@@ -26,14 +26,14 @@ const STATES = ['driving', 'braking', 'stopped', 'disabled', 'burning', 'wreck']
 const ABOUT = new Set(['d', 'p', 'q', 'n', 'u', 's', 'P', 'L', 'l', 'V', 'z']), TRUCK = () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, qx: 0, qy: 0, qz: 0, qw: 1, on: false, drive: false, gy: 0, gp: 0 });
 export class DuoBase {
   /** menu: what to tell (state changes); see hud/duo.js */
-  constructor(ctx, { host, code, broker, menu }) {
+  constructor(ctx, { host, code, room, menu }) {
     this.ctx = ctx; this.host = host; this.guest = !host; this.code = code; this.menu = menu; this.up = false; this.meIn = this.hisIn = false; this.live = false; this.me = ctx.me = ctx.player; this.mate = null; this.mt = this.st = this.wt = 0; this.seq = 0; this.last = -1; this.heardT = clock(); this.must = null; this.hooked = false; this.inbox = []; ctx.duo = this; this.hisDown = 0; this.head = new Playhead(); this.mail = new Mail(); this.wait = []; this.early = new Map(); this.hope = new Map(); this.stock = new Int16Array(6 + 256 * 13 + 64 * 13 + 20); this.round = 0; this.since = -1e12; this.game = 0; this.began = false; this.at = 0; this.nextT = 0; this.allT = 0;
     const words = { guns: WEAPONS, ammo: AMMO, acts: ACTIONS, bones: this.me.human?.rig?.bones, ...this.words }, gate = (this.gate = new Gate(host ? fromGuest(words) : fromHost(words), { host })); this.judge = host ? new Judge({ map: MAP, run: ctx.perks ? 1.24 : 1 }) : null; this.team = new Team(this); ctx.combat.hud.team = this.hud = new TeamHud(ctx, ctx.combat, ctx.combat.hud);
     { const S = ctx.score, kill = S.kill.bind(S); S.kill = (e, h) => { if (!this.up || e.enemy?.by !== 'friend') kill(e, h); }; }   // a kill of the other one counts on his machine, his points come over the line
     if (!host && ctx.waves) { const W = ctx.waves, skip = W.skip.bind(W); W.skip = () => { if (!this.up) skip(); else if (!W.held) this.team.ask('skip'); }; }   // the guest can only ask
     ctx.events.on('player:weapon', (e) => { if (this.up && ctx.duo === this) this.say('gun', e.id); });   // always arrives, and before the first shot with it
     if (host) { ctx.events.on('explosion', (e) => this.judge.went([e.pos.x, e.pos.y, e.pos.z], e.ammo, clock())); ctx.events.on('mission:reset', () => this._again()); }
-    this.link = new Link({ host, code, broker, game: mode.line || 'ridge', gate, on: { state: (s, i) => this._state(s, i), say: (m) => { this.heardT = clock(); this._try(() => this._heard(m), m?.[0]); }, blurt: (b) => { this.heardT = clock(); this._try(() => this._blurt(b), 'places'); } } }); this.link.per = this.per;
+    this.link = new Link({ room, gate, on: { state: (s, i) => this._state(s, i), now: () => this.menu?.('now'), say: (m) => { this.heardT = clock(); this._try(() => this._heard(m), m?.[0]); }, blurt: (b) => { this.heardT = clock(); this._try(() => this._blurt(b), 'places'); } } }); this.link.per = this.per;
   }
   get men() { const E = this.ctx.enemies; return E.pool || E.list; }
   get trucks() { const K = this.ctx.trucks; return K?.all || K?.list || []; }
