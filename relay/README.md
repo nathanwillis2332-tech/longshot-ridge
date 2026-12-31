@@ -61,7 +61,7 @@ When a limit is reached the service answers nobody until midnight UTC; the game 
 ## Another game
 
 1. Add it to `src/games.js`: `'my-game': { places: 2, sites: ['https://my-game.vercel.app'], vercel: ['my-game'] }`, and deploy (a push does it).
-2. Copy `src/net/room.js`, `src/net/link.js` and `src/net/address.js` from this repository into the game. They need nothing else, no package and nothing of Longshot Ridge.
+2. Copy `src/net/link.js`, `room.js`, `direct.js` and `address.js` from this repository into the game. They need nothing else, no package and nothing of Longshot Ridge.
 3. In the game:
 
 ```js
