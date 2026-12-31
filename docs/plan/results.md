@@ -39,3 +39,10 @@ From the reports of those who built each piece, 30 December 2026. "Not proven" i
 - Draw calls on High with everything: Mission city 357 to 374, Zombies city 185 to 305, desert 283 to 452. Before the upgrades single city views had over 600.
 - Triangles on High: city about 1 million; desert valley 2.55 and town 2.80 million, over the limit of 2.5.
 - Download, before and after, in MB: Mission and Waves desert 89.1 and 89.5, city 76.0 and 77.0, jungle 87.8 and 88.1. Zombies 74.1 and 74.5, 64.3 and 65.4, 76.2 and 76.5.
+
+## Two players, new line (31 December)
+- The version before, with a direct line forbidden: the two never found each other (45 s). Now they play through `relay/`.
+- Cuts of 3, 20 and 90 s: the same fight goes on. Before, the host started the wave again.
+- Distance of a moving enemy at the friend from his place at the host, 95 % of the time, before and after: wifi 0.75 and 0.04 m, mobile 0.79 and 0.03, through the service 0.85 and 0.15, bad line 0.82 and 0.07 (Mission; simulated lines, `tools/tests/lib/line.mjs`; the comparison favours "before").
+- Messages through the service about 22 a second for both together; the free plan carries about 24 hours of play a day.
+- Not proven: two real phones on two networks, the deployed service.

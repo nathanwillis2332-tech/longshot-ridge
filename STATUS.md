@@ -1,6 +1,6 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, 00:46 (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, 01:52 (New York).
 
 ## In one minute
 
@@ -14,7 +14,7 @@ Read this first when you take over. Whoever changes something updates this file 
 2. Read `AGENTS.md` (the rules, they bind AI agents too), then this file, then `ARCHITECTURE.md`. What each piece did and measured: `docs/plan/results.md`. How we work on one piece: `docs/plan/work-rules.md`.
 3. Next steps, in this order:
    - get the whole suite green on `next` (open point 1); see the newest run of `next` under Actions;
-   - open the second pull request, `next` into `main`, or into `modes` if pull request 1 is still open; title begins with `[All]`; tell the owner what changed and that he merges;
+   - open the second pull request, `next` into `modes` while pull request 1 is open (else into `main`); text ready in `docs/plan/pull-request-2.md`; the owner merges;
    - the address of the room service must stand in `src/net/address.js` (open point 2) before anything goes live;
    - after his approval he merges and sets the Vercel projects (GAME_MODE per site, see `README.md`);
    - then the open points, then "For later", one at a time.
@@ -45,6 +45,7 @@ The owner's request is in `docs/plan/upgrade-brief.txt` (it speaks of three "ver
 | 2 Fire teams, suppression, flanks, Easy/Normal/Hard fight differently | all | built, headless fights measured; whole suite: see open points | `next` |
 | 3 Last three enemies show up, card after wave 10, page at the end of a round | all, card only Zombies | built, own checks passed | `next` |
 | 4 Revive, shared ammunition, spotting, the host checks what the guest sends | all | built, own checks passed; two real phones not tried | `next` |
+| 4b Two players: own room service, one link for all modes and sites, reconnecting, even movement | all | built, own checks passed; service not online yet, two real phones not tried | `next` |
 | 5 Baked light, haze, sky, time of day | all | built and looked at; whole suite: see open points | `next` |
 | 6 Hits by surface, lasting marks, burning wrecks | all (Zombies keeps its night colours) | built; whole suite: see open points | `next` |
 | Look: modelled city details, rooms behind windows, no repeating walls, things on the ground, river | all | built and looked at, own checks passed. City views on High went from about 600 to under 280 draw calls; a player's download of the city grows by 0.7 MB | `next` |
@@ -53,7 +54,7 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 
 ## Open points
 
-1. All pieces were joined on 30 December and passed the whole suite, 101 of 101 (run 52888374310). After that came the new line for two players; its whole run has to confirm it.
+1. All pieces were joined on 30 December and passed the whole suite, 101 of 101 (run 52888374310). After that came the new line for two players; its whole run is 52911140532 (state when this was written: in_progress; look it up under Actions).
 2. **Two players, first priority of the owner.** Before: "never connects" (the free public relay in PeerJS was shut down in 2023), "connects, then drops", "laggy". Now: our own room service (`relay/`, a Cloudflare Worker), one room for all three modes and all three sites, the friend comes along when the host changes mode or map, a direct line when the networks allow it and the service when not, reconnecting without a new wave, even movement on one shared clock. **Still to do: the owner puts the service online (steps in `relay/README.md`), then its address goes into `src/net/address.js`. Until then nobody can play together and the game says so: DO NOT put this version live before that. All three sites must be released from the same commit. In Cloudflare set the build watch path to `relay/*`, every deployment cuts the lines for a moment.** Then two real phones on two networks. Known gaps: a friend who reloads the page does not see older holes in walls; ricochets of the friend do not count. Every new message needs a line in `src/net/rules.js`.
 3. In Mission and Waves kills with your own grenades and rockets gave no points before phase 3. They do now, so old best scores were made under the old counting.
 4. Difficulty: phase 2 put an old fault right (the muzzles of about half the soldiers were worked out from stale positions, so they could not fire). Headless, seconds per hit on the player, before and after: Easy 25 and 37, Normal 11 and 16, Hard 7 and 7. Nobody has played it by hand yet.
@@ -74,6 +75,7 @@ A real iPhone, and two phones on two networks. Everything else runs with `npm te
 
 ## Decisions of the owner
 
+- Two players: own relay on Cloudflare's free plan, first for the three Longshot modes, built so that his other games can join (`relay/README.md`, "Another game"). He has been given the steps to put it online and will send the address.
 - Hits (phase 6) in all three modes. Freeze fix went live in all three games on 30 December.
 - No limit for all assets together any more; 15 MB per file and 2048 pixel textures stay.
 - Graphics and gameplay need no approval in between as long as the quality is high. Going live always does.
