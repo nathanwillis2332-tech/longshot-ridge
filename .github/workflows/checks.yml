@@ -1,8 +1,7 @@
-# Every push and pull request: builds the three modes, starts each of them, and runs all checks. See tools/tests/README.md.
+# Every push (a pull request shows the result of its last push; running for both did everything twice): builds the three modes, starts each of them, and runs all checks. See tools/tests/README.md.
 name: Checks
 on:
   push:
-  pull_request:
 permissions:
   contents: read
 concurrency:

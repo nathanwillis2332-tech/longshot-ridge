@@ -138,7 +138,7 @@ The first start picks High, Medium or Low from your graphics chip. Change it on 
 | `npm run build:mission`, `build:waves`, `build:zombies` | release that opens this mode first |
 | `npm test` | all checks (needs a build); `npm run test:unit` only those without a browser |
 
-`STATUS.md` says where the work stands and what is open. `ARCHITECTURE.md` explains the parts, `src/modes/README.md` how to change or add a mode, `AGENTS.md` the rules for changes. Every push and pull request builds all three modes and runs the checks on GitHub.
+`STATUS.md` says where the work stands and what is open. `ARCHITECTURE.md` explains the parts, `src/modes/README.md` how to change or add a mode, `AGENTS.md` the rules for changes. Every push builds all three modes and runs the checks on GitHub.
 
 Playing together needs the room service in the folder `relay`, which runs on Cloudflare's free plan. `relay/README.md` says how to put it online; its address goes into `src/net/address.js`.
 
