@@ -72,7 +72,7 @@ export class DuoBase {
   _again() { this.game++; const J = this.judge, p = J.p; J.clear(); J.p = p; J.pt = clock(); if (p) J.path.push(p); for (const t of this.trucks) t.killer = null; J.leap(Object.values(STARTS).map((s) => ({ x: s.x, y: heightAt(s.x, s.z), z: s.z })), 26, 8, clock()); }
   /** False: it did not happen. */
   _weigh(m, t) {
-    const J = this.judge, M = this.mate, k = m[0]; if (['hi', 'in', 'beat'].includes(k)) return true; if (!this.live || !M?.here) return false; if (M.dead && t - this.hisDown > 2.5 && 'bkaftG'.includes(k)) { J.refuse('down'); return false; }
+    const J = this.judge, M = this.mate, k = m[0]; if (['hi', 'in', 'beat'].includes(k)) return true; if (!this.live || !M?.here) return false; if (M.dead && (t - this.hisDown > 2.5 || clock() - this.hisDown > 4.5) && 'bkaftG'.includes(k)) { J.refuse('down'); return false; }
     switch (k) {
       case 'gun': J.hold(m[1], t); return false;
       case 'b': { const v = J.shot(m[1], m[2], m[3], m[4], m[6], t); if (!v) return false; m[3] = v; return true; }
@@ -100,8 +100,8 @@ export class DuoBase {
   _trace(f, t) { const S = f.S, s = S.stance, low = f.crawl || s === 'prone' || f.mode === 'fallen' || f.mode === 'dig' ? -1 : s === 'stand' ? 0.95 : 0.3; this.judge.seen(f.id, f.pos.x, f.pos.y, f.pos.z, low, t); }
   /** Where the other player says he is. The host shortens steps no legs can make and lets nobody rise who was not helped. */
   _place(a) {
-    const now = clock(), T = this.head.open(a[1], now), t = this.host ? this.head.when(T, now) : now, o = { t: T, x: a[2] / PX, y: a[3] / PY, z: a[4] / PX - ZO, vx: a[5] / PV, vy: a[6] / PV, vz: a[7] / PV, yaw: a[8] / PA, body: a[9] / PA, pitch: a[10] / PA, st: STANCE[a[11]], aim: Math.max(0, Math.min(1, a[12] / 100)), hold: HOLD[a[13]], gun: GUN_ORDER[a[14]], hp: a[15], dead: a[16] > 0, out: a[16] === 2, left: a[17] / 10, k: a[18] / 1000, share: a[19] }, M = this.mate; if (!M) return;
-    if (this.host) { const J = this.judge; if (M.dead && !o.dead) { if (!this.team.mayStand(this.hisDown)) { J.refuse('rise'); o.dead = true; } else J.leap([this.me.pos, M.pos], 16, 4, t); } if (o.dead && !M.dead) this.hisDown = t; J.step(o, t); if (!o.dead) J.hold(o.gun, t); } M.heard(o);
+    const now = clock(), T = this.head.open(a[1], now), t = this.host ? Math.max(this.judge.pt, now - 4, this.head.when(T, now)) : now, o = { t: T, x: a[2] / PX, y: a[3] / PY, z: a[4] / PX - ZO, vx: a[5] / PV, vy: a[6] / PV, vz: a[7] / PV, yaw: a[8] / PA, body: a[9] / PA, pitch: a[10] / PA, st: STANCE[a[11]], aim: Math.max(0, Math.min(1, a[12] / 100)), hold: HOLD[a[13]], gun: GUN_ORDER[a[14]], hp: a[15], dead: a[16] > 0, out: a[16] === 2, left: a[17] / 10, k: a[18] / 1000, share: a[19] }, M = this.mate; if (!M) return;
+    if (this.host) { const J = this.judge; if (M.dead && !o.dead) { if (!this.team.mayStand(this.hisDown)) { J.refuse('rise'); o.dead = true; } else J.leap([this.me.pos, M.pos], 16, 4, t); } if (o.dead && !M.dead) this.hisDown = now; J.step(o, t); if (!o.dead) J.hold(o.gun, t); } M.heard(o);
   }
   // ------------------------------------------------------------------ what goes out by itself
   /** After every picture, and once a second while the page is hidden, so that a frozen game still says that it is there. */
