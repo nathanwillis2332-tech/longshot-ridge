@@ -103,6 +103,12 @@ The page at the end shows the best moment of the run (a head shot at 412 m, 4 wi
 
 With aim help on the scope works out range, drop and wind for whatever is under the crosshair, so the round lands on the red dot. For somebody who moves, put the dot on the blue ring. With aim help off, read the range, press T (or dial with Q and E), hold into the wind and aim ahead of anything that moves; the marks under the centre show the drop at each hundred metres. At 430 m the bullet needs about 0.6 seconds. The arrow in the scope shows the wind; blowing sand, rain and smoke show it too.
 
+## Where a round landed
+
+Every surface answers a hit in its own way, so you can read the strike through the scope: a column of sand or clods, pale dust and crumbs off plaster, red dust off brick, splinters off wood, sparks off steel, a spray of glass, a crown of water, leaves that jump. The size follows the round, from 9 mm to 12.7 mm. The hole stays: chipped plaster, a star in a window, a torn plank, bright metal where the paint is gone. The oldest marks fade first, and when a wall falls its marks go with it. Sandbags run out for a moment.
+
+A truck that blew up burns for about two minutes, lights up whatever stands around it, then smoulders and at last only smokes. The smoke leans with the wind, so it shows how to hold.
+
 ## Graphics
 
 The first start picks High, Medium or Low from your graphics chip. Change it on the start screen. If the frame rate drops, the game first trims hidden costs such as far shadows, then lowers its resolution a little, never below a sharp minimum. The pause screen shows the current frame rate and resolution. If the picture ever stands still for more than a moment, Settings shows the longest stop and what was going on.

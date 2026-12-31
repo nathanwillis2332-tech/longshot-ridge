@@ -11,7 +11,7 @@ import { cut, toLocal } from '../../core/navhouse.js';
 import { makeRng, clamp } from '../../core/noise.js';
 import { heightAt } from '../../world/height.js';
 const V = 0.4, V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new V3(), TOUGH = { metal: 0.42, wood: 1.25, cloth: 2 };
-const KEEP = ['surface', 'walk', 'los', 'pass', 'owner', 'part', 'hit', 'body', 'floor'];
+const KEEP = ['surface', 'walk', 'los', 'pass', 'owner', 'part', 'hit', 'body', 'floor', 'mat', 'wall', 'chunk'];
 /** hole radius in metres and strength by what goes off */
 const BLAST = { rocket: [2.7, 1.6], frag: [1.35, 1.0], '40mm': [1.7, 1.2], fuel: [3.3, 1.5], ammobox: [2.0, 1.1] };
 /** what one round takes out of a wall: radius, share of a cell */

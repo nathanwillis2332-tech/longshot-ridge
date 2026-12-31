@@ -17,7 +17,7 @@ Mode and map are chosen when the page loads; choosing another one on the start s
 | `src/core` | mode, map, settings, ammunition and guns (`ammo.js`: the only table), assets and packs, input, solids, navigation, hits, points and ranks |
 | `src/world`, `src/city`, `src/jungle` | ground, sky, sun, air, plants, water, streets and houses of the maps, small things near the viewer (`world/pieces.js`); `world/layout.js` picks the plan of the map |
 | `src/sites` | buildings of the desert and all furniture; `ruin.js` lets walls break and houses fall, `breakables.js` what can be shot to pieces |
-| `src/fx`, `src/audio`, `src/physics` | particles, fire, marks; synthesised sound (made in a worker); Jolt |
+| `src/fx`, `src/audio`, `src/physics` | particles, fire, marks (see Hits and fires); synthesised sound (made in a worker); Jolt |
 | `src/human` | bodies, clothes, guns in the hand, animation (`animator.js`, `motion/`), ragdolls |
 | `src/player`, `src/combat`, `src/hud`, `src/weapons` | the player, shooting and explosions, everything on the glass, crates and guns lying about |
 | `src/trucks` | the five pick-ups and the convoy |
@@ -90,7 +90,7 @@ Mission motion: lead truck starts x=+330 heading -X at ~8.5 m/s, ~26 m spacing; 
 ### ctx.player / ctx.combat
 `player = {pos, yaw, pitch, stance, vel, fatigue, heart, breath, eye:Vector3, aiming, human, animator, rifle}`; `combat = {scoped:0..1, zoom, elevationMils, windage, range, rounds, chambered, fire(), state}`. Test hooks: `player.debugSet({...})`, `combat.debugAim(point)`.
 ### ctx.fx
-`impact({point,normal,dir,surface,energy})`, `muzzle({pos,dir,kind:'sniper'|'rifle'|'mounted', groundPoint})`, `trail(bullet)->handle{update(pos),end()}` (faint vapour + mirage wake), `dust({pos,vel,size,amount,color})`, `footPuff({pos,speed,surface})`, `wheelDust(emitterId,{pos,vel,amount})`, `glass({pos,normal,size,vel})`, `sparks`, `fire({parent|pos,size})->handle{set(k),stop()}`, `smoke({parent|pos,intensity,color})->handle`, `explosion({pos,vel,size})`, `scorch({pos,radius})`, `debris({pos,vel,count,kind})`, ambient blowing sand driven by ctx.wind.
+`impact({point,normal,dir,surface,energy,ammo,speed,hit})` (always hand over `hit`, what `ctx.hit` returned: only then is it known what was struck and whether a mark can stay), `flight(bullet,from,dir,len)`, `caps()`, `stats()`, `muzzle({pos,dir,kind:'sniper'|'rifle'|'mounted', groundPoint})`, `trail(bullet)->handle{update(pos),end()}` (faint vapour + mirage wake), `dust({pos,vel,size,amount,color})`, `footPuff({pos,speed,surface})`, `wheelDust(emitterId,{pos,vel,amount})`, `glass({pos,normal,size,vel})`, `sparks`, `fire({parent|pos,size})->handle{set(k),stop()}`, `smoke({parent|pos,intensity,color})->handle`, `explosion({pos,vel,size})`, `scorch({pos,radius})`, `debris({pos,vel,count,kind})`, ambient blowing sand driven by ctx.wind.
 ### ctx.audio all synthesised, positional, delayed by distance/343 automatically
 `play(name,{pos,gain,pitch,delay})`, `loop(name,{pos|obj,gain})->handle{set({gain,pitch,rpm,load}),stop()}`, `resume()`. Names: rifleShot, rifleTail, boltUp, boltBack, boltForward, boltDown, casing, magOut, magIn, click, dryFire, breathIn, breathOut, breathHold, gasp, heartbeat, stepSand, stepGravel, cloth, proneDown, impactSand, impactRock, impactMetal, impactGlass, impactBody, tirePop, ricochet, bulletSnap, enemyRifle, mountedGun, explosion, fireLoop, engineDiesel (loop, rpm/load), engineStall, doorOpen, shout (formant-synth voice, no words), chatter, wind (ambient loop), dirtSlide.
 ### Events (ctx.events)
@@ -188,6 +188,31 @@ Not possible here: two real phones in two networks. The checks run two pages of 
 **Foam in the river** (`foamStrips` in `src/jungle/water.js`): a strip round everything that stands in the water, part of the water's own mesh.
 **Shadows of far houses.** The widest shadow step draws all houses of a square of 110 m as one mesh while none of them is damaged (`block()` in `src/sites/render.js`): the fixed city views went from 230 to 630 draw calls down to 130 to 280 on High.
 Checks: `sites/kit`, `world/litter` (node), `sites/near` (page).
+## Hits and fires
+
+| File in `src/fx` | What it does |
+|---|---|
+| `matter.js` | `matterOf(ctx, hit)`: one of 22 materials. A solid only says rock, wood or metal; this looks at its material, its part, its house (style, the house of a row, the window or shutter at that very place), the ground and the water over it. Kept on the solid (`solid.matter`) |
+| `strikes.js` | one recipe per material: dust, grit, chips, sparks, and which mark in which size. Size follows `AMMO.fx` and the speed left. Puts everything into the pools, makes no objects |
+| `ground.js` | everything painted on surfaces by reading the depth of the finished picture, in one draw call: holes (`assets/fx/marks.webp`, 16 pictures), scorch, craters, blood, smoke shadows, the glow of fires. A mark lights itself from the picture under it, so it suits day, dusk and night without knowing about them |
+| `firelight.js` | light of fires: fires within 5 m of each other count as one. High has 3 lamps (explosion or strongest fire, muzzle flash, next fire), Medium, Low and phones 2; they are made at the start and never added to. Other fires get a painted glow |
+| `src/trucks/burn.js` | how a wreck burns down: 32 s fully, out one by one until 124 s, a small flame until 230 s, smoke until 330 s |
+
+**Marks go away** when their wall does: each knows its solid. Is it gone or cut up by a hole, `ground.js` looks for another solid at that place; without one the mark fades in 0.15 s. Trucks keep their own holes (`trucks/decals.js`), people none. Rounds into the same place widen the mark that is there. Both rings (small and large marks) let their last 28 and 6 marks fade before the place is used again.
+
+| Most there can be | High | Medium | Low | Phone (High, Medium, Low) |
+|---|---|---|---|---|
+| Small marks, large ones | 320, 28 | 220, 22 | 120, 14 | 160, 120, 96; 16, 14, 12 |
+| Puffs / sparks and grains / chips | 4500 / 3000 / 480 | 3030 / 2090 / 333 | 1770 / 1310 / 207 | by `particles` of the level |
+| Fires of wrecks and puddles, flames in one picture | 40, 210 | 32, 140 | 22, 80 | 22, 80 |
+| Glows in one picture | 6 | 4 | 3 | 3 |
+| Smoke and dust, screens one over the other | 26 | 16 | 9 | 14, 11, 8 |
+
+**Too much smoke in one picture** (`puffs.js`, `build`): the large sheets are thinned out first and the ones that stay grow denser, so a column keeps its body with fewer layers; the small puffs at its foot stay longest. The sum is a hard cap (1.6 times the number in the table), whatever the chance numbers of the puffs are. From 6, 4 and 1.6 screens on (phones 2.4, 2, 1.4) all of it is drawn at half resolution.
+
+**What a phone pays** for 6 wrecks and 500 hits is counted in `fx/fight`: pixels times texture reads, at most 16 million a picture (measured: 10 with the wrecks, 13 after the hits).
+
+The sheet of marks comes from `python3 tools/textures/marks.py` (arithmetic only; `--look` shows each on a wall). Checks: `fx/caps.test`, `fx/fight`; pictures: `fx/hits`.
 
 ## Light and the time of day
 

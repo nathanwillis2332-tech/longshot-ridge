@@ -19,10 +19,10 @@ export class Space {
   }
   /** height of the lowest roof underside above ground here, 0 when open to the sky */
   roofAt(x, z) { const i = Math.floor(x - X0), j = Math.floor(Z1 - z); return i < 0 || j < 0 || i >= W || j >= H ? 0 : this.roof[j * W + i] / 30; }
-  /** 0..1 direct sun at a point: walls, roofs, rocks and terrain cast onto smoke. Cached per 1 m cell for about a second. */
+  /** 0..1 direct sun at a point: walls, roofs, rocks and terrain cast onto smoke. Cached per 1 m cell for four seconds. */
   sun(x, y, z) {
     const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), key = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) | 0, s = (key >>> 0) % NT, t = this.ctx.time; this.ck ||= new Int32Array(NT); this.ct ||= new Float64Array(NT).fill(-9); this.cv ||= new Float32Array(NT);
-    if (this.ck[s] === key && t - this.ct[s] < 1.2) return this.cv[s]; let v = 1; _o.set(i + 0.5, Math.max(j + 0.5, heightAt(i + 0.5, k + 0.5) + 0.2), k + 0.5); const S_ = this.ctx.solids; if (S_ && S_.raycast(_o, SUN_DIR, 45, false).length) v = 0;
+    if (this.ck[s] === key && t - this.ct[s] < 4) return this.cv[s]; let v = 1; _o.set(x, Math.max(y, heightAt(x, z) + 0.15), z); /* from where it is asked, not from the middle of the cell, which may lie on the far side of a wall */ const S_ = this.ctx.solids; if (S_ && S_.raycast(_o, SUN_DIR, 45, false).length) v = 0;
     if (v) for (let d = 6; d < 90; d *= 1.7) if (heightAt(_o.x + SUN_DIR.x * d, _o.z + SUN_DIR.z * d) > _o.y + SUN_DIR.y * d) { v = 0; break; } this.ck[s] = key; this.ct[s] = t; this.cv[s] = v; return v;
   }
   indoors(x, y, z, g) { const r = this.roofAt(x, z); return r > 0 && y - (g ?? heightAt(x, z)) < r + 0.1; }

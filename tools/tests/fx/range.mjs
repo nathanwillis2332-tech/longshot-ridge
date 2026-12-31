@@ -1,0 +1,23 @@
+// A shooting range for the checks of hits: panels of every kind of wall and thing, 300 m from the ridge of the desert, in the material of the buildings. Works with a finished build.
+//   await range(ev)  puts them there; in the page then:  R.list [{id, x, y, z}]  R.near(id, dist)  R.scope(id, fov)  R.fire(id, ammo, {dx, dy, n})  R.ground(kind)
+export const KINDS = ['plaster', 'brick', 'concrete', 'stone', 'wood', 'bark', 'tin', 'steel', 'cloth', 'sandbag'];
+export async function range(ev, z = -300) {
+  await ev(async (z) => {
+    const g = game, T = g.THREE, V = T.Vector3, H = g.fx.groundY; if (g.player) { g.player.healthSys.god = true; g.player.damage = () => {}; } await g.combat?.hud?.ready; g.wind.base = 3; for (const e of g.enemies?.list || []) e.pos?.y;
+    // id, layer of the site material, colour, surface and what else the solid says about itself, width, height, depth
+    const L = [['plaster', 0, [150, 138, 120], { surface: 'rock', mat: 'adobe', wall: true }], ['brick', 1, [128, 118, 110], { surface: 'rock', mat: 'brick', wall: true }], ['concrete', 4, [128, 126, 122], { surface: 'rock', mat: 'concrete', wall: true }], ['stone', 3, [128, 122, 114], { surface: 'rock', mat: 'stone', wall: true }],
+      ['wood', 5, [128, 112, 92], { surface: 'wood', mat: 'wood', part: 'crate' }, 1.6, 1.8, 0.12], ['bark', 9, [120, 108, 92], { surface: 'wood', part: 'trunk', owner: 'tree' }, 0.5], ['tin', 6, [128, 132, 134], { surface: 'metal', part: 'sheet', pass: 0.8 }, 1.8, 1.9, 0.03], ['steel', 6, [66, 70, 74], { surface: 'metal', part: 'engine' }, 1.6, 1.8, 0.3], ['cloth', 8, [120, 112, 88], { surface: 'cloth', part: 'tent', pass: 0.9 }, 1.8, 1.9, 0.04], ['sandbag', 8, [126, 108, 78], { surface: 'sand', part: 'sandbags' }, 1.8, 1.1, 0.5]];
+    const R = (window.R = { list: [], V }); const mat = g.sites.render.material;
+    L.forEach(([id, lay, tint, o, w = 1.9, h = 1.9, d = 0.3], i) => {
+      const x = (i - (L.length - 1) / 2) * 3.2, y = H(x, z) - 0.05, round = id === 'bark', G = (round ? new T.CylinderGeometry(w / 2, w / 2 * 1.1, 3.4, 28, 8) : new T.BoxGeometry(w, h, d, 8, 8, 1)).toNonIndexed(), n = G.attributes.position.count, A = new Uint8Array(n * 4), C = new Uint8Array(n * 4); for (let k = 0; k < n; k++) { A.set([lay | 32, 0, 30, 235], k * 4); C.set([...tint, 0], k * 4); }
+      G.setAttribute('aMat', new T.BufferAttribute(A, 4, false)); G.setAttribute('aTint', new T.BufferAttribute(C, 4, true)); const m = new T.Mesh(G, mat); m.customDepthMaterial = g.sites.render.depthMaterial; m.castShadow = m.receiveShadow = true; const hh = round ? 3.4 : h; m.position.set(x, y + hh / 2, z); g.scene.add(m); m.updateMatrixWorld(true);
+      const S = round ? g.solids.addCylinder({ x, y, z, r: w / 2, h: hh, owner: 'site', ...o }) : g.solids.addBox({ x, y: y + hh / 2, z, hx: w / 2, hy: hh / 2, hz: d / 2, yaw: 0, owner: 'site', ...o }); R.list.push({ id, x, y: y + Math.min(1.1, hh * 0.6), z: z + (round ? w / 2 : d / 2), S, m }); });
+    R.at = (id) => R.list.find((q) => q.id === id); const cam = (p, t, f) => { g.freeCam = true; const c = g.camera; c.up.set(0, 1, 0); c.position.copy(p); c.lookAt(t); c.fov = f; c.updateProjectionMatrix(); c.updateMatrixWorld(true); };
+    R.near = (id, dist = 4, f = 40, side = 0.35) => { const q = R.at(id); if (g.combat) { g.combat.setScope(false, true); } g.pipeline.scope.active = 0; cam(new V(q.x + dist * side, q.y + 0.35, q.z + dist), new V(q.x, q.y, q.z), f); };
+    /** the player on the ridge behind the real scope; fov 2.5 is about 20 times */
+    R.scope = (id, f = 2.5, sec = 0.5) => { const q = id.x != null ? id : R.at(id), p = new V(q.x, q.y, q.z); g.freeCam = false; g.player.debugSet?.({ x: q.x * 0.4, z: -4, stance: 'stand' }); g.combat.chooseGun?.('bolt'); g.combat.setScope(true, true); g.combat.setZoom(f); g.combat.debugAim(p, true); g.advance(sec); g.combat.debugAim(p, true); g.advance(1 / 60); g.combat.debugAim(p, true); };
+    /** a round that arrives as it would from the ridge */
+    R.fire = (id, ammo, { dx = 0, dy = 0, n = 1, cone = 0.12, v } = {}) => { const q = id.x != null ? id : R.at(id), A = { '9mm': 390, '5.56': 905, '7.62x39': 715, '7.62x51': 800, '.338': 850, '12.7': 860, '12ga': 404 }[ammo], from = new V(q.x * 0.4, H(q.x * 0.4, -4) + 1.6, -4); for (let i = 0; i < n; i++) { const to = new V(q.x + dx + (n > 1 ? (((i * 37) % 11) / 5 - 1) * cone : 0), q.y + dy + (n > 1 ? (((i * 53) % 13) / 6 - 1) * cone : 0), q.z), d = to.clone().sub(from).normalize(); g.combat.bullets.spawn({ pos: to.clone().addScaledVector(d, -12), dir: d, ammo, speed: v ?? A * 0.82, shooter: 'player', trail: false }); } };
+    g.advance(1.5);
+  }, z);
+}

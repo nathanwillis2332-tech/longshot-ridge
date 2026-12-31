@@ -25,8 +25,8 @@ export class Streaks {
       const e = 1 - Math.exp(-p[o + 15] * dt), a = p[o + 6], s = p[o + 18] * 50, tb = k === EMBER ? 1.6 : k === MOTE ? 0.25 : 0;
       p[o + 3] += ((wx * 0.8 + (tb ? tb * Math.sin(a * 2.3 + s) : 0)) - p[o + 3]) * e; p[o + 5] += ((wz * 0.8 + (tb ? tb * Math.cos(a * 1.9 + s * 1.7) : 0)) - p[o + 5]) * e; p[o + 4] += ((tb ? tb * 0.8 * Math.sin(a * 2.9 + s * 2.3) : 0) - p[o + 4]) * e - p[o + 14] * dt;
       p[o] += p[o + 3] * dt; p[o + 1] += p[o + 4] * dt; p[o + 2] += p[o + 5] * dt;
-      if (k !== MOTE && k !== FLARE && p[o + 4] < 0) { // ground contact, height sampled lazily
-        if (p[o + 19] < -1e8 || p[o + 1] < p[o + 19] + 0.6) { const h = floorOf(p[o], p[o + 1] - p[o + 4] * dt, p[o + 2]); p[o + 19] = h; if (p[o + 1] <= h) { if (p[o + 16] > 0.02) { p[o + 1] = h + 0.004; p[o + 4] = -p[o + 4] * p[o + 16]; p[o + 3] *= 0.55; p[o + 5] *= 0.55; p[o + 16] *= 0.55; } else p[o + 6] = p[o + 7]; } }
+      if (k !== MOTE && k !== FLARE && p[o + 4] < 0) { // ground contact: the height is asked for once, and again only when it has flown on by half a metre or is about to land
+        if (p[o + 19] < -1e8 || p[o + 1] < p[o + 19] + 0.6) { let h = p[o + 19]; const land = p[o + 1] <= h; if (h < -1e8 || Math.abs(p[o] - p[o + 21]) + Math.abs(p[o + 2] - p[o + 22]) > (land ? 0.15 : 0.5)) { h = floorOf(p[o], p[o + 1] - p[o + 4] * dt, p[o + 2]); p[o + 19] = h; p[o + 21] = p[o]; p[o + 22] = p[o + 2]; } if (p[o + 1] <= h) { if (p[o + 16] > 0.02) { p[o + 1] = h + 0.004; p[o + 4] = -p[o + 4] * p[o + 16]; p[o + 3] *= 0.55; p[o + 5] *= 0.55; p[o + 16] *= 0.55; } else p[o + 6] = p[o + 7]; } }
       }
     }
   }

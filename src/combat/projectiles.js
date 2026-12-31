@@ -5,6 +5,7 @@ import { step, STEP } from './ballistics.js';
 import { AMMO } from '../core/ammo.js';
 import { clamp } from '../core/noise.js';
 const SOUND = { sand: 'impactSand', gravel: 'impactSand', road: 'impactSand', rock: 'impactRock', metal: 'impactMetal', glass: 'impactGlass', wood: 'impactWood', mud: 'impactMud', foliage: 'impactSand', rubber: 'impactSand', cloth: 'impactBody', body: 'impactBody' };
+const _i = { point: null, normal: null, dir: null, surface: '', energy: 1, speed: 0, ammo: '', hit: null }; // one for all calls of fx.impact
 const _a = new THREE.Vector3(), _d = new THREE.Vector3(), _w = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Vector3();
 export class Projectiles {
   constructor(ctx, rng) { this.ctx = ctx; this.rng = rng; this.live = []; this.last = null; this.count = 0; }
@@ -22,7 +23,7 @@ export class Projectiles {
       if (ctx.wind) ctx.wind.at(_a, _w, 6); else _w.set(0, 0, 0);
       for (let r = chunk; r > 1e-7; r -= STEP) step(b, Math.min(r, STEP), _w.x, _w.z, b.bc);
       _p.set(b.x, b.y, b.z); _d.copy(_p).sub(_a); const len = _d.length(); if (len < 1e-6) return false; _d.multiplyScalar(1 / len);
-      const alive = this._sweep(b, _a, _d, len); this._near(b, _a, _d, alive ? len : _q.copy(b.pos).sub(_a).length()); if (!alive) return false;
+      const alive = this._sweep(b, _a, _d, len); ctx.fx?.flight?.(b, _a, _d, alive ? len : _q.copy(b.pos).sub(_a).length()); this._near(b, _a, _d, alive ? len : _q.copy(b.pos).sub(_a).length()); if (!alive) return false;
       b.pos.set(b.x, b.y, b.z); b.vel.set(b.vx, b.vy, b.vz); if (!b.trail && b.trailAt < 1e8 && b.pos.distanceTo(b.from) > b.trailAt) { b.trailAt = 1e9; b.trail = ctx.fx?.trail?.(b, { tracer: b.tracer }) || null; } b.trail?.update?.(b.pos);
     }
     return b.t < 5 && b.vel.length() > 60;
@@ -35,10 +36,10 @@ export class Projectiles {
       b.hits.push({ surface: h.surface, part: h.part, point: h.point.clone(), t: b.t, range: h.point.distanceTo(b.from), owner: h.owner }); if (b.shooter === 'player') ctx.combat.lastHit = b.hits[b.hits.length - 1];
       try { h.onHit?.(info); } catch (e) { console.error(e); ctx.errors?.push(String(e.stack || e)); }
       const graze = h.normal ? -d.dot(h.normal) : 1; // sine of the angle between the path and the surface
-      ctx.fx?.impact?.({ point: h.point, normal: h.normal, dir: info.dir, surface: h.surface, energy: b.fx * (v / b.v0) ** 2, speed: v, ammo: b.ammo }); ctx.audio?.play?.(SOUND[h.surface] || 'impactSand', { pos: h.point.clone(), gain: clamp(v / 700, 0.25, 1) * clamp(0.45 + 0.55 * b.fx) * (b.shooter === 'player' ? 1 + clamp((b.pos.distanceTo(b.from) - 90) / 110, 0, 3.2) : 1) }); // the shooter listens for his own strike: far ones are lifted so the thud comes back after flight time plus sound travel
+      _i.point = h.point; _i.normal = h.normal; _i.dir = info.dir; _i.surface = h.surface; _i.energy = b.fx * (v / b.v0) ** 2; _i.speed = v; _i.ammo = b.ammo; _i.hit = h; ctx.fx?.impact?.(_i); ctx.audio?.play?.(SOUND[h.surface] || 'impactSand', { pos: h.point.clone(), gain: clamp(v / 700, 0.25, 1) * clamp(0.45 + 0.55 * b.fx) * (b.shooter === 'player' ? 1 + clamp((b.pos.distanceTo(b.from) - 90) / 110, 0, 3.2) : 1) }); // the shooter listens for his own strike: far ones are lifted so the thud comes back after flight time plus sound travel
       ctx.events.emit('bullet:impact', { hit: h, info });
       const pass = this._pass(b, h, v); if (pass > 0.02) { // carries on, slower and a little deflected
-        if (h.solid && h.exit > h.t) { const out = o.clone().addScaledVector(d, h.exit); b.skipSolid = h.solid; ctx.fx?.impact?.({ point: out, normal: d.clone(), dir: d.clone(), surface: h.surface, energy: 0.6 * b.fx * pass, speed: v }); }
+        if (h.solid && h.exit > h.t) { const out = o.clone().addScaledVector(d, h.exit); b.skipSolid = h.solid; ctx.fx?.impact?.({ point: out, normal: d.clone(), dir: d.clone(), surface: h.surface, energy: 0.6 * b.fx * pass, hit: { ...h, point: out, normal: d.clone() } }); }
         const k = Math.sqrt(Math.min(1, pass)), sp = v * k, j = (1 - k) * 0.05 + 0.002; b.skip = { owner: h.owner, part: h.part, t: b.t };
         b.vx *= k; b.vy *= k; b.vz *= k; b.vx += sp * j * this.rng.gauss() * 0.6; b.vy += sp * j * this.rng.gauss() * 0.6; b.vz += sp * j * this.rng.gauss() * 0.6; continue;
       }
