@@ -42,7 +42,7 @@ export class Track {
     if (run) { this.at(t); this.ex += x - this.x; this.ey += y - this.y; this.ez += z - this.z; if (Math.hypot(this.ex, this.ez) > 3.5 || Math.abs(this.ey) > 3) this.ex = this.ey = this.ez = 0; } return true;
   }
   /** He was shown at this place by something else (thrown over, on a truck): goes on from there. */
-  from(t, x, y, z) { if (!this.n) return; this.at(t); this.ex = x - this.x; this.ey = y - this.y; this.ez = z - this.z; if (Math.hypot(this.ex, this.ez) > 3.5 || Math.abs(this.ey) > 3) this.ex = this.ey = this.ez = 0; }
+  from(t, x, y, z) { if (!this.n) return; this.at(t); this.ex = x - this.x; this.ey = y - this.y; this.ez = z - this.z; if (Math.hypot(this.ex, this.ez) > 6 || Math.abs(this.ey) > 3) this.ex = this.ey = this.ez = 0; }
   /** Finds the two samples around t: a, b, how far between them (k), and for how long already nothing new has come (over: seconds of his speed still to go). x, y, z is the place without what melts away. */
   at(t) {
     const L = this.L, m = L.length; if (!this.n) return this; let b = L[this.head], a = b; for (let i = 1; i < this.n && b.t > t; i++) { a = L[(this.head - i + m) % m]; if (a.t <= t) break; b = a; } if (b.t <= t) a = b; this.a = a; this.b = b; const w = b.t - a.t; let k = w > 0 ? Math.max(0, Math.min(1, (t - a.t) / w)) : 1;

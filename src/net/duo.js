@@ -63,7 +63,7 @@ export class DuoBase {
   _expect(f, fall) { const dir = this.ctx.enemies, own = Object.hasOwn(dir, 'onDown'), real = dir.onDown; let held = null; dir.onDown = (...a) => { held = a; }; try { fall(); } finally { if (own) dir.onDown = real; else delete dir.onDown; } if (held) this.hope.set(f.id, { a: held, t: clock() + 1.6 + 2 * Math.min(1, this.behind) }); }
   /** The host's word about somebody who already lies there. False: nobody waits for it. */
   _kept(f, by) { const h = this.hope.get(f?.id); if (!h) return false; this.hope.delete(f.id); f.by = by; this.ctx.enemies.onDown(...h.a); return true; }
-  _broken(t) { for (const [id, h] of this.hope) if (t > h.t) { this.hope.delete(id); (this.fixed ||= {}).hope = (this.fixed.hope || 0) + 1; this.needT = -9; this._need(); } }
+  _broken(t) { for (const [id, h] of this.hope) if (t - this.heardT > 0.5) h.t = Math.max(h.t, t + 1); /* nothing at all is heard just now */ else if (t > h.t) { this.hope.delete(id); (this.fixed ||= {}).hope = (this.fixed.hope || 0) + 1; this.needT = -9; this._need(); } }
   /** Something about man `id` is shown before its time: whatever still waits about him comes first (that he is there at all) or not any more. */
   _before(id) { const W = this.wait; for (let i = 0; i < W.length; i++) { const m = W[i].m; if (!ABOUT.has(m[0]) || (m[0] === 'z' ? m[1][0] : m[1]) !== id) continue; W.splice(i--, 1); if (['z', 'd', 'P', 'L', 'l'].includes(m[0])) this._try(() => this._say(m), m[0]); } }
   /** Everything that has happened up to t. */
@@ -126,6 +126,8 @@ export class DuoBase {
     const r = (f.told0 ||= new Int16Array(13).fill(-32768)); let same = true; for (let i = 0; i < n; i++) if (Math.abs(a[o + i] - r[i]) > soft[i]) { same = false; break; } if (same) { f.calm = (f.calm || 0) + 1; if (f.calm > 3 && t - f.toldT < 1 && t >= f.toldT) return false; } else { if (far && (this.round + f.id) % 2) return false; f.calm = 0; }
     for (let i = 0; i < n; i++) r[i] = a[o + i]; f.toldT = t; return true;
   }
+  /** Guest: he was thrown over and is getting up. When the host's is on his way already, he makes haste, or he would have to jump after him. */
+  _hasten(f) { const R = f.track, T = this.head.t; if (!R?.n || T == null || f.ragdoll) return; R.at(T); if (Math.abs(R.b.vx) + Math.abs(R.b.vz) > 0.4 && f.rising.up > 0.25) f.rising.up = 0.25; }
   /** Has he moved since he was last sent? (Somebody who runs against a wall has not.) */
   _moved(f, x, z) { const r = f.told0; return !r || Math.abs(r[this.per === 13 ? 3 : 2] - x) > 1 || Math.abs(r[this.per === 13 ? 5 : 4] - z) > 1; }
   _far(p) { const M = this.mate, x = p.x - M.pos.x, z = p.z - M.pos.z, d = Math.hypot(x, z); return d > 120 && (x * M.aimDir.x + z * M.aimDir.z) / d < 0.97; }

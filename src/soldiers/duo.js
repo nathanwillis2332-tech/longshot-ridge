@@ -141,7 +141,7 @@ export class SoldierDuo extends DuoBase {
   // --- guest: hostiles follow what was heard
   puppets(dir, dt) { for (const f of dir.list) this._puppet(f, dt); }
   _puppet(f, dt) {
-    if (!f.alive) return; f.t += dt; f.busy -= dt; const R = f.track, T = this.head.t; if (f.rising) { f._rise(dt); f.led = false; return; } const S = f.S; f.strafe = false; if (!R?.n || T == null) return; R.at(T); const { a, b, k } = R, s = R.now;
+    if (!f.alive) return; f.t += dt; f.busy -= dt; const R = f.track, T = this.head.t; if (f.rising) { this._hasten(f); f._rise(dt); f.led = false; return; } const S = f.S; f.strafe = false; if (!R?.n || T == null) return; R.at(T); const { a, b, k } = R, s = R.now;
     f.state = ['unaware', 'suspicious', 'peek'][s.w >> 8 & 3] || 'peek'; f.aimYaw = turn(a.ay, b.ay, k); f.aimPitch = mix(a.ap, b.ap, k); f.dist = f.pos.distanceTo(this.me.pos);
     if (s.seat) { const tr = this.trucks.find((q) => q.id === (s.seat >> 4) - 1), seat = tr?.seats[s.seat & 15]; if (seat && f.seat !== seat) { if (f.seat) f.seat.occupant = null; f.truck = tr; f.seat = seat; seat.occupant = f; f._sit(); if (seat.pose === 'gunner') f._takeGun(); } S.yaw = s.yaw; S.aim = (s.w & 15) / 15; f.led = false; return; }
     if (f.seat) { if (f.gun) f._leaveGun(); if (f.seat.occupant === f) f.seat.occupant = null; f.seat = null; S.seat = null; S.grips = null; if (f.weapon) f.weapon.visible = true; f.mode = 'net'; }
