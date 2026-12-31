@@ -31,7 +31,7 @@ The words on Cloudflare's pages change now and then. These are the ones known wh
    | Builds for other branches | off |
 
 5. **Save and Deploy** (or **Create and deploy**). It takes a minute or two.
-6. The page of the service shows its address, `https://longshot-ridge.<your name>.workers.dev`. Open that address with `/health` behind it. It works when the page says `"ok":true`.
+6. The page of the service shows its address, `https://longshot-ridge.<your name>.workers.dev`. Open that address with `/health` behind it. It works when the page says `"ok":true`; `places` says how many players fit into a room of each game (4 for `longshot`).
 7. Send that address to whoever works on the game, or put it into the game yourself: `src/net/address.js`, the one line `export const RELAY = '';` becomes `export const RELAY = 'longshot-ridge.<your name>.workers.dev';` (without `https://`). The address is no secret.
 
 **A Worker that is already there and shows "Hello world"** (this is where the owner's stood on 31 December 2026): **Workers & Pages**, `longshot-ridge`, **Settings**, **Builds**, **Connect**. Choose this repository, branch `next`, build command empty, deploy command `npx wrangler deploy`, root directory `relay`. Cloudflare builds at the next push to that branch.
@@ -51,13 +51,15 @@ Limits per day, for the whole account, counted anew at midnight UTC: 100,000 req
 | GB-seconds in an hour of play (128 MB while awake) | next to none, the room sleeps | 461 |
 | Hours of play a day until the limit | no practical limit | about 24 |
 
+That is for two. Four players with everything through the room: about 67 messages a second to the service from all together, some 12,000 requests an hour, so about 8 hours a day. With direct lines it is next to nothing for four as well.
+
 When a limit is reached the service answers nobody until midnight UTC; the game then says that there is no line. Nothing is charged.
 
 ## What it knows, and what keeps strangers out
 
 - The link of a game is `...?duo=ABCDEF#k=...`. The service knows the room, `ABCDEF`. The key behind the `#` is never sent: the page makes a hash of it and shows that. Whoever types the code by hand shows the hash of the first four letters; after five wrong ones a room only takes the whole key.
 - A place belongs to the device that took it (a hash again, a different one in every room). It is kept for 2 minutes after the line is lost. Another device gets it after that, or at once when the first one left with "Play alone".
-- Only pages from the addresses in `src/games.js` get in. Limits: 131,072 characters a message, 40 messages and 300,000 characters a second for each player (a burst may be higher), 6 at the door of a room, 60 different rooms an hour from one address.
+- Only pages from the addresses in `src/games.js` get in. Limits: 131,072 characters a message, 110 messages and 600,000 characters a second for each player (a host talks to three) (a burst may be higher), 6 at the door of a room, four players in it, 60 different rooms an hour from one address.
 - It writes no log. A room is deleted when the host leaves, or 2 minutes after the last one is gone. For the limit per address it keeps, for an hour, which rooms were opened, in an object whose name is made from the address by a one-way function.
 
 ## Another game

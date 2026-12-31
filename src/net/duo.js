@@ -38,7 +38,7 @@ export class DuoBase {
     { const S = ctx.score, kill = S.kill.bind(S); S.kill = (e, h) => { if (!this.up || e.enemy?.by !== 'friend') kill(e, h); }; }   // a kill of the other one counts on his machine, his points come over the line
     if (!host && ctx.waves) { const W = ctx.waves, skip = W.skip.bind(W); W.skip = () => { if (!this.up) skip(); else if (!W.held) this.team.ask('skip'); }; }   // the guest can only ask
     ctx.events.on('player:weapon', (e) => { if (this.up && ctx.duo === this) this.say('gun', e.id); });   // always arrives, and before the first shot with it
-    if (host) { ctx.events.on('explosion', (e) => { for (const p of this.peers) p.judge.went([e.pos.x, e.pos.y, e.pos.z], e.ammo, clock()); }); ctx.events.on('mission:reset', () => this._again()); }
+    if (host) { ctx.events.on('explosion', (e) => { for (const p of this.peers) p.judge.went([e.pos.x, e.pos.y, e.pos.z], e.ammo, clock()); }); ctx.events.on('mission:reset', () => this._again()); for (const n of ['mission:reset', 'wave:start']) ctx.events.on(n, () => { for (const f of this.men) f.chose = false; }); }
     if (host) { room.on = (k, d) => this._room(k, d); if (room.dead) this._room('no', room.why); else if (room.in) this._room('in'); } else this._peer(0);
   }
   // ------------------------------------------------------------------ who is at the other end
@@ -68,7 +68,7 @@ export class DuoBase {
   get standing() { return this.mates.filter((m) => m.here && !m.dead); }
   /** Host: the seat of the player this one goes for: the one he has, until another one is clearly nearer. When they stand together not everybody picks the same one: each hostile has a leaning of his own, up to 30 % of the way. */
   _nearer(f) {
-    const P = this.me, was = f.tgt || 0, far = (n) => { const m = n ? this.mateAt(n) : P; if (!m || m.dead || (n && !m.here)) return 1e9; const h = Math.imul((f.id + 1) * 31 + n * 17, 2654435761) >>> 0; return f.pos.distanceTo(m.pos) * (0.7 + 0.6 * h / 4294967296); };
+    const P = this.me, was = f.tgt || 0, far = (n) => { const m = n ? this.mateAt(n) : P; if (!m || m.dead || (n && !m.here)) return 1e9; let h = Math.imul(f.id * 4 + n + 1, 0x9e3779b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h ^= h >>> 13; return f.pos.distanceTo(m.pos) * (0.7 + 0.6 * (h >>> 0) / 4294967296); };
     let b = was, bd = far(was) * (f.chose ? 0.8 : 1); f.chose = true; if (far(0) < bd) { b = 0; bd = far(0); } for (const m of this.mates) { const d = far(m.n); if (d < bd) { b = m.n; bd = d; } } return b;
   }
   /** The nearest friend on his feet; if there is none, one who lies. from: a place, else this player's. */
@@ -77,7 +77,7 @@ export class DuoBase {
   /** This player's own seat. */
   get seat() { return this.host ? 0 : Math.max(1, this.room?.you ?? 1); }
   /** How many are playing, this one too. */
-  get count() { return 1 + this.mates.filter((m) => m.here).length; }
+  get count() { return this.host ? 1 + this.peers.filter((p) => p.live).length : 1 + (this.live ? this.mates.length : 0); }
   /** Host: tells the guests who else is there. */
   /** Host: whose explosion is this? Kept for what follows from it (trucks, the men in its reach). */
   _whose(o) { if (o.shooter === 'friend') o.who = this.blastN = o.who ?? o.truck?.killerN ?? this.blastN ?? this.first.n; return o; }
@@ -237,7 +237,7 @@ export class DuoBase {
   enter() { this.meIn = true; for (const p of this.peers) if (p.up) this._to(p, () => this.say('in')); this._go(); }
   _go() {
     if (!this.meIn) return; for (const p of this.peers) {
-      if (!p.up || !p.hisIn || p.live) continue; p.live = this.live = true; this.menu?.('live', null, p.n); if (!this.host) return; if (!this.began) { this.began = true; for (const q of this.peers) if (q.up && q.hisIn) q.live = true; this._roster(); this.ctx.combat.hud.restart(this.ctx.waves?.n); } else { this._roster(); this._to(p, () => { this._muster('resume'); this._all(); }); }   // whoever comes later, or comes back, joins the running game
+      if (!p.up || !p.hisIn || p.live) continue; p.live = this.live = true; this.menu?.('live', null, p.n); if (!this.host) return; if (!this.began) { this.began = true; for (const q of this.peers) if (q.up && q.hisIn) q.live = true; this._roster(); this.ctx.combat.hud.restart(this.ctx.waves?.n); } else { this._roster(); const [x, y, z] = this._where; p.judge.leap([{ x, y, z }], 8, 5, clock()); /* he will turn up here */ this._to(p, () => { this._muster('resume'); this._all(); }); }   // whoever comes later, or comes back, joins the running game
     }
   }
   leave() { for (const p of this.peers) { p.link.close(); p.up = p.live = false; p.mate?.dispose(); p.mate = null; } for (const m of this.others.values()) m.dispose(); this.others.clear(); this.live = false; this.room?.shut?.(); this.ctx.duo = null; }
@@ -276,6 +276,12 @@ export class DuoBase {
   _apart1(M, dt) { const P = this.me; if (!M?.here || M.dead || P.vaulting || Math.abs(P.pos.y - M.pos.y) > 1.2) return; let dx = P.pos.x - M.pos.x, dz = P.pos.z - M.pos.z, d = Math.hypot(dx, dz); if (d > 0.62) return; if (d < 0.02) { dx = this.seat < M.n ? 1 : -1; dz = 0; d = 1; } const k = Math.min(0.62 - Math.min(d, 0.6), 1.6 * dt) / d; P.pos.x += dx * k; P.pos.z += dz * k; this.ctx.solids?.resolve?.(P.pos, 0.3, 1.6); }
   /** The guests begin a step to the side of the host, each on a place of his own. */
   _beside() { const { ctx } = this, P = this.me, s = Math.sin(P.bodyYaw), c = Math.cos(P.bodyYaw); const L = [[1.7, 0.3], [-1.7, 0.3], [0.9, -1.6], [-0.9, -1.6], [3, 0], [-3, 0], [0, -2.6]], k0 = this.seat - 1; for (let i = 0; i < L.length; i++) { const [a, b] = L[(i + k0) % L.length]; const x = P.pos.x - c * a + s * b, z = P.pos.z + s * a + c * b, y = ctx.solids.floorAt(x, z, P.pos.y + 0.6); if (Math.abs(y - P.pos.y) > 0.5 || (ctx.nav && !ctx.nav.free(x, z) && ctx.nav.free(P.pos.x, P.pos.z))) continue; P.pos.set(x, y, z); P.debugSet({ y }); return; } }
+  /** Host: where somebody who joins a running fight is put: beside the host, or if he lies there beside somebody who stands. */
+  get _where() { const M = this.me.dead && this.standing.length ? this.nearest() : this.me; return [+M.pos.x.toFixed(2), +M.pos.y.toFixed(2), +M.pos.z.toFixed(2)]; }
+  /** Guest: he has come while the others were already fighting. */
+  _joinAt(at) {
+    const { ctx } = this, P = this.me, a = 2.1 * this.seat, q = ctx.nav?.nearestFree?.(at[0] + Math.cos(a) * 2, at[2] + Math.sin(a) * 2, 6) || { x: at[0], z: at[2] }, y = ctx.solids.floorAt(q.x, q.z, at[1] + 0.6); P.pos.set(q.x, Number.isFinite(y) && Math.abs(y - at[1]) < 3 ? y : at[1], q.z); P.debugSet({ y: P.pos.y }); if (!(this.safe > 0)) this.wasGod = P.healthSys.god; P.healthSys.god = true; this.safe = 3.5;
+  }
   _over(heard) { this.menu?.('note', ''); const P = this.me, H = this.ctx.combat.hud; if (!heard) this.say('over'); if (P.dead) { P.dead.over = P.dead.done = true; } if (H.sum.fallen) H.sum.fallen(); else if (this.host) H.restart(); }
   /** On his feet again. how: 'help' = where he lies, else beside the friend; 'wave' = the wave is over: whole again. */
   _rise(how) {

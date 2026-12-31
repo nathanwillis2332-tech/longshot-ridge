@@ -10,7 +10,7 @@ const from = (ip) => (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : i
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), object = (name) => env.ROOMS.get(env.ROOMS.idFromName(name));
-    if (u.pathname === '/health') { let rooms = 'no'; try { rooms = await (await object('health').fetch('https://room/health')).text(); } catch {} return json({ ok: rooms === 'ok', rooms, version: VERSION, games: Object.keys(GAMES) }, rooms === 'ok' ? 200 : 503); }
+    if (u.pathname === '/health') { let rooms = 'no'; try { rooms = await (await object('health').fetch('https://room/health')).text(); } catch {} return json({ ok: rooms === 'ok', rooms, version: VERSION, games: Object.keys(GAMES), places: Object.fromEntries(Object.entries(GAMES).map(([k, g]) => [k, g.places])) }, rooms === 'ok' ? 200 : 503); }
     const m = /^\/v1\/([a-z0-9-]{1,24})\/([A-Z0-9]{4,12})$/.exec(u.pathname); if (!m || !Object.hasOwn(GAMES, m[1])) return json({ error: 'There is nothing here' }, 404);
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'This is the address of a room. It speaks WebSocket' }, 426);
     const origin = req.headers.get('origin'); if (!allowed(GAMES[m[1]], origin)) return json({ error: 'This page may not use the service' }, 403);

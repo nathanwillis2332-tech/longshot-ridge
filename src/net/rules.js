@@ -53,7 +53,7 @@ export const fromHost = (w) => {
     W: { is: [(o) => plain(o) && int(1, 1e4)(o.n) && one(['fight', 'break', 'done'])(o.phase) && num(-5, 1e4)(o.t)], per: 6, more: 40 }, q: { is: [id, maybe(text(24))], per: 80, more: 900 },
     e: { is: [one(['mortar:call', 'mortar:fired', 'mortar:silenced', 'enemy:scream', 'enemy:spitter', 'night:on', 'night:won']), int(-1, 255)], per: 6, more: 30 }, T: { is: [int(0, 40), one(['explode', 'ignite', 'popTyre', 'disable', '_engineOut', '_shatter', '_cookOff']), (v) => Array.isArray(v) && v.length <= 2, int(0, 2)], opt: 1, also: (m) => TRUCK[m[2]](m[3]), per: 60, more: 300 },
   }, act = { is: [id, word(w.acts), bag], per: 160, more: 1500 };
-  const head = (o) => typeof o === 'object' && o !== null && maybe(int(0, 1e6))(o.g) && int(1, 1e4)(o.n) && text(24)(o.why) && text(12)(o.diff) && Array.isArray(o.men) && o.men.length <= 256;
+  const head = (o) => typeof o === 'object' && o !== null && maybe(int(0, 1e6))(o.g) && int(1, 1e4)(o.n) && text(24)(o.why) && text(12)(o.diff) && Array.isArray(o.men) && o.men.length <= 256 && (o.at === undefined || place(o.at));
   if (!w.kinds) return {
     ...base, p: act, R: { is: [(o) => head(o) && o.men.every((m) => Array.isArray(m) && m.length === 9 && id(m[0]) && word(w.guns)(m[1]) && (m[2] === 0 || word(w.trades)(m[2])) && int(-1, 40)(m[3]) && int(-1, 15)(m[4]) && m.slice(5).every(C))], per: 2, more: 10 },
     d: { is: [id, text(16), bag, place, C, int(0, 2)], per: 40, more: 200 }, n: { is: [id, bag, maybe(bag)], opt: 1, per: 30, more: 100 }, u: { is: [id], per: 30, more: 100 }, s: { is: [id, place, unit, int(0, Object.keys(w.ammo).length - 1), flag, flag, num(0, 1e4)], per: 160, more: 1200 }, F: { is: [int(0, 400)], per: 1, more: 6 }, w: { is: [place], per: 5, more: 30 },
