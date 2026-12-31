@@ -13,7 +13,7 @@
  A binary message is passed on in the same way: its first byte is the place (255: all others), the second is free; he gets the sender's place in the first byte.
  From the room to a member:
    in   { you, places, seats: [{ n, here, site, info }], now }     no { why }: key, full, none, taken, busy, hello, version, out
-   here { seat }     away { n }     gone { n }     now { now }     sig { from, d }     who { seats }     over
+   here { seat }     away { n }     gone { n, why: bye, late (did not come back), out }     now { now }     sig { from, d }     who { seats }     over
  who, proof, lock and hand are hashes the page makes (src/net/room.js in the game): lock of the whole key, hand of its first letters, for whoever types the code. The key itself stays behind the # of the link.
 */
 const HELLO = 10e3, SILENT = 9e3, WRONG = 5, HASH = /^[0-9a-f]{32}$/, HOUR = 3600e3, ROOMS_AN_HOUR = 60, LONGEST = 131072;
@@ -63,13 +63,13 @@ export class Room {
     R.seats[n] = { who: m.who, away: 0, site: A.site, info: info || {} }; this.seen.set(w, now()); this._save(); this._tell(w, { t: 'in', you: n, places: R.places, seats: this._seats(), now: R.now }); this._all({ t: 'here', seat: this._seats().find((s) => s.n === n), now: R.now }, n);
   }
   _lost(w) { const { n } = this._of(w), s = this.R?.seats[n]; this.flow.delete(w); this.seen.delete(w); if (n < 0) return; w.serializeAttachment({ ...this._of(w), n: -2 }); if (!s || s.away) return; s.away = now(); this._save(); this._all({ t: 'away', n }, n); }
-  _bye(w, n) { if (n === 0) { this._all({ t: 'over' }, 0); this._end(); return; } this.R.seats[n] = null; w.serializeAttachment({ ...this._of(w), n: -2 }); this._shut(w, 1000, 'bye'); this._save(); this._all({ t: 'gone', n }, n); }
+  _bye(w, n) { if (n === 0) { this._all({ t: 'over' }, 0); this._end(); return; } this.R.seats[n] = null; w.serializeAttachment({ ...this._of(w), n: -2 }); this._shut(w, 1000, 'bye'); this._save(); this._all({ t: 'gone', n, why: 'bye' }, n); }
   _end() { for (const w of this.ctx.getWebSockets()) { w.serializeAttachment({ ...this._of(w), n: -2 }); this._shut(w, 1000, 'over'); } this.R = null; this.ctx.storage.deleteAlarm(); this.ctx.storage.deleteAll(); }
   /** Has the member at place n gone silent without a word (a tunnel, a phone that went to sleep)? */
   _quiet(n) { const w = this._at(n); if (!w) return; const p = this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime() || 0, s = Math.max(p, this.seen.get(w) || 0); if (!s) { this.seen.set(w, now()); return; } if (now() - s > SILENT) { this._lost(w); this._shut(w, 4003, 'silent'); } }
   async alarm() {
     const D = await this.ctx.storage.get('door'); if (D) { await this.ctx.storage.deleteAll(); return; } const R = this.R; if (!R) return; const t = now();
-    R.seats.forEach((s, n) => { if (s?.away && t - s.away >= this.keep - 20) { R.seats[n] = null; this._all({ t: 'gone', n }); } }); if (R.seats.some((s) => s)) this._save(); else this._end();
+    R.seats.forEach((s, n) => { if (s?.away && t - s.away >= this.keep - 20) { R.seats[n] = null; this._all({ t: 'gone', n, why: 'late' }); } }); if (R.seats.some((s) => s)) this._save(); else this._end();
   }
   // ------------------------------------------------------------------ what comes in
   webSocketMessage(w, d) {
@@ -84,7 +84,7 @@ export class Room {
       case 'sig': { const to = Number.isInteger(m.to) && m.to !== A.n && this._at(m.to); if (to) this._tell(to, { t: 'sig', from: A.n, d: m.d }); return; }
       case 'who': this.R.seats.forEach((s, n) => { if (s && !s.away && n !== A.n) this._quiet(n); }); this._tell(w, { t: 'who', seats: this._seats() }); return;
       case 'bye': this._bye(w, A.n); return;
-      case 'out': { const n = m.n, s = A.n === 0 && n > 0 && this.R.seats[n], v = s && this._at(n); if (!s) return; (this.R.out ||= []).push(s.who); this.R.out.splice(0, this.R.out.length - 20); this.R.seats[n] = null; this._save(); if (v) this._no(v, 'out'); this._all({ t: 'gone', n }); }
+      case 'out': { const n = m.n, s = A.n === 0 && n > 0 && this.R.seats[n], v = s && this._at(n); if (!s) return; (this.R.out ||= []).push(s.who); this.R.out.splice(0, this.R.out.length - 20); this.R.seats[n] = null; this._save(); if (v) this._no(v, 'out'); this._all({ t: 'gone', n, why: 'out' }); }
     }
   }
   _pass(from, to, d) { for (const w of this.ctx.getWebSockets()) { const n = this._of(w).n; if (n >= 0 && n !== from && (to < 0 || n === to)) try { w.send(d); } catch {} } const t = now(); if (t - (this.lookT || 0) > 2000) { this.lookT = t; for (let n = 0; n < this.R.seats.length; n++) if (n !== from && this.R.seats[n] && !this.R.seats[n].away) this._quiet(n); } }

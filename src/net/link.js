@@ -29,7 +29,7 @@ export class Link {
     if (this.dead) return; switch (k) {
       case 'in': case 'here': case 'seats': if (k === 'in' && !this.up && !this._there) this._state(!this.host ? 'away' : this.room.seat(this.peer) ? 'lost' : 'ready'); if (this._there) { if (this.up) { if (!this.direct && k !== 'seats') this._repeat(); } else this._greet(); } else if (this.up && !this.direct) this._wait(); if (k === 'in') this._try(); break;
       case 'away': if (d === this.peer && this.up && !this.direct) this._wait(); break; case 'line': if (d === 'net') this._state('error', 'net'); else if (this.up && !this.direct) this._wait(); break;
-      case 'gone': if (d !== this.peer) break; if (this.up && this.direct && clock() - this.heard < 2) break; this._lose(); this._state(!this.host ? 'away' : this.met ? 'left' : 'ready'); break;
+      case 'gone': if (d.n !== this.peer) break; if (d.why === 'late' && this.up && this.direct && clock() - this.heard < 2) break; /* he only cannot reach the service */ this._lose(); this._state(!this.host ? 'away' : this.met ? 'left' : 'ready'); break;
       case 'now': this.on.now?.(d); break; case 'sig': if (d.from === this.peer) this._sig(d.d); break; case 'data': if (d.from === this.peer) { this.stat.relay++; if (typeof d.d === 'string') this._text(d.d, false); else this._bytes(d.d); } break;
       case 'over': this._lose(); this._end(); this._state('left'); break;
       case 'no': if (d === 'none') { if (!this.up) this._state('away'); break; } this._lose(); this._end(); this._state('error', d); break;

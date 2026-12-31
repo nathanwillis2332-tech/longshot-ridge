@@ -41,7 +41,7 @@ export class Room {
       case 'in': this.in = this.was = true; this.tries = 0; this.you = m.you; this.seats = m.seats; if (!this.host) this.now = m.now; this._say('in', m); break;
       case 'no': this.w = null; if (m.why === 'none' && !this.host) { this.in = false; this.why = 'none'; this._say('no', 'none'); this._again(this.tries++ < 40 ? 2 : 6); } else this._end(m.why); break;
       case 'here': put(m.seat); if (!this.host) this.now = m.now; this._say('here', m.seat); if (!this.host && m.seat.n === 0) this._say('now', this.now); break;
-      case 'away': { const s = S.find((q) => q.n === m.n); if (s) s.here = false; this._say('away', m.n); break; } case 'gone': this.seats = S.filter((q) => q.n !== m.n); this._say('gone', m.n); break;
+      case 'away': { const s = S.find((q) => q.n === m.n); if (s) s.here = false; this._say('away', m.n); break; } case 'gone': this.seats = S.filter((q) => q.n !== m.n); this._say('gone', m); break;
       case 'now': if (!this.host) this.now = m.now; this.told?.(); this._say('now', m.now); break; case 'who': this.seats = m.seats; this._say('seats', m.seats); break; case 'sig': this._say('sig', m); break; case 'over': this._end('over'); break;
     }
   }
