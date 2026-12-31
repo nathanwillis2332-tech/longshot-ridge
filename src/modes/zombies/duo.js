@@ -3,7 +3,7 @@
  Two players, one fight. The host's machine runs the dead, what they leave behind, the flares and the waves; the guest's machine shows them ("puppets") and tells the host what its player hit.
  Each machine moves its own player, flies its own player's rounds, and decides what a blast or a bullet does to its own player.
    say    (always arrives): R everybody anew, z one more comes, d one is down, P/L/l/n head, limb, legs, thrown over, p/q a movement, V a voice, v spit, m a wall, x explosions, b rounds of the other player, f/t/g hits, h it hits you, O/o/G it has got you, D/Q what they leave, r a flare, H/W the break ...
-   blurt  (12 to 15 a second): where the dead, the trucks and the other player are
+   places (10 a second): where the dead, the trucks and the other player are; shown a little later and evenly (net/flow.js)
 */
 import { MAP_ID } from '../../core/map.js';
 import * as THREE from 'three';
@@ -13,22 +13,24 @@ import { GUN_ORDER } from '../../core/ammo.js';
 import { setDifficulty } from '../../core/settings.js';
 import { DROPS } from './combat/drops.js';
 import { DuoBase } from '../../net/duo.js';
+import { Track } from '../../net/flow.js';
 import { TYPES } from './enemies/types.js';
 import { mode } from '../../core/mode.js';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, _a = new V3(), _b = new V3(), _q = new Q4(), GHOST = { ghost: true }, HOSTILE = { isFighter: true, ghost: true, pos: null };
 const STANCE = ['stand', 'crouch', 'kneel', 'prone', 'sit'], HOLD = ['low', 'ready', 'shoulder', 'sling', 'none', 'hand'], STATE = ['unaware', 'hunting', 'attack', 'feeding', 'rising'], N = 12;
-const DELAY = 0.13, RATE = 1 / 12, MINE = 1 / 15, clock = () => performance.now() / 1000, idx = (l, v) => Math.max(0, l.indexOf(v));
+/** One of the dead in a packet; SOFT: how much of each number may change without a word (net/duo.js, _fresh). */
+const DEAD = () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, st: 'stand', state: 'unaware', w: 0, yaw: 0, hunch: 0, tilt: 0, lean: 0, reach: 0, sink: 0, a0: 0, a1: 0 }), SOFT = [0, 0, 1, 3, 1, 250, 60, 60, 0, 0, 20, 0], clock = () => performance.now() / 1000, idx = (l, v) => Math.max(0, l.indexOf(v));
 
 export class DeadDuo extends DuoBase {
   get words() { return { kinds: TYPES, drops: DROPS }; }
   get per() { return N; }
   _state(s, info) {
-    const { ctx } = this; if (s === 'joined') { this.up = true; this.heardT = clock(); this._hook(); this.mate ||= this._mate(ctx.settings.survivor); this.hisIn = false; this.judge?.clear(); this.mSeq = this.sSeq = undefined; this.say('hi', { v: 2, map: MAP_ID, who: this.ctx.settings.survivor }); if (this.meIn) this.say('in'); }
+    const { ctx } = this; if (s === 'joined') { this.mate ||= this._mate(ctx.settings.survivor); this._joined({ who: ctx.settings.survivor }); }
     if (s === 'lost') { this.up = this.live = false; this.hisIn = false; this.mate?.show(false); this.hisHold = 0; if (this.host) for (const f of this.men) { f.tgt = 0; if (f.mode === 'hold' && ctx.player.hold.by !== f) f.mode = 'hunt'; } } this.menu?.(s, info);
   }
   // ------------------------------------------------------------------ taking hold of the game, once
   _hook() {
-    if (this.hooked) return; this.hooked = true; const { ctx } = this, D = this, C = ctx.combat, B = C.explosives, E = ctx.events, say = (...m) => this.link.say(m), on = (n, f) => E.on(n, (e) => { if (this.up && ctx.duo === this) f(e || {}); });
+    if (this.hooked) return; this.hooked = true; const { ctx } = this, D = this, C = ctx.combat, B = C.explosives, E = ctx.events, say = (...m) => this.say(...m), on = (n, f) => E.on(n, (e) => { if (this.up && ctx.duo === this) f(e || {}); });
     // rounds, rockets, grenades of this player
     const spawn = C.bullets.spawn.bind(C.bullets); let shotAt = -1; C.bullets.spawn = (o) => { if (this.up && (o.shooter ?? 'player') === 'player') { say('b', v3(o.pos), v3(o.dir), o.speed ?? 0, o.ammo || '.338', shotAt === ctx.time ? 0 : 1, C.weaponId); shotAt = ctx.time; } return spawn(o); };
     const sendable = (o) => this.up && !o.shooter?.ghost && (this.host || (o.shooter ?? 'player') === 'player'), whose = (s) => (s === 'player' || s === undefined ? 0 : 1);
@@ -64,8 +66,8 @@ export class DeadDuo extends DuoBase {
   /** With another player in the place of this machine's own. */
   as(M, f) { const { ctx } = this, was = ctx.player; ctx.player = M || this.me; try { return f(); } finally { ctx.player = was; } }
   /** The host tells the guest something about the world. */
-  told(n, p, v, ...r) { if (this.up && this.host) this.link.say([n, p ? v3(p) : 0, v ? v3(v) : 0, ...r]); }
-  voice(f, name, gain) { if (this.up && this.host && !f.mute) this.link.say(['V', f.id, name, +gain.toFixed(2)]); }
+  told(n, p, v, ...r) { if (this.up && this.host) this.say(n, p ? v3(p) : 0, v ? v3(v) : 0, ...r); }
+  voice(f, name, gain) { if (this.up && this.host && !f.mute) this.say('V', f.id, name, +gain.toFixed(2)); }
   get chooses() { return !!this.hisHold && this.live && clock() - this.hisHold < 45; }
   focus() { const M = this.mate; if (!this.live || !M?.here) return null; if (M.dead) return this.me; return this.me.dead || Math.random() < 0.5 ? M : this.me; }
   /** The other player as the dead know him: he can be taken hold of too, but tears himself loose on his own machine. */
@@ -130,39 +132,45 @@ export class DeadDuo extends DuoBase {
   hit(f, info, h) { const { ctx } = this, k = (info.damageScale ?? 1) * (ctx.perks?.v.dmg ?? 1) * (ctx.power?.on('one') ? (f.kind === 'brute' ? 6 : 40) : 1); this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), 0, v3(info.dir), h.part, h.bone, v3(h.point), +k.toFixed(3)); }
 
   // ------------------------------------------------------------------ who is there
-  _muster(why) { const { ctx } = this, E = ctx.enemies, W = ctx.waves; this.say('R', { why, n: W.n, diff: ctx.settings.difficulty, all: E.total, left: E.remaining, men: E.list.filter((f) => f.alive).map((f) => this._card(f)) }); this._wave(); }
+  _muster(why) { const { ctx } = this, E = ctx.enemies, W = ctx.waves; this.say('R', { why, g: this.game, n: W.n, diff: ctx.settings.difficulty, all: E.total, left: E.remaining, men: E.list.filter((f) => f.alive).map((f) => this._card(f)) }); this._wave(); }
   _wave() { const W = this.ctx.waves; this.say('W', { n: W?.n || 1, phase: W?.phase || 'fight', t: W ? +W.t.toFixed(2) : 0, hold: W?.waiting ? 1 : 0 }); }
-  _anew(o) { const { ctx } = this, W = ctx.waves; this.must = o.men; this.mustAll = o.all; this.mustLeft = o.left; setDifficulty(ctx, o.diff, false); if (W) { W.n = o.n; W.phase = 'fight'; } for (const f of this.men) f.snap = null; this.sSeq = undefined; for (const t of this.trucks) t.want = null; if (o.why === 'wave:start') { if (W) W.dip = 1.2; ctx.events.emit('wave:start', { n: o.n, rule: W?.rule }); } else { ctx.events.emit('mission:reset', { wave: o.n }); this._beside(); } }
+  _anew(o) {
+    const { ctx } = this, W = ctx.waves, dir = ctx.enemies, same = this.gid === o.g && o.why !== 'mission:reset', here = same && W.n === o.n; this.gid = o.g; this.must = o.men; this.mustAll = o.all; this.mustLeft = o.left; this.early.clear(); setDifficulty(ctx, o.diff, false);
+    if (here && ['resume', 'sync'].includes(o.why)) { /* the same fight goes on: only what is missing is put there */ const on = new Set(o.men.map((m) => m[0])); for (const m of o.men) { const f = this.man(m[0]); if (f && (!f.alive || f.benched || f.kind !== m[1])) this._up(dir, f, m); } for (const f of dir.list) if (f.alive && !on.has(f.id)) this._gone(f); dir.total = o.all; dir.remaining = o.left; ctx.events.emit('enemies:remaining', { n: o.left }); return; }
+    if (W) { W.n = o.n; W.phase = 'fight'; } for (const f of this.men) f.track?.clear(); for (const t of this.trucks) { t.want = null; t.track?.clear(); } if (o.why === 'wave:start' || same) { if (W) W.dip = 1.2; ctx.events.emit('wave:start', { n: o.n, rule: W?.rule }); } else { this.took?.clear(); ctx.events.emit('mission:reset', { wave: o.n }); this._beside(); }
+  }
+  /** It has fallen over there and nobody has told us. */
+  _gone(f) { f.by = null; f.told = true; try { f.down('shot', { part: 'torso', bone: 'chest', dir: new V3(0, 0, -1) }); } finally { f.told = false; } }
+  /** What lies about belongs to the whole state too. */
+  _extra() { return { drops: this.ctx.combat.drops.list.filter((d) => DROPS[d.k].power).slice(-40).map((d) => [d.id, d.k, +d.m.position.x.toFixed(2), +d.m.position.y.toFixed(2), +d.m.position.z.toFixed(2)]) }; }
+  _extraSame(o) { const L = this.ctx.combat.drops, on = new Set((o.drops || []).map((d) => d[0])); for (const d of [...L.list]) if (DROPS[d.k].power && !on.has(d.id)) L._gone(d); for (const [id, k, x, y, z] of o.drops || []) if (!L.list.some((d) => d.id === id) && !this.took?.has(id)) L.put(k, new V3(x, y - 0.38, z), id); }
+  say(...m) { if (m[0] === 'Q') (this.took ||= new Set()).add(m[1]); super.say(...m); }
   /** Called by the director on the guest instead of choosing the dead itself. False: nothing has been heard yet. */
   muster(dir) { if (!this.must) return false; dir.rule = this.ctx.waves.rule; dir.toCome = []; dir.list.length = 0; for (const f of this.men) if (!f.benched) f.bench(); for (const m of this.must) this._up(dir, this.man(m[0]), m); dir.total = this.mustAll; dir.remaining = this.mustLeft; return true; }
-  _up(dir, f, m) { if (!f) return; f.snap = f.prev = null; f.become(m[1]); f.rise({ pos: new V3(m[2], m[3], m[4]), yaw: m[5], mode: m[6] }); f.runner = !!m[7]; if (!dir.list.includes(f)) dir.list.push(f); }
+  _up(dir, f, m) { if (!f) return; f.track?.clear(); f.led = false; f.become(m[1]); f.rise({ pos: new V3(m[2], m[3], m[4]), yaw: m[5], mode: m[6] }); f.runner = !!m[7]; if (!dir.list.includes(f)) dir.list.push(f); }
   _clock(o) { const { ctx } = this, W = ctx.waves; if (!W) return; const was = W.phase; W.n = o.n; W.phase = o.phase; W.t = o.t; this.stands = !!o.hold; if (was !== o.phase) { if (o.phase === 'break') ctx.events.emit('wave:clear', { n: o.n }); else if (o.phase === 'done') ctx.events.emit('mission:clear', {}); } }
 
   // ------------------------------------------------------------------ every frame
   /** Before the modules. */
   update(dt) {
-    const { ctx } = this, P = this.me, H = ctx.combat.hud; if (!this.up) return; this.mate?.update(dt); if (this.host) this.mate?.hold.update(dt); P.controls = !P.dead && !H.overlay.open && !H.guns?.open && !H.sum.open && !H.picker?.open && !H.victory?.open; if (this.host && ctx.enemies.playerDown && !this.mate.dead && this.mate.here) ctx.enemies.playerDown = false; if (this.host && this.live && P.dead && this.mate.dead && !ctx.enemies.playerDown) ctx.enemies.playerDown = true;
+    const { ctx } = this, P = this.me, H = ctx.combat.hud; if (!this.up) return; this._look(dt); this.mate?.update(dt); if (this.host) this.mate?.hold.update(dt); P.controls = !P.dead && !H.overlay.open && !H.guns?.open && !H.sum.open && !H.picker?.open && !H.victory?.open; if (this.host && ctx.enemies.playerDown && !this.mate.dead && this.mate.here) ctx.enemies.playerDown = false; if (this.host && this.live && P.dead && this.mate.dead && !ctx.enemies.playerDown) ctx.enemies.playerDown = true;
     if (this.guest) { const W = ctx.waves; if (W) { if (W.phase === 'break' && !this.stands && !W.held) { W.t = Math.max(0.05, W.t - dt); W.dip = Math.max(0, Math.min(1, 1.25 - W.t / 0.9)); } else if (W.dip > 0) W.dip = Math.max(0, W.dip - dt * 1.6); } }
     this.team.update(dt); if (P.dead) this._fallen(dt); else this._apart(dt); if (this.safe > 0 && (this.safe -= dt) <= 0) P.healthSys.god = this.wasGod || false;
   }
-  /** On its own clock too, so that a hidden or frozen game still says that it is there. */
-  tick() {
-    if (!this.up) return; const t = clock(), away = t - this.heardT; if (away > 30) { this.link.cut(); return; } const q = away > 4; if (q !== this.quiet) { this.quiet = q; this.menu?.(q ? 'quiet' : 'back'); } if (t - (this.bt || 0) > 1.5) { this.bt = t; const D = this.host && this.ctx.world?.day; if (D) this.say('beat', D.say()); else this.say('beat'); } if (!this.live) return; this.poll?.();
-    if (t - this.mt > MINE) { this.mt = t; this._mine(); } if (this.host) { if (t - this.st > RATE) { this.st = t; this._show(); } { const o = this.ctx.combat.rush.on; if (o && t - (this.rt || 0) > 1) { this.rt = t; this.told('r', null, null, 'left', +o.left.toFixed(2)); } } if (this.ctx.waves?.phase === 'break' && t - this.wt > 1) { this.wt = t; this._wave(); } }
-  }
-  /** Host: all of the dead and the trucks in one packet. */
-  _show() {
-    const E = this.ctx.enemies, L = E.list.filter((f) => f.alive), K = this.trucks.filter((t) => !t.benched && (t.v.vel.lengthSq() > 0.002 || (this.kt = (this.kt || 0) + 1) % 24 < 5)), a = new Int16Array(6 + L.length * N + K.length * 13); a[0] = 1; a[1] = this.seq++ & 0x7fff; a[2] = L.length; a[3] = K.length; a[4] = E.remaining; a[5] = E.total; let o = 6; const M = this.mate;
-    const now = clock(); for (const f of L) { this._trace(f, now); const S = f.S, z = f.z, l = S.limp; a[o] = f.id | idx(STANCE, S.stance) << 8 | idx(STATE, f.state) << 11; a[o + 1] = (f.crawl ? 1 : 0) | (f.strafe ? 2 : 0) | (f.mode === 'hold' ? 4 : 0) | (l ? 8 | (l.side ? 16 : 0) | Math.round(l.w * 15) << 5 : 0) | (f.helmet > 0 ? 512 : 0) | (f.spitT > 0 ? 1024 : 0) | (S.look ? (S.look === M?.eye ? 4096 : 2048) : 0);
-      a[o + 2] = i16(f.pos.x * PX); a[o + 3] = i16(f.pos.y * PY); a[o + 4] = i16((f.pos.z + ZO) * PX); a[o + 5] = i16(wrap(S.yaw) * PA); a[o + 6] = i16(f.vel.x * PV); a[o + 7] = i16(f.vel.z * PV); a[o + 8] = (Math.round(z.hunch) + 128 & 255) | (Math.round(z.tilt) + 128 & 255) << 8; a[o + 9] = (Math.round(z.lean) + 128 & 255) | Math.round(Math.min(1, z.reach) * 255) << 8; a[o + 10] = i16((f.sink || 0) * 1000); a[o + 11] = Math.round(z.arm[0] * 15) | Math.round(z.arm[1] * 15) << 4; o += N; }
-    for (const t of K) { const v = t.v, q = v.quat, g = t.gun; a[o] = t.id | (t.engineOn ? 256 : 0) | (t.state === 'driving' ? 512 : 0); a[o + 1] = i16(v.pos.x * PX); a[o + 2] = i16(v.pos.y * PY); a[o + 3] = i16((v.pos.z + ZO) * PX); a[o + 4] = i16(q.x * 32000); a[o + 5] = i16(q.y * 32000); a[o + 6] = i16(q.z * 32000); a[o + 7] = i16(q.w * 32000); a[o + 8] = i16(v.vel.x * PV); a[o + 9] = i16(v.vel.y * PV); a[o + 10] = i16(v.vel.z * PV); a[o + 11] = i16((g?.yaw || 0) * PA); a[o + 12] = i16((g?.pitch || 0) * PA); o += 13; } this.link.blurt(a.buffer);
+  /** Host, after every picture: the flare burns down for both. */
+  _often(t) { const o = this.ctx.combat.rush.on; if (o && t - (this.rt || 0) > 1) { this.rt = t; this.told('r', null, null, 'left', +o.left.toFixed(2)); } }
+  /** Host: the dead into the packet of places; gives back where the next number goes. */
+  _men(a, o, now) {
+    const E = this.ctx.enemies, M = this.mate; a[4] = E.remaining; a[5] = E.total; for (const f of E.list) {
+      if (!f.alive) continue; this._trace(f, now); if (a[2] > 250) continue; const S = f.S, z = f.z, l = S.limp, x = i16(f.pos.x * PX), q = i16((f.pos.z + ZO) * PX), go = this._moved(f, x, q); a[o] = f.id | idx(STANCE, S.stance) << 8 | idx(STATE, f.state) << 11; a[o + 1] = (f.crawl ? 1 : 0) | (f.strafe ? 2 : 0) | (f.mode === 'hold' ? 4 : 0) | (l ? 8 | (l.side ? 16 : 0) | Math.round(l.w * 15) << 5 : 0) | (f.helmet > 0 ? 512 : 0) | (f.spitT > 0 ? 1024 : 0) | (S.look ? (S.look === M?.eye ? 4096 : 2048) : 0);
+      a[o + 2] = x; a[o + 3] = i16(f.pos.y * PY); a[o + 4] = q; a[o + 5] = i16(wrap(S.yaw) * PA); a[o + 6] = go ? i16(f.vel.x * PV) : 0; a[o + 7] = go ? i16(f.vel.z * PV) : 0; a[o + 8] = (Math.round(z.hunch) + 128 & 255) | (Math.round(z.tilt) + 128 & 255) << 8; a[o + 9] = (Math.round(z.lean) + 128 & 255) | Math.round(Math.min(1, z.reach) * 255) << 8; a[o + 10] = i16((f.sink || 0) * 1000); a[o + 11] = Math.round(z.arm[0] * 15) | Math.round(z.arm[1] * 15) << 4; if (!this._fresh(f, a, o, N, SOFT, now, this._far(f.pos))) continue; a[2]++; o += N;
+    } return o;
   }
   _blurt(b) {
-    if (b.byteLength % 2) return; const a = new Int16Array(b), t = clock(); if (a[0] === 2) { if (((a[1] - (this.mSeq ?? a[1] - 1)) & 0x7fff) > 0x4000) return; this.mSeq = a[1]; this._place(a); return; }
-    if (a[0] !== 1 || this.host || !this.must) return; if (((a[1] - (this.sSeq ?? a[1] - 1)) & 0x7fff) > 0x4000) return; this.sSeq = a[1]; let o = 6; this.snapAt = t;
+    if (b.byteLength % 2) return; const a = new Int16Array(b), now = clock(), H = this.head; if (a[0] !== 1 && a[0] !== 2) return; const T = H.open(a[1], now); H.hear(T, now); if (T <= (this.sT ?? -1e12) && this.sT - T < 30) return; this.sT = T; if (a[0] === 2) { this._place(a); return; } if (this.host) return; const all = 6 + a[2] * N + a[3] * 13; if (a.length >= all + 20) this._place(a.subarray(all)); if (!this.must || T < this.since) return; let o = 6;
     const E = this.ctx.enemies; if (E.remaining !== a[4]) { E.remaining = a[4]; this.ctx.events.emit('enemies:remaining', { n: a[4] }); } E.total = a[5];
-    for (let i = 0; i < a[2]; i++, o += N) { const w = a[o] & 0xffff, f = this.man(w & 255); if (!f) continue; const b8 = a[o + 8] & 0xffff, b9 = a[o + 9] & 0xffff, s = { at: t, st: STANCE[w >> 8 & 7], state: STATE[w >> 11 & 7], w: a[o + 1], x: a[o + 2] / PX, y: a[o + 3] / PY, z: a[o + 4] / PX - ZO, yaw: a[o + 5] / PA, vx: a[o + 6] / PV, vz: a[o + 7] / PV, hunch: (b8 & 255) - 128, tilt: (b8 >> 8) - 128, lean: (b9 & 255) - 128, reach: (b9 >> 8) / 255, sink: a[o + 10] / 1000, arm: [(a[o + 11] & 15) / 15, (a[o + 11] >> 4 & 15) / 15] }; f.prev = f.snap && t - f.snap.at < 0.6 ? f.snap : s; f.snap = s; }
-    for (let i = 0; i < a[3]; i++, o += 13) { const k = this.trucks.find((q) => q.id === (a[o] & 255)); if (!k) continue; const W = (k.want ||= { p: new V3(), q: new Q4(), v: new V3() }); W.at = t; W.p.set(a[o + 1] / PX, a[o + 2] / PY, a[o + 3] / PX - ZO); W.q.set(a[o + 4], a[o + 5], a[o + 6], a[o + 7]).normalize(); W.v.set(a[o + 8] / PV, a[o + 9] / PV, a[o + 10] / PV); W.drive = !!(a[o] & 512); if (!k.exploded) { k.engineOn = !!(a[o] & 256); if (k.gun) { k.gun.wantYaw = a[o + 11] / PA; k.gun.wantPitch = a[o + 12] / PA; } } }
+    for (let i = 0; i < a[2]; i++, o += N) { const w = a[o] & 0xffff, f = this.man(w & 255); if (!f) continue; const b8 = a[o + 8] & 0xffff, b9 = a[o + 9] & 0xffff, R = (f.track ||= new Track(DEAD)), s = R.next(); s.t = T; s.st = STANCE[w >> 8 & 7]; s.state = STATE[w >> 11 & 7]; s.w = a[o + 1]; s.x = a[o + 2] / PX; s.y = a[o + 3] / PY; s.z = a[o + 4] / PX - ZO; s.yaw = a[o + 5] / PA; s.vx = a[o + 6] / PV; s.vz = a[o + 7] / PV; s.hunch = (b8 & 255) - 128; s.tilt = (b8 >> 8) - 128; s.lean = (b9 & 255) - 128; s.reach = (b9 >> 8) / 255; s.sink = a[o + 10] / 1000; s.a0 = (a[o + 11] & 15) / 15; s.a1 = (a[o + 11] >> 4 & 15) / 15; R.put(H.t); }
+    this._hearTrucks(a, o, a[3], T);
   }
   // --- host: each of them goes for the player who is nearer to it
   turn(f, dt) {
@@ -173,10 +181,9 @@ export class DeadDuo extends DuoBase {
   // --- guest: they follow what was heard
   puppets(dir, dt) { for (const f of dir.list) this._puppet(f, dt, dir); }
   _puppet(f, dt, dir) {
-    f.downT += dt; if (!f.alive) return; f.t += dt; f.busy -= dt; f.dist = f.pos.distanceTo(this.me.pos); if (f.rising) { f._getUp(dt); return; } const s = f.snap, S = f.S, z = f.z; if (!s) return; const a = f.prev || s, t = clock() - DELAY, k = s.at > a.at ? Math.max(0, Math.min(1, (t - a.at) / (s.at - a.at))) : 1, over = Math.max(0, Math.min(0.2, t - s.at)), mix = (p, q) => p + (q - p) * k;
-    const x = mix(a.x, s.x) + s.vx * over, y = mix(a.y, s.y), Z = mix(a.z, s.z) + s.vz * over; if (Math.hypot(x - f.pos.x, Z - f.pos.z) > 3.5) f.pos.set(x, y, Z); else { const g = 1 - Math.exp(-20 * dt); f.pos.x += (x - f.pos.x) * g; f.pos.y += (y - f.pos.y) * g; f.pos.z += (Z - f.pos.z) * g; }
-    f.vel.set(s.vx, 0, s.vz); S.yaw = wrap(a.yaw + wrap(s.yaw - a.yaw) * k); S.stance = s.st; f.state = s.state; f.crawl = !!(s.w & 1); f.strafe = !!(s.w & 2); f.mode = s.w & 4 ? 'hold' : 'net'; S.limp = s.w & 8 ? Object.assign(S.limp || {}, { side: s.w & 16 ? 1 : 0, w: (s.w >> 5 & 15) / 15 }) : null; f.helmet = s.w & 512 ? Math.max(1, f.helmet) : 0; S.look = s.w & 4096 ? this.me.eye : s.w & 2048 && this.mate?.here ? this.mate.eye : null;
-    z.hunch = mix(a.hunch, s.hunch); z.tilt = mix(a.tilt, s.tilt); z.lean = mix(a.lean, s.lean); z.reach = mix(a.reach, s.reach); z.arm[0] = s.arm[0]; z.arm[1] = s.arm[1]; f.sink = mix(a.sink, s.sink);
+    f.downT += dt; if (!f.alive) return; f.t += dt; f.busy -= dt; f.dist = f.pos.distanceTo(this.me.pos); if (f.rising) { f._getUp(dt); f.led = false; return; } const R = f.track, T = this.head.t, S = f.S, z = f.z; if (!R?.n || T == null) return; if (!f.led) { f.led = true; R.from(T, f.pos.x, f.pos.y, f.pos.z); } R.place(T, dt, f.pos); const { a, b, k } = R, s = R.now, mix = (p, q) => p + (q - p) * k;
+    f.vel.set(mix(a.vx, b.vx), 0, mix(a.vz, b.vz)); if (R.over) f.vel.multiplyScalar(Math.max(0, 1 - R.over / 0.13)); S.yaw = wrap(a.yaw + wrap(b.yaw - a.yaw) * k); S.stance = s.st; f.state = s.state; f.crawl = !!(s.w & 1); f.strafe = !!(s.w & 2); f.mode = s.w & 4 ? 'hold' : 'net'; S.limp = s.w & 8 ? Object.assign(S.limp || {}, { side: s.w & 16 ? 1 : 0, w: (s.w >> 5 & 15) / 15 }) : null; f.helmet = s.w & 512 ? Math.max(1, f.helmet) : 0; S.look = s.w & 4096 ? this.me.eye : s.w & 2048 && this.mate?.here ? this.mate.eye : null;
+    z.hunch = mix(a.hunch, b.hunch); z.tilt = mix(a.tilt, b.tilt); z.lean = mix(a.lean, b.lean); z.reach = mix(a.reach, b.reach); z.arm[0] = mix(a.a0, b.a0); z.arm[1] = mix(a.a1, b.a1); f.sink = mix(a.sink, b.sink);
     if (s.w & 1024) { f.cudK = Math.min(1, (f.cudK || 0) + dt); dir.spit.cud(f, f.cudK); } else if (f.cudK) { f.cudK = 0; dir.spit.cud(f, 0); }
     if (f.sink > 0.05 && (f.dustT = (f.dustT || 0) - dt) < 0) { f.dustT = 0.14; const F = this.ctx.fx; F?.debris?.({ pos: _a.copy(f.pos).setY(f.pos.y + 0.05), vel: _b.set(0, 1.2, 0), count: 3, kind: 'rock', size: 0.03, speed: 1.6 }); if (Math.random() < 0.4) dir.sound('dirtSlide', f.pos, 0.6, 0.8); }
   }
