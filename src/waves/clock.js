@@ -17,12 +17,17 @@ export class Waves {
     ctx.events.on('mission:reset', (e) => { this.n = this.fit(e?.wave || this.first); this.phase = 'fight'; this.t = this.dip = 0; this.hold = false; this._keep(); });
   }
   fit(n) { return Math.min(this.total, Math.max(1, Math.round(+n) || 1)); }
-  /** He is still choosing. Two players: the clock waits for both, but not for ever. */
+  /** He is still choosing. With friends: the clock waits for all, but not for ever. */
   get hold() { return this.held; }
   set hold(v) { v = !!v; if (v !== this.held && this.ctx.duo?.guest) this.ctx.duo.say('H', v ? 1 : 0); this.held = v; }
   get waiting() { return this.held || !!this.ctx.duo?.chooses; }
-  get rule() { return this.ruleOf(this.n); }
-  get next() { return this.n >= this.total ? null : this.ruleOf(this.n + 1); }
+  get rule() { return this._for(this.n); }
+  get next() { return this.n >= this.total ? null : this._for(this.n + 1); }
+  /** What wave n is made of for as many as are playing: three meet a quarter more of them, four half as many again. (Two are not more than one here; in Zombies they come quicker, modes/zombies/duo.js, crowd.) */
+  _for(n) {
+    const R = this.ruleOf(n), k = 1 + 0.25 * Math.max(0, (this.ctx.duo?.count || 1) - 2); if (k === 1 || !R) return R; const C = (this.more ||= { k: 0, L: new Map() }); if (C.k !== k) { C.k = k; C.L.clear(); }
+    let q = C.L.get(n); if (!q) C.L.set(n, (q = { ...R, ...(R.men && { men: Math.min(this.ctx.enemies?.pool?.length || R.men, Math.round(R.men * k)) }), ...(R.n && { n: Math.round(R.n * k) }) })); return q;
+  }
   /** The wave a new try begins with: the one he fell in, or the one about to come. */
   get again() { return this.fit(this.phase === 'break' ? this.n + 1 : this.n); }
   /** Furthest wave ever begun on this device. */

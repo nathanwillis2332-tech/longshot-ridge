@@ -34,7 +34,7 @@ export class Victory {
   show() {
     const { ctx, hud, mk } = this, S = ctx.score, s = hud.sum.s, T = hud.touch?.on; this.guest = !!ctx.duo?.guest; this.open = true; this.armed = false; this.age = 0; this.hot = 0; hud.guns?.close(); hud.touch?.release?.(); ctx.input.buttons.clear(); ctx.input.keys.clear();
     this.p.textContent = 'Ten waves, and you are still standing'; this.list.textContent = ''; for (const [n, v] of [['Kills', big(s.down)], ['Head shots', big(S.heads)], ['Best streak', big(S.top)], ['Time', clock(s.time)], ['Points', big(S.points)]]) { const l = mk('li', '', this.list); mk('b', '', l, v); mk('span', '', l, n); }
-    this.act.style.display = this.guest ? 'none' : ''; this.keys.textContent = this.guest ? 'Your friend decides whether you go on' : 'Enter keeps going, F finishes'; this.keys.style.display = this.guest || !T ? '' : 'none'; this._paint(); this.el.classList.add('on'); hud.root.classList.add('picking', 'nighted'); ctx.audio?.ui?.('missionClear', 0.6);
+    this.act.style.display = this.guest ? 'none' : ''; this.keys.textContent = this.guest ? `${ctx.duo.mateAt(0)?.name || 'Your friend'} decides whether you go on` : 'Enter keeps going, F finishes'; this.keys.style.display = this.guest || !T ? '' : 'none'; this._paint(); this.el.classList.add('on'); hud.root.classList.add('picking', 'nighted'); ctx.audio?.ui?.('missionClear', 0.6);
   }
   choose(i) { if (!this.open || this.guest || this.age < SURE) return; this.ctx.audio?.ui?.('uiPick', 1); this.ctx.events.emit(i ? 'night:won' : 'night:on', {}); if (i) this.finish(); else this.go(); }
   /** On without end: first the upgrade, then the rest of the break. */

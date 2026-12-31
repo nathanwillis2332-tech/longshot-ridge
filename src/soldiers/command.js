@@ -4,7 +4,7 @@
    rush       he reloads or cannot lift his head, and somebody near enough knows it   flush      he has been sitting behind the same thing for a while: a grenade
    help       a team in trouble calls the next one                                   fall back   half of a team is down: the rest runs to the next team and joins it
  Everything that costs time (paths, lines of sight for a way round) is a job: a generator that does one small piece per frame, and only in frames in which nobody else does his heavy thinking.
- Two players: every squad thinks about the player its men are fighting (soldiers/duo.js swaps squad.known); `target` finds out which of the two that is.
+ With friends: every squad thinks about the player its men are fighting (soldiers/duo.js swaps squad.known); _who finds out which of them that is (his seat, 0 = this player).
 */
 import * as THREE from 'three';
 import { clamp } from '../core/noise.js';
@@ -17,22 +17,22 @@ const long = (p, way) => { let l = 0, x = p.x, z = p.z; for (const q of way) { l
 
 export class Command {
   constructor(dir) {
-    this.dir = dir; this.level(); this.teams = []; this.ops = []; this.jobs = []; this.eyes = [this._fresh(), this._fresh()]; const E = dir.ctx.events;
-    E.on('weapon:fired', (e) => { if (e.shooter === 'player') this.eyes[0].shotT = dir.time; else if (e.shooter === 'friend') this.eyes[1].shotT = dir.time; }); E.on('settings:difficulty', () => { if (this.how !== doctrine(dir.ctx)) this.form(); });
+    this.dir = dir; this.level(); this.teams = []; this.ops = []; this.jobs = []; this.eyes = Array.from({ length: 4 }, () => this._fresh()); const E = dir.ctx.events;
+    E.on('weapon:fired', (e) => { if (e.shooter === 'player') this.eyes[0].shotT = dir.time; else if (e.shooter === 'friend') this.eyes[e.who || 1].shotT = dir.time; }); E.on('settings:difficulty', () => { if (this.how !== doctrine(dir.ctx)) this.form(); });
   }
   /** What the men can tell about a player: when he fired, whether he reloads, how close the rounds pass him, how long he has stayed where he is. */
   _fresh() { return { shotT: -99, load: false, asked: false, pin: 0, x: 1e9, z: 0, since: 0, fireT: -99, foundT: 0, overT: -99 }; }
-  reset() { this.jobs.length = 0; this.ops.length = 0; this.t = 0; this.idle = 0; this.flankT = this.how.flanks > 1 ? 3 : 7; this.rushT = this.callT = -99; this.eyes = [this._fresh(), this._fresh()]; this.stats = { bounds: 0, flanks: 0, rushes: 0, flush: 0, calls: 0, back: 0, joined: 0 }; this.form(); }
+  reset() { this.jobs.length = 0; this.ops.length = 0; this.t = 0; this.idle = 0; this.flankT = this.how.flanks > 1 ? 3 : 7; this.rushT = this.callT = -99; this.eyes = Array.from({ length: 4 }, () => this._fresh()); this.stats = { bounds: 0, flanks: 0, rushes: 0, flush: 0, calls: 0, back: 0, joined: 0 }; this.form(); }
   level() { return (this.how = doctrine(this.dir.ctx)); }
   /** Teams out of the men who are there. */
   form() { const D = this.dir; this.level(); this.teams.length = 0; for (const s of D.squads) { const L = s.members.filter((f) => f.alive); for (const m of split(L, this.how.team)) this.teams.push(new Team(s, m, this.how, D.rng)); } for (const f of D.list) { f.role = null; f.rush = null; } for (const o of this.ops) o.squad.op = null; this.ops.length = 0; }
-  _who(k) { const M = this.dir.ctx.duo?.mate, P = this.dir.ctx.player; return M?.here && !M.dead && (P.dead || flat(M.pos, k.pos) < flat(P.pos, k.pos)) ? 1 : 0; }
+  _who(k) { const D = this.dir.ctx.duo, P = this.dir.ctx.player; let b = 0, bd = P.dead ? 1e9 : flat(P.pos, k.pos); if (D) for (const M of D.standing) { const d = flat(M.pos, k.pos); if (d < bd) { bd = d; b = M.n; } } return b; }
   /** How much wider than usual a round goes now that is meant for the player of this knowledge. */
   ranging(k) { const e = this.eyes[this._who(k)], t = this.dir.time, [a, s] = this.how.range; if (t - e.fireT > 25) e.foundT = t; e.fireT = t; return 1 + a * Math.exp((e.foundT - t) / s); }
   /** Nobody has fired at him for too long: then they fire over his cover, so that he keeps his head down. */
   hush(k) { const e = this.eyes[this._who(k)], t = this.dir.time, n = this.how.hush; if (n == null) return false; if (t - e.fireT > n) e.overT = t + 4; return t < e.overT; }
   /** A round of theirs went by a player at this distance (gunfire.js). */
-  passed(P, dist) { const e = this.eyes[P.mate ? 1 : 0]; if (dist < 3.4) e.pin = Math.min(1, e.pin + 0.17 * (1 - dist / 5)); }
+  passed(P, dist) { const e = this.eyes[P.mate ? P.n : 0]; if (dist < 3.4) e.pin = Math.min(1, e.pin + 0.17 * (1 - dist / 5)); }
   /** Shall this man keep firing so that others can move? */
   covers(f) { const T = f.team; if (f.rush || f.role === 'flank') return false; if (T && (T.covers(f) || this.dir.time - (T.rushT ?? -99) < 5)) return true; for (const o of this.ops) if (o.st === 'go' && o.base.includes(f)) return true; return false; }
   // ------------------------------------------------------------------ losses
@@ -49,7 +49,7 @@ export class Command {
   }
   // ------------------------------------------------------------------ every frame
   update(dt) {
-    const D = this.dir, now = D.time, ctx = D.ctx; if (D.playerDown) return; for (let w = 0; w < 2; w++) { const e = this.eyes[w], P = w ? ctx.duo?.mate : ctx.player; e.pin = Math.max(0, e.pin - dt / 3.2); const load = !!P && !P.dead && (w ? !!P.here && !!P.animator?.playing?.('reload') : !!ctx.combat?.view?.reloading); if (load && !e.load) { e.asked = false; e.loadT = now; } e.load = load; }
+    const D = this.dir, now = D.time, ctx = D.ctx; if (D.playerDown) return; for (let w = 0; w < 4; w++) { const e = this.eyes[w], P = w ? ctx.duo?.mateAt(w) : ctx.player; e.pin = Math.max(0, e.pin - dt / 3.2); const load = !!P && !P.dead && (w ? !!P.here && !!P.animator?.playing?.('reload') : !!ctx.combat?.view?.reloading); if (load && !e.load) { e.asked = false; e.loadT = now; } e.load = load; }
     if (this.how.team > 1) for (const T of this.teams) { const e = T.step(now); if (e === 'cover') this._cover(T); else if (e === 'go') this._go(T, now); else if (e === 'done' && T.squad.come > now) T.pause = now + (T.pause - now) * 0.4; /* somebody called for them */ }
     if (this.ops.length) this._ops(now); this._work(); if ((this.t -= dt) > 0) return; this.t = 0.25; this._think(now);
   }

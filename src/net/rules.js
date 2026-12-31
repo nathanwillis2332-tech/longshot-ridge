@@ -35,9 +35,11 @@ const both = (w, bag = bagOf(w)) => ({
   bk: { is: [int(0, 1e5)], per: 6, more: 60 }, sp: { is: [int(0, 255)], per: 1.5, more: 5 }, sh: { is: [int(0, 255)], per: 4, more: 12 }, my: { is: [num(0, 1e8), int(0, 1e5), int(0, 1e5), int(0, 1e6), int(0, 1e6), int(0, 1e4)], per: 3, more: 20 },
 });
 const hit = (w) => [int(0, 255), word(w.ammo), num(1, 2000), num(0, 1e6), unit, one(['head', 'torso', 'arm', 'leg']), text(16), place, num(0, 80)];
+/** One friend to another one goes by way of the host: "to" somebody in particular, "of" somebody (whatever the host passes on). What is in it is looked at by the same rules. */
+const AMONG = new Set(['up', 'thx', 'am', 'back', 'sh']), PASSED = new Set([...AMONG, 'a', 'b', 'k', 'x', 'sp', 'my']), inner = (S) => (v) => Array.isArray(v) && S.has(v[0]);
 /** What the host listens to: the guest. There is no "h" (he hurts me), "over", "again", "skip" and "c" (a house falls): those are the host's alone. "ask" is a wish the host's player sees. */
 export const fromGuest = (w, bag = bagOf(w)) => ({
-  ...both(w), f: { is: hit(w), per: 70, more: 320 }, ask: { is: [one(['again', 'skip'])], per: 0.5, more: 4 }, need: { is: [], per: 0.3, more: 3 }, br: { is: [place], per: 3, more: 12 },
+  ...both(w), to: { is: [int(1, 3), inner(AMONG)], per: 12, more: 40 }, f: { is: hit(w), per: 70, more: 320 }, ask: { is: [one(['again', 'skip'])], per: 0.5, more: 4 }, need: { is: [], per: 0.3, more: 3 }, br: { is: [place], per: 3, more: 12 },
   t: { is: [int(0, 40), (o) => typeof o === 'object' && o !== null && Object.keys(o).every((k) => ['tag', 'surf', 'bone', 'bn', 'ex'].includes(k)) && text(16)(o.tag) && text(12)(o.surf) && int(0, 80)(o.bone) && text(24)(o.bn), place, way, place, way, text(20), word(w.ammo), num(1, 2000), flag, way], per: 90, more: 420 },
   ...(w.kinds && { g: { is: [int(0, 255), num(1, 400), way], per: 10, more: 40 }, o: { is: [], per: 2, more: 6 }, H: { is: [flag], per: 2, more: 8 }, G: { is: [num(0, 6), flag, int(-1, 255)], per: 1, more: 4 }, Q: { is: [int(1, 1e6), word(w.drops)], per: 2, more: 10 } }),
 });
@@ -45,12 +47,13 @@ export const fromGuest = (w, bag = bagOf(w)) => ({
 export const fromHost = (w) => {
   const bag = bagOf(w), id = int(0, 255), C = num(-FAR, FAR), list = (n, f) => (v) => Array.isArray(v) && v.length <= n && v.every(f), base = {
     '=': { is: [(o) => typeof o === 'object' && o !== null && int(0, 1e6)(o.g) && num(-1e12, 1e12)(o.t) && int(1, 1e4)(o.n) && one(['fight', 'break', 'done'])(o.phase) && num(-5, 1e4)(o.left) && list(256, id)(o.men) && list(64, (k) => row(4, int(-1, 255))(k))(o.trucks) && list(400, (v) => text(24)(v) || int(0, 1e5)(v))(o.houses) && list(200, int(0, 1e4))(o.crates) && list(300, int(0, 1e5))(o.broken) && (o.drops === undefined || (!!w.drops && list(40, (d) => Array.isArray(d) && d.length === 5 && int(1, 1e6)(d[0]) && word(w.drops)(d[1]) && d.slice(2).every(C))(o.drops)))], per: 1, more: 8 },
-    ...both(w), beat: { is: [num(0, 1)], opt: 1, per: 2, more: 60 },   // the host's says what time of day it is (world/day.js)
+    ...both(w), of: { is: [int(1, 3), inner(PASSED)], per: 200, more: 900 }, pl: { is: [list(3, (p) => Array.isArray(p) && p.length === 2 && int(1, 3)(p[0]) && (p[1] === 0 || text(12)(p[1])))], per: 3, more: 20 },   // who else is playing: [place, body]
+    beat: { is: [num(0, 1)], opt: 1, per: 2, more: 60 },   // the host's says what time of day it is (world/day.js)
     h: { is: [(o) => bag(o) && num(0, 1e4)(o.amount)], per: 30, more: 200 }, over: { is: [], per: 1, more: 4 }, c: { is: [(v) => text(24)(v) || int(0, 1e5)(v)], per: 6, more: 40 },
     W: { is: [(o) => plain(o) && int(1, 1e4)(o.n) && one(['fight', 'break', 'done'])(o.phase) && num(-5, 1e4)(o.t)], per: 6, more: 40 }, q: { is: [id, maybe(text(24))], per: 80, more: 900 },
     e: { is: [one(['mortar:call', 'mortar:fired', 'mortar:silenced', 'enemy:scream', 'enemy:spitter', 'night:on', 'night:won']), int(-1, 255)], per: 6, more: 30 }, T: { is: [int(0, 40), one(['explode', 'ignite', 'popTyre', 'disable', '_engineOut', '_shatter', '_cookOff']), (v) => Array.isArray(v) && v.length <= 2, int(0, 2)], opt: 1, also: (m) => TRUCK[m[2]](m[3]), per: 60, more: 300 },
   }, act = { is: [id, word(w.acts), bag], per: 160, more: 1500 };
-  const head = (o) => typeof o === 'object' && o !== null && maybe(int(0, 1e6))(o.g) && int(1, 1e4)(o.n) && text(24)(o.why) && text(12)(o.diff) && Array.isArray(o.men) && o.men.length <= 256;
+  const head = (o) => typeof o === 'object' && o !== null && maybe(int(0, 1e6))(o.g) && int(1, 1e4)(o.n) && text(24)(o.why) && text(12)(o.diff) && Array.isArray(o.men) && o.men.length <= 256 && (o.at === undefined || place(o.at));
   if (!w.kinds) return {
     ...base, p: act, R: { is: [(o) => head(o) && o.men.every((m) => Array.isArray(m) && m.length === 9 && id(m[0]) && word(w.guns)(m[1]) && (m[2] === 0 || word(w.trades)(m[2])) && int(-1, 40)(m[3]) && int(-1, 15)(m[4]) && m.slice(5).every(C))], per: 2, more: 10 },
     d: { is: [id, text(16), bag, place, C, int(0, 2)], per: 40, more: 200 }, n: { is: [id, bag, maybe(bag)], opt: 1, per: 30, more: 100 }, u: { is: [id], per: 30, more: 100 }, s: { is: [id, place, unit, int(0, Object.keys(w.ammo).length - 1), flag, flag, num(0, 1e4)], per: 160, more: 1200 }, F: { is: [int(0, 400)], per: 1, more: 6 }, w: { is: [place], per: 5, more: 30 },
@@ -79,14 +82,15 @@ export class Gate {
       const v = m[i]; if (typeof v === 'number') { if (num(0, 60000)(v)) o.push(v); else this.refuse('bundle'); } else if (typeof v === 'string') { if (++packs === 1 && v.length <= 16004) o.push(v); else this.refuse('size'); } else if (!Array.isArray(v)) this.refuse('kind'); else if (++n > 1 && !this.all.take(t)) this.refuse('rate'); else if (size > this.longest && JSON.stringify(v).length > this.longest) this.refuse('size'); else { const q = this._one(v, t); if (q) o.push(q); }
     } return o;
   }
-  _one(m, t) {
+  /** by: whose it is when the host passes it on; each has a measure of his own. */
+  _one(m, t, by = '') {
     if (typeof m[0] !== 'string' || !Object.hasOwn(this.rules, m[0])) return this.refuse('kind'); const k = m[0], r = this.rules[k], n = m.length - 1; if (n > r.is.length || n < r.is.length - (r.opt || 0)) return this.refuse(k);
-    for (let i = 0; i < n; i++) if (!r.is[i](m[i + 1])) return this.refuse(k); if (r.also && !r.also(m)) return this.refuse(k); let tap = this.taps.get(k); if (!tap) this.taps.set(k, (tap = new Tap(r.per, r.more, t))); return tap.take(t) ? m : this.refuse('rate');
+    for (let i = 0; i < n; i++) if (!r.is[i](m[i + 1])) return this.refuse(k); if (r.also && !r.also(m)) return this.refuse(k); if ((k === 'to' || k === 'of') && !this._one(m[2], t, k + m[1])) return null; const key = by + k; let tap = this.taps.get(key); if (!tap) this.taps.set(key, (tap = new Tap(r.per, r.more, t))); return tap.take(t) ? m : this.refuse('rate');
   }
-  /** Positions: the guest sends one of a fixed length, the host a list whose length must fit what it says of itself (man, truck: numbers per entry), with his own place behind it. */
+  /** Positions: the guest sends one of a fixed length, the host a list whose length must fit what it says of itself (man, truck: numbers per entry), with his own place behind it and then those of the other friends (first number: 2 + 16 times the seat). */
   bytes(b, man = 13, truck = 13) {
     if (!(b instanceof ArrayBuffer) || b.byteLength % 2 || b.byteLength < 12 || b.byteLength > 12000) return this.refuse('size') || false; if (!this.pos.take(this.now())) return this.refuse('rate') || false; const a = new Int16Array(b);
-    const own = (o) => a.length === o + 20 && a[o] === 2 && a[o + 11] >= 0 && a[o + 11] < 4 && a[o + 13] >= 0 && a[o + 13] < 6 && a[o + 14] >= 0 && a[o + 14] < 11 && a[o + 15] >= 0 && a[o + 15] <= 1000 && a[o + 16] >= 0 && a[o + 16] <= 2; if (a[0] === 2) return own(0) || this.refuse('place') || false;
-    if (a[0] !== 1 || this.host) return this.refuse('place') || false; const all = 6 + a[2] * man + a[3] * truck; return a[2] >= 0 && a[3] >= 0 && (a.length === all || own(all)) ? true : this.refuse('place') || false;
+    const own = (o, i = 0) => (i ? (a[o] & 15) === 2 && a[o] >> 4 > 0 && a[o] >> 4 < 4 : a[o] === 2) && a[o + 11] >= 0 && a[o + 11] < 4 && a[o + 13] >= 0 && a[o + 13] < 6 && a[o + 14] >= 0 && a[o + 14] < 11 && a[o + 15] >= 0 && a[o + 15] <= 1000 && a[o + 16] >= 0 && a[o + 16] <= 2, all4 = (o) => { const n = (a.length - o) / 20; if (!Number.isInteger(n) || n > 4) return false; for (let i = 0; i < n; i++) if (!own(o + i * 20, i)) return false; return true; }; if (a[0] === 2) return (a.length === 20 && own(0)) || this.refuse('place') || false;
+    if (a[0] !== 1 || this.host) return this.refuse('place') || false; const all = 6 + a[2] * man + a[3] * truck; return a[2] >= 0 && a[3] >= 0 && (a.length === all || all4(all)) ? true : this.refuse('place') || false;
   }
 }

@@ -1,6 +1,6 @@
 Everything from the upgrade list, in all three modes and on all three maps. It builds on pull request 1 and goes into its branch `modes`, so **merging this one does not put anything live**. Live comes with pull request 1.
 
-> **Before anything goes live:** the room service has to be online (steps in `relay/README.md`): https://longshot-ridge.lucidspace719-314.workers.dev/health has to say `"ok":true`. It has done so since 31 December, and all three modes were played through it by two browsers. Still open: two real phones.
+> **Before anything goes live:** the room service has to be online (steps in `relay/README.md`): https://longshot-ridge.lucidspace719-314.workers.dev/health has to say `"ok":true`. It has done so since 31 December, and all three modes were played through it by two browsers. With four browsers as well, in every mode. Still open: real phones.
 
 ## What the player gets
 - **Enemies** use the whole map and stand somewhere else in every run. 75 of 303 city houses can be entered (18 before). They fight in teams; Easy, Normal and Hard differ in how they fight.
@@ -8,7 +8,7 @@ Everything from the upgrade list, in all three modes and on all three maps. It b
 - **City** details modelled in Blender, rooms behind the windows, no repeating walls, a river one can look into.
 - **Hits:** every surface answers in its own way, marks stay, wrecks burn down.
 - **End of a round:** the last three enemies show up, a card after wave 10, a page with the best moment.
-- **Two players:** a room of our own that connects when the networks forbid a direct line, one link for all modes, the friend comes along, lost lines come back, even movement. Helping up, sharing ammunition, marking enemies, checks against cheating.
+- **Up to four players** in every mode, with one link. A room of our own that connects when the networks forbid a direct line, one link for all modes, everybody comes along, lost lines come back, even movement. Names and colours, bigger waves from three players on, late joiners appear beside the host. Helping up, sharing ammunition, marking enemies, checks against cheating.
 
 ## Faults put right on the way
 - About half the soldiers could often not fire. **There is more enemy fire than in the live games.**
@@ -22,4 +22,4 @@ Draw calls of the busiest city street on High about 600 before, 374 now. A playe
 ## Not proven
 No real iPhone and no two phones on two networks were available here. Difficulty was measured with scripted players, nobody has played it by hand.
 
-Modes changed: Mission (Version 34), Waves (22), Dead Waves (22). State of the checks: see `STATUS.md`.
+Modes changed: Mission (Version 35), Waves (23), Dead Waves (23). State of the checks: see `STATUS.md`.

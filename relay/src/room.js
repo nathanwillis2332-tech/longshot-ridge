@@ -74,7 +74,7 @@ export class Room {
   // ------------------------------------------------------------------ what comes in
   webSocketMessage(w, d) {
     const A = this._of(w), text = typeof d === 'string', size = text ? d.length : d.byteLength; if (A.n === -2) return;
-    let F = this.flow.get(w); if (!F) this.flow.set(w, (F = { n: new Tap(40, 260), b: new Tap(3e5, 3e6), bad: 0 })); if (size > LONGEST || !F.n.take() || !F.b.take(size)) { if (++F.bad > 2000 || size > 4 * LONGEST) { this._lost(w); this._shut(w, 4029, 'too much'); } return; }
+    let F = this.flow.get(w); if (!F) this.flow.set(w, (F = { n: new Tap(110, 420), b: new Tap(6e5, 4e6), bad: 0 })); if (size > LONGEST || !F.n.take() || !F.b.take(size)) { if (++F.bad > 2000 || size > 4 * LONGEST) { this._lost(w); this._shut(w, 4029, 'too much'); } return; }
     this.seen.set(w, now()); if (A.n < 0) { let m = null; if (text && size < 4000) try { m = JSON.parse(d); } catch {} if (m?.t === 'hi') this._hello(w, m); else this._no(w, 'hello'); return; } if (!this.R) return;
     if (!text) { if (size < 2) return; const b = new Uint8Array(d), to = b[0]; b[0] = A.n; this._pass(A.n, to === 255 ? -1 : to, b); return; }
     if (d[0] === '>') { this._pass(A.n, d[1] === '*' ? -1 : +d[1], '<' + A.n + d.slice(2)); return; }
