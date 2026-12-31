@@ -32,7 +32,7 @@ export class DuoMenu {
   get line() { return this.ctx.duo?.link; }
   /** Called once the whole game is loaded. */
   async open() {
-    if (!this.code || this.ctx.duo) return; const R = door.room; if (!R) return; const at = follow(); if (at === 'gone') return; if (at === 'old') { this.on('old'); R.on = () => { if (!door.leaving && follow() === 'here') { R.on = null; this.state = 'dial'; this.open(); } }; return; }
+    if (!this.code || this.ctx.duo) return; const R = door.room; if (!R) return; const at = follow(); if (at === 'gone') return; if (at === 'old') { this.on('old'); R.on = (k) => { if (k === 'over') this.on('left'); else if (!door.leaving && follow() === 'here') { R.on = null; this.state = 'dial'; this.open(); } }; return; }
     const Duo = await mode.duo(); new Duo(this.ctx, { host: this.host, code: this.code, room: R, menu: (n, i) => this.on(n, i) });
   }
   /** A step of the line (net/link.js) or of the two players (net/duo.js). */

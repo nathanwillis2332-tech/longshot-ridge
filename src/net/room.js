@@ -20,7 +20,7 @@ const myName = () => { let n = null; try { n = localStorage.getItem('lr.friend')
 const hash = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).slice(0, 16), (v) => v.toString(16).padStart(2, '0')).join('');
 /** Seconds. Taken before a check can put its own clock in the place of performance.now(): the line lives by the real one. */
 const real = performance.now.bind(performance); export const clock = () => real() / 1000;
-const BEAT = 2, DEAF = 6.5, WAITS = [0.2, 0.8, 1.5, 2.5, 4];
+const BEAT = 2, DEAF = 6.5, WAITS = [0.2, 0.6, 1, 1.5], LATER = (n) => (n < 25 ? 2 : 10);
 export class Room {
   /** game: the family the room belongs to (relay/src/games.js). now: what is being played, info: about this page; plain small objects. on: see on() */
   constructor({ game, host, code, relay = null, now = null, info = null }) {
@@ -47,7 +47,7 @@ export class Room {
   }
   seat(n) { return this.seats.find((s) => s.n === n); }
   _off() { const w = this.w; this.w = null; if (w) { w.onclose = w.onmessage = w.onopen = null; try { w.close(); } catch {} } const was = this.in; this.in = false; if (this.dead) return; if (was) this._say('line', false); this._again(); }
-  _again(sec = WAITS[Math.min(this.tries++, WAITS.length - 1)]) { clearTimeout(this.t1); if (this.dead) return; if (!this.was && this.why !== 'none' && this.tries === 4) this._say('line', 'net'); this.t1 = setTimeout(() => this._go(), sec * 1000); }
+  _again(sec = WAITS[this.tries++] ?? LATER(this.tries)) { clearTimeout(this.t1); if (this.dead) return; if (!this.was && this.why !== 'none' && this.tries === 4) this._say('line', 'net'); this.t1 = setTimeout(() => this._go(), sec * 1000); }
   /** It is over, and why: key, full, taken, busy, version, hello, out, over (the host has left), moved (this device has opened the game a second time), service (no address), browser. */
   _end(why) { this.why = why; this.shut(); setTimeout(() => this._say(why === 'over' ? 'over' : 'no', why)); }
   _tick() {

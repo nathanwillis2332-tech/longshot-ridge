@@ -44,10 +44,10 @@ Limits per day, for the whole account, counted anew at midnight UTC: 100,000 req
 
 | | A direct line | Everything through the room |
 |---|---|---|
-| Messages to the service | a few when they meet | MESSAGES_HERE |
-| Requests in an hour of play | under 20 | REQUESTS_HERE |
+| Messages to the service | a few when they meet | about 11 to 12 a second from each player |
+| Requests in an hour of play | under 20 | about 4,200 |
 | GB-seconds in an hour of play (128 MB while awake) | next to none, the room sleeps | 461 |
-| Hours of play a day until the limit | no practical limit | HOURS_HERE |
+| Hours of play a day until the limit | no practical limit | about 24 |
 
 When a limit is reached the service answers nobody until midnight UTC; the game then says that there is no line. Nothing is charged.
 
