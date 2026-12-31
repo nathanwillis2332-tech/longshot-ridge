@@ -61,7 +61,7 @@ Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap
 
 ## The places
 
-The city's houses have real window frames, shutters, doors, shop fronts, balconies, cornices and chimneys, with worn edges and knocked-off corners; behind closed windows you look into deserted rooms, some with curtains, a few with a lamp (in Zombies it flickers). Nobody is ever in those: whoever shoots at you stands in a window without glass. Rubble, bricks, paper, leaves and weeds lie in the corners of city and desert town. The jungle river is clear at the bank and dark in the middle, with foam where rocks and posts stand in it.
+The city's houses have real window frames, shutters, doors, shop fronts, balconies, cornices and chimneys, with worn edges and knocked-off corners; behind closed windows you look into deserted rooms, some with curtains, a few with a lamp (in Zombies it flickers). Nobody is ever in those: whoever shoots at you stands in a window without glass. Rubble, bricks, paper, leaves and weeds lie in the corners of city and desert town. Sandbag walls are stacks of flattened burlap bags, staggered, with dust in the folds. The jungle river is clear at the bank and dark in the middle, with foam where rocks and posts stand in it.
 
 ## Light
 

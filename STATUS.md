@@ -1,6 +1,6 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, morning (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, evening (New York).
 
 ## In one minute
 
@@ -67,7 +67,21 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 
 ## Next piece: graphics
 
-Not started. The full brief is `docs/plan/graphics-brief.md` (31 December, written for another agent): sandbags first without credits, then a test of at most 100 Higgsfield credits, then the rest, each step with the owner's yes. His balance that day was 0.5 credits. Work goes on the branch `graphics`, made from `next`.
+The full brief is `docs/plan/graphics-brief.md`. Work is on the branch `graphics`, made from `next`. Nobody pushes to `main`.
+
+**Stage 0, sandbags (all modes), 31 December evening:** done on `graphics`. The old bags were smooth domes. They are now flattened burlap bags, staggered, with dust in the folds. Outer size kept. Other packed shapes in both desert `sites.dat` files are byte for byte as before. City and jungle `props.dat` were rebuilt from the shared pack. Check: `sites/sandbags` (fails on the old domes). Credits spent: 0.
+
+Looked at in the game, same spots as before: desert post and town, close up, High and a phone setting; jungle camp; Zombies desert post and town at night. Clearly better than the domes. Still not elite: the bags are a little even, seams and tied corners are faint, a few gaps remain between bags. Real iPhone: not tried. Zombies before pictures: not taken; the old bags there were the same packed shapes as Mission.
+
+Download before and after this piece (build print, same to 0.1 MB): Mission and Waves desert 89.5 MB, city 77.0, jungle 88.1; Zombies desert 74.5, city 65.4, jungle 76.5.
+
+Town on High, same camera as before: 257 draw calls, 2.896 million triangles (before 2.895 million). Still over 2.5 million, as listed above. Post on High: 277 draw calls, 2.310 million triangles (before 2.306 million). Zombies town on High after: 284 draw calls, 2.864 million triangles. Valley draw calls not remeasured this step. `game.errors` was empty on every sandbag picture run.
+
+`npm run test:unit`: 31 of 31. Builds of all three modes: passed. `npm test` (the whole suite) was not run for this stage. `tools/tests/quality/views.mjs` was not run.
+
+**Waiting:** the owner's yes before any Higgsfield credits. Stage 1 is the test of at most 100 credits (one civilian, one zombie, one crate, one truck repaint). On 31 December evening the Higgsfield balance was 1000.5 credits. That is not approval to spend.
+
+Blender here is 5.2.6, not 5.3.1. `python3 -c "import bpy"` fails; the bake ran with Blender's own Python.
 
 ## For later, one at a time
 
