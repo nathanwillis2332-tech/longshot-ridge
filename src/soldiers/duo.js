@@ -91,7 +91,7 @@ export class SoldierDuo extends DuoBase {
     }
   }
   /** A hit of this player on a puppet. */
-  hit(f, info, h) { this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), Math.round(info.energy || 1500), v3(info.dir), h.part, h.bone, v3(h.point), info.damageScale ?? 1); const ammo = info.ammo || '.338', full = ROLES[f.trade]?.hp || 100; if (f.trade !== 'heavy' && !info.fragment && this.live && damageAt(ammo, info.speed || 700, h.part) * (info.damageScale ?? 1) > full * 1.15) this._expect(f, () => { f.by = 'player'; f.down('shot', { amount: full, part: h.part, bone: h.bone, dir: info.dir.clone(), point: h.point.clone(), ammo, speed: info.speed || 700 }); }); }
+  hit(f, info, h) { this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), Math.round(info.energy || 1500), v3(info.dir), h.part, h.bone, v3(h.point), info.damageScale ?? 1); const ammo = info.ammo || '.338', full = ROLES[f.trade]?.hp || 100; f.dealt = (f.dealt || 0) + damageAt(ammo, info.speed || 700, h.part) * (info.damageScale ?? 1); if (f.trade !== 'heavy' && !info.fragment && this.live && f.dealt > full * 1.15) this._expect(f, () => { f.by = 'player'; f.down('shot', { amount: full, part: h.part, bone: h.bone, dir: info.dir.clone(), point: h.point.clone(), ammo, speed: info.speed || 700 }); }); }
 
   // ------------------------------------------------------------------ who is there
   _muster(why) { this._retell(); const { ctx } = this, W = ctx.waves; for (const f of this.men) f.by = null; this.say('R', { why, g: this.game, n: W?.n || 1, diff: ctx.settings.difficulty, men: ctx.enemies.list.map((f) => [f.id, f.arm, f.trade || 0, f.seat && !f.truck?.isBeast ? f.truck.id : -1, f.seat && !f.truck?.isBeast ? this._trucksSeat(f) : -1, +f.pos.x.toFixed(2), +f.pos.y.toFixed(2), +f.pos.z.toFixed(2), +f.S.yaw.toFixed(2)]) }); this._wave(); }
@@ -109,7 +109,7 @@ export class SoldierDuo extends DuoBase {
     if (!this.must) return false; const on = new Map(this.must.map((m) => [m[0], m])); dir.rule = this.ctx.waves?.rule || dir.rule; if (dir.pool) dir.list.length = 0; for (const s of dir.squads) if (dir.pool) s.members.length = 0;
     for (const f of this.men) { const m = on.get(f.id); if (!m) { f.setRole?.(null); f.o = f.o0 || (f.o0 = f.o); f.bench?.(); continue; } this._enrol(dir, f, m); if (dir.pool) { dir.list.push(f); f.squad.members.push(f); } } dir.total = dir.list.length; return true;
   }
-  _enrol(dir, f, m) { const o0 = f.o0 || (f.o0 = f.o); f.setRole?.(null); f.setArm(m[1]); if (m[2]) f.setRole(m[2]); const t = m[3] >= 0 ? this.trucks.find((q) => q.id === m[3]) : null, seat = t?.seats[m[4]] || null; f.o = { ...o0, truck: t || null, seat, pos: new V3(m[5], m[6] + 0.3, m[7]), yaw: m[8], post: null, site: null, route: null }; }
+  _enrol(dir, f, m) { f.dealt = 0; const o0 = f.o0 || (f.o0 = f.o); f.setRole?.(null); f.setArm(m[1]); if (m[2]) f.setRole(m[2]); const t = m[3] >= 0 ? this.trucks.find((q) => q.id === m[3]) : null, seat = t?.seats[m[4]] || null; f.o = { ...o0, truck: t || null, seat, pos: new V3(m[5], m[6] + 0.3, m[7]), yaw: m[8], post: null, site: null, route: null }; }
   _clock(o) { const { ctx } = this, W = ctx.waves; if (!W) return; const was = W.phase; W.n = o.n; W.phase = o.phase; W.t = o.t; this.wAt = clock(); if (was !== o.phase) { if (o.phase === 'break') ctx.events.emit('wave:clear', { n: o.n }); else if (o.phase === 'done') ctx.events.emit('mission:clear', {}); } }
 
   // ------------------------------------------------------------------ every frame

@@ -24,7 +24,7 @@ const PAGE = [
   ...['desert', 'city', 'jungle'].map((map) => ({ f: 'enemies/places', m: ALL, u: `?map=${map}&seed=7`, limit: 900 })),
   { f: 'sites/near', m: [...M, ...Z], u: '?map=city&seed=7' },
   { f: 'waves/edge', m: W }, { f: 'waves/civil', m: W }, { f: 'waves/stops', m: W },
-  { f: 'net/revive', m: ['mission', 'zombies'], own: 1, limit: 900 }, { f: 'net/share', m: W, own: 1, limit: 900 }, { f: 'net/hostile', m: ['mission', 'zombies'], own: 1, limit: 900 }, { f: 'net/honest', m: W, own: 1, limit: 900, args: ['--lag', '150'] }, { f: 'net/honest', m: Z, own: 1, limit: 900 }, { f: 'net/again', m: [...W, ...Z], own: 1, limit: 900 },
+  { f: 'net/revive', m: ['mission', 'zombies'], own: 1, limit: 900 }, { f: 'net/share', m: W, own: 1, limit: 900 }, { f: 'net/hostile', m: ['mission', 'zombies'], own: 1, limit: 900 }, { f: 'net/honest', m: W, own: 1, limit: 900, args: ['--lag', '150', '--sec', '60'] }, { f: 'net/honest', m: Z, own: 1, limit: 900 }, { f: 'net/again', m: [...W, ...Z], own: 1, limit: 900 },
   // the two pictures side by side over a line with delay: every mode, every map, another line each
   ...[['mission', 'mobile', 'city'], ['waves', 'relay', 'desert'], ['waves', 'mobile', 'jungle', '--pace', 'both30', '--pause', '1'], ['zombies', 'bad', 'desert']].map(([mode, line, map, ...more]) => ({ f: 'net/sync', m: [mode], own: 1, limit: 900, show: /^( {3}(men|friend|shots)|numbers)/, args: ['--line', line, '--url', '&map=' + map, ...more] })),
   { f: 'end/last', m: M, u: '?seed=7&map=desert&touch=1', w: 393, h: 760, touch: true, limit: 600 }, { f: 'end/last', m: W, u: '?seed=7&map=desert', w: 1280, h: 720, limit: 600 }, { f: 'end/last', m: Z, u: '?seed=7&map=desert&touch=1', w: 393, h: 760, touch: true, limit: 600 },
