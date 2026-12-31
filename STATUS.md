@@ -4,17 +4,17 @@ Read this first when you take over. Whoever changes something updates this file 
 
 ## In one minute
 
-- **All three live sites run this repository since 31 December, 8:50 am:** Mission 35, Waves 23, Dead Waves 23, all from `main` 5da9613, with up to four players. On each site two browsers opened a room with the button, joined by the link and met, without errors. Real phones: not reported yet.
-- The owner merged pull requests 1, 2 and 3. **Nobody but the owner merges into `main` or pushes to it.** Vercel is his as well; on 31 December he had the two other sites moved ("Just fix the other games").
+- **All three live sites run `main` 045b30e since 31 December, about 2 pm (Eastern):** Mission 36, Waves 24, Dead Waves 24, up to four players. Checked on the live sites: the code files are the ones built from `main`, all three carry the same build stamp (5ef3051b89), and three browsers, one from each site, met in one room of Waves without errors. Real phones: not reported yet.
+- The owner merged pull requests 1, 2, 3 and 4. **Nobody but the owner merges into `main` or pushes to it.** Vercel is his as well; on 31 December he had the two other sites moved ("Just fix the other games").
 - **A merge into `main` updates only Mission by itself.** The Vercel projects `longshot-ridge-waves` and `dead-waves` are still connected to the old repository, their new versions were built by hand from `longshot-ridge` `main`. Until the owner connects them (each project: Settings, Git, disconnect, connect `longshot-ridge`), both need a new production deployment from `main` after every merge, and `longshot-dead-waves.vercel.app` has to be pointed at the new one (it is tied to the branch `zombies` of the old repository). All three must run the same version, else friends cannot follow from one to the other.
-- To go back: the old deployments are still there, Waves 13 `dpl_5SHi4NteBrT6t7wN68xLYMKdSDSR`, Dead Waves 13 `dpl_Ejcz83vb6SaugY4dZhfEiLHjksjX`. Set in Vercel: GAME_MODE `waves` and `zombies`; in `dead-waves` the ignored build step lets only `longshot-ridge` through (before: only the branch `zombies`).
+- To go back: the old deployments are still there. The version before this one (`main` 5da9613): Mission `dpl_A1s14fb5HyQoTCJiDFT76AAYDqFx`, Waves 23 `dpl_6gK1ABNa6Ft1quRadH4iA24mt7D2`, Dead Waves 23 `dpl_7i3M84r2wtRC8VuNGpnD4zosq4Aj`. From before the move: Waves 13 `dpl_5SHi4NteBrT6t7wN68xLYMKdSDSR`, Dead Waves 13 `dpl_Ejcz83vb6SaugY4dZhfEiLHjksjX`. Set in Vercel: GAME_MODE `waves` and `zombies`; in `dead-waves` the ignored build step lets only `longshot-ridge` through (before: only the branch `zombies`).
 
 ## Taking over
 
 1. Clone the repository, `git switch next`, `npm ci`, `npm run dev` (Mission; add `?mode=waves` or `?mode=zombies`, `&map=city` or `jungle`). Node 22. For Blender work: `pip install bpy`.
 2. Read `AGENTS.md` (the rules, they bind AI agents too), then this file, then `ARCHITECTURE.md`. What each piece did and measured: `docs/plan/results.md`. How we work on one piece: `docs/plan/work-rules.md`.
 3. Next steps, in this order:
-   - the pull request `next` into `main`: a page that freezes twice while it loads no longer drops its line (found on the live sites: the friend's line was dialled again after about a minute of loading on a slow machine), and a friend's 40 mm rounds all count when several are in the air (open point 1). After the merge deploy the two other sites as well, see above;
+   - done on 31 December: pull request 4 (a page that freezes twice while it loads keeps its line; a friend's 40 mm rounds all count), 116 of 116, run 53004087181, merged and live on all three sites;
    - the owner tries real phones on different networks, two to four of them;
    - then the open points, then "For later", one at a time.
 4. Merge conflicts inside the very long lines: `python3 tools/linemerge.py`.
