@@ -14,6 +14,8 @@ const look = (L, d) => { const x = d / GAP, i = Math.floor(x); return i >= L.len
 export const reach = (id) => (flight(id).v.length - 1) * GAP;
 /** What each kind of launch may turn into, how fast it goes and how long it may take. */
 const THROWN = { launch: { ammo: 'rocket', gun: 'rpg', v: 300, life: 7, per: 0.4, more: 2 }, lob: { ammo: '40mm', gun: 'gl', v: 84, life: 14, per: 2.4, more: 9 }, throwFrag: { ammo: 'frag', v: 26, life: 5, per: 1.2, more: 4 } };
+/** The ammunition crate at this place, one that still stands rather than one that is gone. */
+export const crateAt = (list, p) => { const L = list.filter((q) => Math.hypot(q.pos.x - p[0], q.pos.z - p[2]) < 1.5 && Math.abs(q.pos.y - p[1]) < 2); return L.find((q) => q.state !== 'gone') || L[0] || null; };
 export class Judge {
   /** map: { x0, x1, z0, z1 }. run: share of the normal sprint he may reach (perks). */
   constructor({ map = { x0: -430, x1: 430, z0: -790, z1: 66 }, run = 1 } = {}) { this.map = map; this.run = run; this.no = {}; this.clear(); }
@@ -48,11 +50,17 @@ export class Judge {
   /** A rocket, a 40 mm round or a hand grenade. */
   launch(n, pos, v, cooked, t) {
     const L = THROWN[n]; if (L.gun && !this.has(L.gun, t)) return this.refuse('hands'); if (!this.close(pos, 4.5, t)) return this.refuse('muzzle'); const s = Math.hypot(...v); if (L.gun ? Math.abs(s - 1) > 0.05 : s > L.v) return this.refuse('throw'); if (!this.tap(n, L.per, L.more, t)) return this.refuse('trigger');
-    this.thrown.push({ t, n, pos, cooked: Math.min(AMMO.frag.fuse, cooked) }); if (this.thrown.length > 40) this.thrown.shift(); return true;
+    const h = Math.hypot(v[0], v[2]) || 1; this.thrown.push({ t, n, pos, x: v[0] / h, z: v[2] / h, flat: L.gun ? h : 0, cooked: Math.min(AMMO.frag.fuse, cooked) }); if (this.thrown.length > 40) this.thrown.shift(); return true;
+  }
+  /** Which of the things in the air is it? Of all that may be it (can) the one that fits best: flown that way and for about that long; a hand grenade, whose fuse is done. The first one that may be it would be wrong: a near round lands before a far one that left earlier, and then the far one would have none left. */
+  which(pos, t, can) {
+    let best = -1, least = 1e9; this.thrown.forEach((q, i) => {
+      if (!can(q)) return; const age = t - q.t, x = pos[0] - q.pos[0], z = pos[2] - q.pos[2], far = x * q.x + z * q.z, off = q.n === 'throwFrag' ? Math.abs(age - AMMO.frag.fuse + q.cooked) : Math.abs(x * q.z - z * q.x) + 0.3 * Math.abs(far - q.flat * AMMO[THROWN[q.n].ammo].v * age * 0.9); if (off < least) { least = off; best = i; }
+    }); return best;
   }
   /** Something of his goes up: only what he has launched, once, and no farther than it can have come. */
   boom(pos, ammo, t) {
-    const L = this.thrown, i = L.findIndex((q) => { const H = THROWN[q.n], age = t - q.t; return H.ammo === ammo && age < H.life && len(q.pos, pos) < (age + 0.6) * H.v + 8 && (ammo !== 'frag' || age > AMMO.frag.fuse - q.cooked - 1.2); });
+    const L = this.thrown, i = this.which(pos, t, (q) => { const H = THROWN[q.n], age = t - q.t; return H.ammo === ammo && age < H.life && len(q.pos, pos) < (age + 0.6) * H.v + 8 && (ammo !== 'frag' || age > AMMO.frag.fuse - q.cooked - 1.2); });
     if (i < 0) { if (ammo === 'frag' && this.close(pos, 3) && this.tap('held', 0.3, 1, t)) { this.went(pos, ammo, t); return true; } return this.refuse('blast'); } L.splice(i, 1); this.went(pos, ammo, t); return true;   // held too long, it goes off in the hand
   }
   /** Any explosion the host has seen or allowed: fragments and drums may follow from it. */
@@ -75,9 +83,11 @@ export class Judge {
     const v = Math.min(speed, P.v * 1.04); return { speed: v, energy: 0.5 * AMMO[ammo].mass * v * v, part: part === 'head' && point[1] < at.low ? 'torso' : part, dist: P.d };
   }
   /** A 40 mm round that has not armed yet: a hard knock, close by. */
-  dud(id, point, t, view = 0) { const i = this.thrown.findIndex((q) => q.n === 'lob' && t - q.t < 2 && len(q.pos, point) < (AMMO['40mm'].arm || 14) + 2); if (i < 0 || !this.there(id, point, 1.5, t, view)) return this.refuse('shot'); this.thrown.splice(i, 1); return { speed: 80, energy: 700, part: 'torso', dist: 0 }; }
+  dud(id, point, t, view = 0) { const i = this.which(point, t, (q) => q.n === 'lob' && t - q.t < 2 && len(q.pos, point) < (AMMO['40mm'].arm || 14) + 2); if (i < 0 || !this.there(id, point, 1.5, t, view)) return this.refuse('shot'); this.thrown.splice(i, 1); return { speed: 80, energy: 700, part: 'torso', dist: 0 }; }
   /** A splinter of one of the last explosions. */
   splinter(point, t) { const b = this.booms.find((q) => t - q.t < 2.5 && q.n < 70 && len(q.pos, point) < q.R * 1.6 + 4); if (!b) return this.refuse('blast'); b.n++; return true; }
+  /** An ammunition crate goes up, he says: the crate, or null. Each machine lets a burning crate go up in its own time (weapons/index.js, 2.1 to 2.8 s): when the host's was first, his word is true but there is nothing left to do. */
+  crate(list, p, t) { const c = crateAt(list, p); if (!c || !this.cause(p, t)) return this.refuse('crate'); return c.state === 'gone' ? null : c; }
   /** Something that burns or bursts beside this place because of a shot or an explosion of the last seconds. */
   cause(q, t, sec = 9) { return this.booms.some((b) => t - b.t < sec && len(b.pos, q) < b.R + 4) || !!this.passed(q, null, t, 2.2, sec); }
 }
