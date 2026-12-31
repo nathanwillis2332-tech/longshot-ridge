@@ -206,6 +206,11 @@ Checks: `sites/kit`, `world/litter` (node), `sites/near` (page).
 | Puffs / sparks and grains / chips | 4500 / 3000 / 480 | 3030 / 2090 / 333 | 1770 / 1310 / 207 | by `particles` of the level |
 | Fires of wrecks and puddles, flames in one picture | 40, 210 | 32, 140 | 22, 80 | 22, 80 |
 | Glows in one picture | 6 | 4 | 3 | 3 |
+| Smoke and dust, screens one over the other | 26 | 16 | 9 | 14, 11, 8 |
+
+**Too much smoke in one picture** (`puffs.js`, `build`): the large sheets are thinned out first and the ones that stay grow denser, so a column keeps its body with fewer layers; the small puffs at its foot stay longest. From 6, 4 and 1.6 screens on (phones 2.4, 2, 1.4) all of it is drawn at half resolution.
+
+**What a phone pays** for 6 wrecks and 500 hits is counted in `fx/fight`: pixels times texture reads, at most 16 million a picture (measured: 6 to 11).
 
 The sheet of marks comes from `python3 tools/textures/marks.py` (arithmetic only; `--look` shows each on a wall). Checks: `fx/caps.test`, `fx/fight`; pictures: `fx/hits`.
 
