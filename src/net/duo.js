@@ -66,8 +66,11 @@ export class DuoBase {
   mateAt(n) { return this.others.get(n) || this.peers.find((p) => p.n === n)?.mate || null; }
   /** Those who can be seen, are on their feet and in the fight. */
   get standing() { return this.mates.filter((m) => m.here && !m.dead); }
-  /** Host: the seat of the player this one goes for: the one he has, until another one is clearly nearer. */
-  _nearer(f) { const P = this.me, was = f.tgt || 0; let b = was, bd = 1e9; const far = (n) => { const m = n ? this.mateAt(n) : P; return !m || m.dead || (n && !m.here) ? 1e9 : f.pos.distanceTo(m.pos); }; bd = far(was) * 0.75; if (far(0) < bd) { b = 0; bd = far(0); } for (const m of this.mates) { const d = far(m.n); if (d < bd) { b = m.n; bd = d; } } return b; }
+  /** Host: the seat of the player this one goes for: the one he has, until another one is clearly nearer. When they stand together not everybody picks the same one: each hostile has a leaning of his own, up to 30 % of the way. */
+  _nearer(f) {
+    const P = this.me, was = f.tgt || 0, far = (n) => { const m = n ? this.mateAt(n) : P; if (!m || m.dead || (n && !m.here)) return 1e9; const h = Math.imul((f.id + 1) * 31 + n * 17, 2654435761) >>> 0; return f.pos.distanceTo(m.pos) * (0.7 + 0.6 * h / 4294967296); };
+    let b = was, bd = far(was) * (f.chose ? 0.8 : 1); f.chose = true; if (far(0) < bd) { b = 0; bd = far(0); } for (const m of this.mates) { const d = far(m.n); if (d < bd) { b = m.n; bd = d; } } return b;
+  }
   /** The nearest friend on his feet; if there is none, one who lies. from: a place, else this player's. */
   nearest(from = this.me.pos) { let b = null, bd = 1e12; for (const m of this.mates) { const d = m.pos.distanceTo(from) + (m.here ? 0 : 1e9) + (m.dead ? 1e6 : 0); if (d < bd) { bd = d; b = m; } } return b; }
   get mate() { return this.from || this.cur?.mate || this.nearest(); }
@@ -252,7 +255,9 @@ export class DuoBase {
   _hookThings() { const B = this.ctx.sites?.breakables; if (!B?._hit) return; const hit = B._hit.bind(B), at = new Map(); B._hit = (o, i) => { const n = B.queue.length; hit(o, i); if (this.up && B.queue.length > n && (this.host || (i?.shooter ?? 'player') === 'player')) { if (!at.size) B.list.forEach((q, k) => at.set(q, k)); this.say('bk', at.get(o)); } }; }
   _thing(i) { const B = this.ctx.sites?.breakables, o = B?.list[i]; if (o?.alive && !o.d.fuel) B.smash(o, null); }
   hurtMate(o, M) { if (this.host) this.sayTo(M.n, 'h', strip({ amount: o.amount, from: o.from, part: o.part, dir: o.dir, ammo: o.ammo, blast: !!o.blast }) || {}); }
-  lateUpdate(dt) { for (const m of this.mates) m.lateUpdate(dt); const H = this.ctx.combat.hud, R = H.root; this.hud.update(dt, this.ctx.freeCam && !this.ctx.params.has('hud'), R.clientWidth || innerWidth, R.clientHeight || innerHeight); }
+  lateUpdate(dt) { const L = this.mates; for (const m of L) m.lateUpdate(dt); if (L.length > 1) this._tags(L); const H = this.ctx.combat.hud, R = H.root; this.hud.update(dt, this.ctx.freeCam && !this.ctx.params.has('hud'), R.clientWidth || innerWidth, R.clientHeight || innerHeight); }
+  /** Names that would stand in one another go one above the other. */
+  _tags(L) { const S = L.filter((m) => m.tag.style.display === 'block').sort((a, b) => b.sy - a.sy); for (let i = 1; i < S.length; i++) for (let k = 0; k < i; k++) { const a = S[k], b = S[i]; if (Math.abs(a.sx - b.sx) < 118 && Math.abs(a.sy - b.sy) < 27) { b.sy = a.sy - 27; b.put(); k = -1; } } }
   _mine() {
     const P = this.me, S = P.animState, a = new Int16Array(20), d = P.aimDir; a[0] = 2; a[1] = stampOf(performance.now()); a[2] = i16(P.pos.x * PX); a[3] = i16(P.pos.y * PY); a[4] = i16((P.pos.z + ZO) * PX); a[5] = i16(P.vel.x * PV); a[6] = i16((P.vel.y || 0) * PV); a[7] = i16(P.vel.z * PV); a[8] = i16(wrap(Math.atan2(d.x, d.z)) * PA); a[9] = i16(wrap(P.bodyYaw) * PA); a[10] = i16(Math.asin(Math.max(-1, Math.min(1, d.y))) * PA);
     a[11] = idx(STANCE, S.stance); a[12] = Math.round((S.aim || 0) * 100); a[13] = idx(HOLD, S.weaponHold); a[14] = idx(GUN_ORDER, this.ctx.combat.weaponId); a[15] = Math.round(P.health); const T = this.team, w = this.ctx.combat.weapon; a[16] = !P.dead ? 0 : T.out > 0 ? 2 : 1; a[17] = i16((T.out > 0 ? T.out : T.left) * 10); a[18] = i16(T.k * 1000); a[19] = w ? Math.round(100 * (w.reserve + w.rounds) / (w.def.reserve + w.def.mag)) : 100; return a;
