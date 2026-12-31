@@ -8,10 +8,11 @@
       sig  { to, d }    for another member: how to reach me directly (WebRTC)
       who               who is there? A member who has not been heard for 9 seconds counts as lost
       bye               I leave for good. When the host does, the room is closed
+      out  { n }        host only: this member has to go and does not get in again
    >N...                everything behind the first two characters goes to the member at place N, or to all others with *. He gets it as <M..., M is the place of the sender
  A binary message is passed on in the same way: its first byte is the place (255: all others), the second is free; he gets the sender's place in the first byte.
  From the room to a member:
-   in   { you, places, seats: [{ n, here, site, info }], now }     no { why }: key, full, none, taken, busy, hello, version
+   in   { you, places, seats: [{ n, here, site, info }], now }     no { why }: key, full, none, taken, busy, hello, version, out
    here { seat }     away { n }     gone { n }     now { now }     sig { from, d }     who { seats }     over
  who, proof, lock and hand are hashes the page makes (src/net/room.js in the game): lock of the whole key, hand of its first letters, for whoever types the code. The key itself stays behind the # of the link.
 */
@@ -56,7 +57,7 @@ export class Room {
       if (R.lock !== m.lock || (R.seats[0] && R.seats[0].who !== m.who)) return this._no(w, 'taken'); n = 0; const g = small(m.now, 1000); if (g) R.now = g;
     } else {
       if (!R) return this._no(w, 'none'); if (m.proof !== R.lock && !(m.proof === R.hand && R.wrong < WRONG)) { R.wrong++; this._save(); return this._no(w, 'key'); }
-      n = R.seats.findIndex((s, i) => i && s?.who === m.who); if (n < 0) n = R.seats.findIndex((s, i) => i && !s); if (n < 0) return this._no(w, 'full');
+      if (R.out?.includes(m.who)) return this._no(w, 'out'); n = R.seats.findIndex((s, i) => i && s?.who === m.who); if (n < 0) n = R.seats.findIndex((s, i) => i && !s); if (n < 0) return this._no(w, 'full');
     }
     const old = this._at(n); w.serializeAttachment({ ...A, n }); if (old && old !== w) { old.serializeAttachment({ ...this._of(old), n: -2 }); this._shut(old, 4002, 'again'); }
     R.seats[n] = { who: m.who, away: 0, site: A.site, info: info || {} }; this.seen.set(w, now()); this._save(); this._tell(w, { t: 'in', you: n, places: R.places, seats: this._seats(), now: R.now }); this._all({ t: 'here', seat: this._seats().find((s) => s.n === n), now: R.now }, n);
@@ -82,7 +83,8 @@ export class Room {
       case 'set': { const g = A.n === 0 && small(m.now, 1000); if (g) { this.R.now = g; this._save(); this._all({ t: 'now', now: g }); } return; }
       case 'sig': { const to = Number.isInteger(m.to) && m.to !== A.n && this._at(m.to); if (to) this._tell(to, { t: 'sig', from: A.n, d: m.d }); return; }
       case 'who': this.R.seats.forEach((s, n) => { if (s && !s.away && n !== A.n) this._quiet(n); }); this._tell(w, { t: 'who', seats: this._seats() }); return;
-      case 'bye': this._bye(w, A.n);
+      case 'bye': this._bye(w, A.n); return;
+      case 'out': { const n = m.n, s = A.n === 0 && n > 0 && this.R.seats[n], v = s && this._at(n); if (!s) return; (this.R.out ||= []).push(s.who); this.R.out.splice(0, this.R.out.length - 20); this.R.seats[n] = null; this._save(); if (v) this._no(v, 'out'); this._all({ t: 'gone', n }); }
     }
   }
   _pass(from, to, d) { for (const w of this.ctx.getWebSockets()) { const n = this._of(w).n; if (n >= 0 && n !== from && (to < 0 || n === to)) try { w.send(d); } catch {} } const t = now(); if (t - (this.lookT || 0) > 2000) { this.lookT = t; for (let n = 0; n < this.R.seats.length; n++) if (n !== from && this.R.seats[n] && !this.R.seats[n].away) this._quiet(n); } }
