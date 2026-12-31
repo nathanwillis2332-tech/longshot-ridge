@@ -15,7 +15,7 @@ export class Way {
 }
 export async function line({ h, g }, p, seed = 5) {
   for (const e of [h, g]) await e((STEP) => {
-    const D = game.duo, L = D.link; pair.out = []; pair.in = []; const b64 = (b) => { const a = new Uint8Array(b); let s = ''; for (let i = 0; i < a.length; i += 4096) s += String.fromCharCode(...a.subarray(i, i + 4096)); return btoa(s); };
+    const D = game.duo, L = D.link; pair.out = []; pair.in = []; D.head?.clear(); const b64 = (b) => { const a = new Uint8Array(b); let s = ''; for (let i = 0; i < a.length; i += 4096) s += String.fromCharCode(...a.subarray(i, i + 4096)); return btoa(s); };
     L.say = (m) => { if (L.up) pair.out.push(['s', pair.ms(), JSON.stringify(m)]); }; L.blurt = (b) => { if (L.up) pair.out.push(['b', pair.ms(), b64(b)]); };
     pair.take = (k, d) => { const G = D.gate; if (k === 's') { const m = G ? G.text(d) : JSON.parse(d); if (m) L.on.say(m); } else { const s = atob(d), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); if (!G || G.bytes(a.buffer, L.per)) L.on.blurt(a.buffer); } };
     /** n steps with what has arrived in them: [when, kind, text] in order */

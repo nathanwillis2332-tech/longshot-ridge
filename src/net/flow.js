@@ -28,7 +28,8 @@ export class Playhead {
 }
 /** The last places of one body. A sample has at least t, x, y, z, vx, vz; whatever else it carries is the caller's. */
 export class Track {
-  constructor(make) { this.L = Array.from({ length: 10 }, make); this.pre = make(); this.spare = make(); this.clear(); }
+  /** goes: seconds until he has lost his speed when nothing new comes (a truck rolls on, a man may turn round at any moment). */
+  constructor(make, goes = TAU) { this.goes = goes; this.L = Array.from({ length: 10 }, make); this.pre = make(); this.spare = make(); this.clear(); }
   clear() { this.n = 0; this.head = -1; this.ex = this.ey = this.ez = 0; this.a = this.b = null; this.k = 1; this.over = 0; this.x = this.y = this.z = 0; }
   get last() { return this.n ? this.L[this.head] : null; }
   /** An empty sample to write into; put() then takes it. */
@@ -45,7 +46,7 @@ export class Track {
   /** Finds the two samples around t: a, b, how far between them (k), and for how long already nothing new has come (over: seconds of his speed still to go). x, y, z is the place without what melts away. */
   at(t) {
     const L = this.L, m = L.length; if (!this.n) return this; let b = L[this.head], a = b; for (let i = 1; i < this.n && b.t > t; i++) { a = L[(this.head - i + m) % m]; if (a.t <= t) break; b = a; } if (b.t <= t) a = b; this.a = a; this.b = b; const w = b.t - a.t; let k = w > 0 ? Math.max(0, Math.min(1, (t - a.t) / w)) : 1;
-    if (w > 0 && Math.hypot(b.x - a.x, b.z - a.z) > 2.5 + 16 * w) k = k < 1 ? 0 : 1;   /* nobody is that quick: he was put there */ this.k = k; const o = this.over = t > b.t ? TAU * (1 - Math.exp(-Math.min(OVER, t - b.t) / TAU)) : 0; this.x = a.x + (b.x - a.x) * k + b.vx * o; this.y = a.y + (b.y - a.y) * k; this.z = a.z + (b.z - a.z) * k + b.vz * o; return this;
+    if (w > 0 && Math.hypot(b.x - a.x, b.z - a.z) > 2.5 + 16 * w) k = k < 1 ? 0 : 1;   /* nobody is that quick: he was put there */ this.k = k; const o = this.over = t > b.t ? this.goes * (1 - Math.exp(-Math.min(OVER, t - b.t) / this.goes)) : 0; this.x = a.x + (b.x - a.x) * k + b.vx * o; this.y = a.y + (b.y - a.y) * k; this.z = a.z + (b.z - a.z) * k + b.vz * o; return this;
   }
   /** Where to draw him now; dt: seconds since the last picture. */
   place(t, dt, out) { this.at(t); const f = Math.exp(-dt / 0.16); this.ex *= f; this.ey *= f; this.ez *= f; out.x = this.x + this.ex; out.y = this.y + this.ey; out.z = this.z + this.ez; return out; }

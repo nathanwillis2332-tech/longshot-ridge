@@ -9,7 +9,7 @@ import { MAP_ID } from '../core/map.js';
 import * as THREE from 'three';
 import { Mate } from '../net/mate.js';
 import { strip, full, v3, un3, wrap, PX, ZO, PY, PA, PV, i16 } from '../net/wire.js';
-import { AMMO, GUN_ORDER } from '../core/ammo.js';
+import { AMMO, GUN_ORDER, damageAt } from '../core/ammo.js';
 import { setDifficulty } from '../core/settings.js';
 import { Visibility } from './senses.js';
 import { cry } from './calls.js';
@@ -74,7 +74,7 @@ export class SoldierDuo extends DuoBase {
     if (this.host) return this._sayHost(m); const g = f(m[1]);
     switch (m[0]) {
       case 'R': return this._anew(m[1]); case 'W': return this._clock(m[1]);
-      case 'd': if (!g?.alive) return; if (!g.seat) { g.pos.set(...m[4]); g.S.yaw = m[5]; } { const k = full(m[3]); k.dir ||= new V3(0, 0, -1); if (g.rising) { g.rising = null; } g.by = m[6] === 1 ? 'player' : m[6] === 2 ? 'friend' : null; g.down(m[2], k); } return;
+      case 'd': if (this._kept(g, m[6] === 1 ? 'player' : m[6] === 2 ? 'friend' : null) || !g?.alive) return; if (!g.seat) { g.pos.set(...m[4]); g.S.yaw = m[5]; } { const k = full(m[3]); k.dir ||= new V3(0, 0, -1); if (g.rising) { g.rising = null; } g.by = m[6] === 1 ? 'player' : m[6] === 2 ? 'friend' : null; g.down(m[2], k); } return;
       case 'p': if (g?.alive && !g.rising) { g.animator.play(m[2], full(m[3])); if (m[2] === 'shout' || m[2] === 'point') cry(ctx, g, m[3]?.call); } return;
       case 'q': if (g?.alive) g.animator.stop(m[2]); return; case 'n': if (g?.alive && !g.rising) { g.seat = null; g.S.seat = null; g._knockdown(full(m[2]), full(m[3])); } return; case 'u': if (g?.alive && g.weapon) { g.dropWeapon(new V3()); g.unarmed = true; } return;
       case 's': if (g?.alive) { const o = un3(m[2]), d = un3(m[3]), kind = KIND[m[5]]; ctx.enemies.gun.launch(g, o, d, { ammo: AMS[m[4]], kind, tracer: !!m[6], r: m[7], harmless: true }); if (kind === 'mounted') { const G = g.truck?.gun; if (G) { G.rv += 1.6; G.shots++; } } else g.animator.play('recoil', { amount: 0.22 + (g.W?.recoil || 0.3) * 0.9 }); } return;
@@ -91,14 +91,14 @@ export class SoldierDuo extends DuoBase {
     }
   }
   /** A hit of this player on a puppet. */
-  hit(f, info, h) { this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), Math.round(info.energy || 1500), v3(info.dir), h.part, h.bone, v3(h.point), info.damageScale ?? 1); }
+  hit(f, info, h) { this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), Math.round(info.energy || 1500), v3(info.dir), h.part, h.bone, v3(h.point), info.damageScale ?? 1); const ammo = info.ammo || '.338', full = ROLES[f.trade]?.hp || 100; if (f.trade !== 'heavy' && !info.fragment && this.live && damageAt(ammo, info.speed || 700, h.part) * (info.damageScale ?? 1) > full * 1.15) this._expect(f, () => { f.by = 'player'; f.down('shot', { amount: full, part: h.part, bone: h.bone, dir: info.dir.clone(), point: h.point.clone(), ammo, speed: info.speed || 700 }); }); }
 
   // ------------------------------------------------------------------ who is there
   _muster(why) { const { ctx } = this, W = ctx.waves; for (const f of this.men) f.by = null; this.say('R', { why, g: this.game, n: W?.n || 1, diff: ctx.settings.difficulty, men: ctx.enemies.list.map((f) => [f.id, f.arm, f.trade || 0, f.seat && !f.truck?.isBeast ? f.truck.id : -1, f.seat && !f.truck?.isBeast ? this._trucksSeat(f) : -1, +f.pos.x.toFixed(2), +f.pos.y.toFixed(2), +f.pos.z.toFixed(2), +f.S.yaw.toFixed(2)]) }); this._wave(); }
   _trucksSeat(f) { return f.truck?.seats?.indexOf(f.seat) ?? -1; }
   _wave() { const W = this.ctx.waves; this.say('W', { n: W?.n || 1, phase: W?.phase || 'fight', t: W ? +W.t.toFixed(2) : 0 }); }
   _anew(o) {
-    const { ctx } = this, W = ctx.waves, dir = ctx.enemies, same = this.gid === o.g && o.why !== 'mission:reset', here = same && (!W || W.n === o.n); this.gid = o.g; this.must = o.men; this.early.clear(); setDifficulty(ctx, o.diff, false);
+    const { ctx } = this, W = ctx.waves, dir = ctx.enemies, same = this.gid === o.g && o.why !== 'mission:reset', here = same && (!W || W.n === o.n); this.gid = o.g; this.must = o.men; this.early.clear(); this.hope.clear(); setDifficulty(ctx, o.diff, false);
     if (here && ['resume', 'sync'].includes(o.why)) { /* the same fight goes on: only what is missing is put there */ const on = new Set(o.men.map((m) => m[0])); for (const m of o.men) { const f = this.man(m[0]); if (!f || (f.alive && !f.benched)) continue; if (f.seat?.occupant === f) f.seat.occupant = null; this._enrol(dir, f, m); if (!dir.list.includes(f)) dir.list.push(f); f.weaponGroup?.removeFromParent(); f.weaponStill = false; f.slumped = false; f.reset(); f.track?.clear(); } for (const f of dir.list) if (f.alive && !on.has(f.id)) this._gone(f); dir.remaining = o.men.length; ctx.events.emit('enemies:remaining', { n: dir.remaining }); return; }
     if (W) { W.n = o.n; W.phase = 'fight'; } for (const f of this.men) f.track?.clear(); for (const t of this.trucks) { t.want = null; t.track?.clear(); } if (o.why === 'wave:start' || same) { if (W) W.dip = 1.2; ctx.events.emit('wave:start', { n: o.n, rule: W?.rule }); } else { ctx.events.emit('mission:reset', { wave: o.n }); this._beside(); }
   }

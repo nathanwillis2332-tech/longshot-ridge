@@ -9,7 +9,7 @@ import { MAP_ID } from '../../core/map.js';
 import * as THREE from 'three';
 import { Mate } from '../../net/mate.js';
 import { strip, full, v3, un3, wrap, PX, ZO, PY, PA, PV, i16 } from '../../net/wire.js';
-import { GUN_ORDER } from '../../core/ammo.js';
+import { GUN_ORDER, AMMO, damageAt } from '../../core/ammo.js';
 import { setDifficulty } from '../../core/settings.js';
 import { DROPS } from './combat/drops.js';
 import { DuoBase } from '../../net/duo.js';
@@ -94,8 +94,8 @@ export class DeadDuo extends DuoBase {
     const dir = ctx.enemies, told = (h) => { g.told = true; try { h(); } finally { g.told = false; } }; switch (m[0]) {
       case 'R': return this._anew(m[1]); case 'W': return this._clock(m[1]);
       case 'z': { const q = m[1], h = f(q[0]); if (!h) return; this._up(dir, h, q); return; }
-      case 'd': if (!g?.alive) return; g.pos.set(...m[4]); g.S.yaw = m[5]; g.by = m[6] ? 'player' : 'friend'; told(() => { const k = full(m[3]); k.dir ||= new V3(0, 0, -1); g.down(m[2], k); }); return;
-      case 'P': if (g?.alive) told(() => g._popHead(un3(m[2]), { dmg: m[3] })); return; case 'L': if (g?.alive) told(() => g._off(m[2], un3(m[3]), { dmg: m[4], push: m[5] })); return; case 'l': if (g?.alive) told(() => g._fall()); return;
+      case 'd': if (this._kept(g, m[6] ? 'player' : 'friend') || !g?.alive) return; g.pos.set(...m[4]); g.S.yaw = m[5]; g.by = m[6] ? 'player' : 'friend'; told(() => { const k = full(m[3]); k.dir ||= new V3(0, 0, -1); g.down(m[2], k); }); return;
+      case 'P': if (g?.alive || this.hope.has(m[1])) told(() => g._popHead(un3(m[2]), { dmg: m[3] })); return; case 'L': if (g?.alive) told(() => g._off(m[2], un3(m[3]), { dmg: m[4], push: m[5] })); return; case 'l': if (g?.alive) told(() => g._fall()); return;
       case 'n': if (g?.alive && !g.rising) told(() => g._knock(full(m[2]))); return;
       case 'p': if (g?.alive && !g.rising) g.animator.play(m[2], full(m[3])); return; case 'q': if (g?.alive) g.animator.stop(m[2]); return;
       case 'V': if (g && !g.lost.head) ctx.audio?.play?.(m[2], { pos: { x: g.pos.x, y: g.pos.y + (g.crawl ? 0.4 : 1.55), z: g.pos.z }, gain: m[3], pitch: g.traits.pitch * (0.93 + 0.14 * Math.random()) }); return;
@@ -129,13 +129,14 @@ export class DeadDuo extends DuoBase {
     }
   }
   /** A hit of this player on a puppet: his perks count, so they go along. */
-  hit(f, info, h) { const { ctx } = this, k = (info.damageScale ?? 1) * (ctx.perks?.v.dmg ?? 1) * (ctx.power?.on('one') ? (f.kind === 'brute' ? 6 : 40) : 1); this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), 0, v3(info.dir), h.part, h.bone, v3(h.point), +k.toFixed(3)); }
+  hit(f, info, h, steel) { const { ctx } = this, k = (info.damageScale ?? 1) * (ctx.perks?.v.dmg ?? 1) * (ctx.power?.on('one') ? (f.kind === 'brute' ? 6 : 40) : 1); this.say('f', f.id, info.ammo || '.338', Math.round(info.speed || 700), 0, v3(info.dir), h.part, h.bone, v3(h.point), +k.toFixed(3));
+    const ammo = info.ammo || '.338', am = AMMO[ammo], head = h.part === 'head' && !steel && f.kind !== 'brute'; if (this.live && !info.fragment && (head || (h.part === 'torso' && f.kind !== 'fat' && damageAt(ammo, info.speed || 700, 'torso') * k * f.type.torso > f.max * 1.15))) this._expect(f, () => { f.by = 'player'; f.told = true; try { if (head && am.dmg >= 70) f._popHead(info.dir, am); f.down('shot', { amount: 100, part: h.part, bone: h.bone, dir: info.dir.clone(), point: h.point.clone(), ammo, speed: info.speed || 700 }); } finally { f.told = false; } }); }
 
   // ------------------------------------------------------------------ who is there
   _muster(why) { const { ctx } = this, E = ctx.enemies, W = ctx.waves; this.say('R', { why, g: this.game, n: W.n, diff: ctx.settings.difficulty, all: E.total, left: E.remaining, men: E.list.filter((f) => f.alive).map((f) => this._card(f)) }); this._wave(); }
   _wave() { const W = this.ctx.waves; this.say('W', { n: W?.n || 1, phase: W?.phase || 'fight', t: W ? +W.t.toFixed(2) : 0, hold: W?.waiting ? 1 : 0 }); }
   _anew(o) {
-    const { ctx } = this, W = ctx.waves, dir = ctx.enemies, same = this.gid === o.g && o.why !== 'mission:reset', here = same && W.n === o.n; this.gid = o.g; this.must = o.men; this.mustAll = o.all; this.mustLeft = o.left; this.early.clear(); setDifficulty(ctx, o.diff, false);
+    const { ctx } = this, W = ctx.waves, dir = ctx.enemies, same = this.gid === o.g && o.why !== 'mission:reset', here = same && W.n === o.n; this.gid = o.g; this.must = o.men; this.mustAll = o.all; this.mustLeft = o.left; this.early.clear(); this.hope.clear(); setDifficulty(ctx, o.diff, false);
     if (here && ['resume', 'sync'].includes(o.why)) { /* the same fight goes on: only what is missing is put there */ const on = new Set(o.men.map((m) => m[0])); for (const m of o.men) { const f = this.man(m[0]); if (f && (!f.alive || f.benched || f.kind !== m[1])) this._up(dir, f, m); } for (const f of dir.list) if (f.alive && !on.has(f.id)) this._gone(f); dir.total = o.all; dir.remaining = o.left; ctx.events.emit('enemies:remaining', { n: o.left }); return; }
     if (W) { W.n = o.n; W.phase = 'fight'; } for (const f of this.men) f.track?.clear(); for (const t of this.trucks) { t.want = null; t.track?.clear(); } if (o.why === 'wave:start' || same) { if (W) W.dip = 1.2; ctx.events.emit('wave:start', { n: o.n, rule: W?.rule }); } else { this.took?.clear(); ctx.events.emit('mission:reset', { wave: o.n }); this._beside(); }
   }
