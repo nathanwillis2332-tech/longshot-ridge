@@ -5,6 +5,8 @@ import { smoothstep } from '../core/noise.js';
 import { JUNGLE, DESERT } from '../core/map.js';
 
 export const MAPS = { near: { x0: -640, z0: -1060, size: 1280 }, far: { x0: -4096, z0: -7400, size: 8192 } };
+/** Houses of the desert as seen by the bake (built.webp): far shade, and sky light beside walls. */
+export const BUILT = { x0: -320, z0: -660, size: 640 };
 export const STRIP_X = 470, STRIP_W = 15;             // finely tessellated road ribbon: |x| < STRIP_X, |rd| < STRIP_W
 const N = 128;
 function want(x0, z0, s) { // desired vertex spacing for a square tile

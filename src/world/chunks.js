@@ -4,20 +4,24 @@
 import * as THREE from 'three';
 import { mode } from '../core/mode.js';
 import { atmosUniforms, ATMOS_GLSL } from './atmos.js';
-import { JUNGLE } from '../core/map.js';
+import { CITY, DESERT, JUNGLE } from '../core/map.js';
 
 export const shadowUniforms = {
   lrShadowM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
   lrShadowP: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, // 1/size, world metres per texel, softness multiplier, enabled
   lrShadowQ: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, // map uv per metre (x, y), map depth per metre
 };
-export const sunMapUniforms = { lrSunMap: { value: null }, lrSunMapR: { value: new THREE.Vector4(0, 0, 1, 1) } }; // baked terrain shadow, read in the vertex stage
+export const sunMapUniforms = { lrSunMap: { value: null }, lrSunMapR: { value: new THREE.Vector4(0, 0, 1, 1) }, lrFarMap: { value: null }, lrFarR: { value: new THREE.Vector4(0, 0, 1, 1) } }; // baked: how high the sun must stand to reach the terrain (read in the vertex stage); the same for the shade of houses where the cascades end
+/** GLSL: is the sun above the height h (0..1 = 0..60 degrees, sunpath.js) that a baked picture gives? The edge is as soft as crowns, roofs and dunes make it. */
+const SUN_OVER = `float lrOver(float h) { return smoothstep(-${JUNGLE ? '0.10, 0.10' : CITY ? '0.045, 0.045' : '0.022, 0.022'}, (atDay.x - tan(h * 1.0471976)) / (1.0 + atDay.x * atDay.x)${JUNGLE ? ') * 0.86 + 0.14' : ')'}; }`;
 /* The nearest rooms, as turned boxes. Sky light does not reach into them, so people, guns, props and drifted sand inside must lose most of it (buildings have theirs baked). */
 export const ROOMS = 6;
 export const roomUniforms = { lrRoomA: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4(0, -1e4, 0, 0)) }, lrRoomB: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4(1, 0, 0, 0)) } }; // A: centre, half height   B: cos, sin, half x, half z
 const LIGHTS = mode.look.lights; // lamps of a mode that plays at night: { uniforms, decl, loop } (GLSL)
 export const shared = { ...LIGHTS?.uniforms, ...atmosUniforms, ...shadowUniforms, ...sunMapUniforms, ...roomUniforms };
 
+const LR_FAR = /* glsl */`uniform sampler2D lrFarMap; uniform highp vec4 lrFarR;
+float lrFar(highp vec3 wp, float up) { highp vec2 u = (wp.xz - lrFarR.xy) * lrFarR.zw; if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) return 1.0; vec3 q = textureLod(lrFarMap, u, 0.0).rgb; float t = tan(q.r * 1.0471976) - max(up, 0.0) / max(q.b * 255.0, 1.5); float w = 0.045 + 0.05 * clamp(up, 0.0, 1.0); return smoothstep(-w, w, atDay.x - t); }`;
 const SHADOW_GLSL = /* glsl */`
 uniform highp mat4 lrShadowM[3]; uniform highp vec4 lrShadowP[3]; uniform highp vec4 lrShadowQ[3];
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -47,7 +51,8 @@ float lrSoft(highp sampler2DShadow m, highp vec3 c, highp float ts, highp vec3 q
     return s / float(LR_SOFT);
   #endif
 }
-float lrBaked = 1.0; // jungle: the shade of the crowns where the cascades do not reach
+float lrBaked = 1.0, lrUp = -1.0; // shade where the cascades do not reach: of the crowns in the jungle, of houses elsewhere. lrUp: metres above the ground beside the house, set by walls and ground, below 0 = do not ask
+${JUNGLE ? '' : LR_FAR}
 float lrEdge(highp vec3 c) { highp vec2 e = abs(c.xy - 0.5); float k = max(e.x, e.y); return c.z > 0.0 && c.z < 1.0 ? 1.0 - smoothstep(0.455, 0.492, k) : 0.0; }
 // wp: world position, n: geometric world normal
 float lrSunShadow(highp vec3 wp, vec3 n) {
@@ -68,11 +73,12 @@ float lrSunShadow(highp vec3 wp, vec3 n) {
   if (left > 0.002) { c = (lrShadowM[2] * vec4(wp + off * lrShadowP[2].y, 1.0)).xyz; w = lrEdge(c) * left * lrShadowP[2].w;
     if (w > 0.0) { s -= w * (1.0 - lrSoft(directionalShadowMap[2], c, lrShadowP[2].x, lrShadowQ[2].xyz, sl)); left -= w; } }
   #endif
-  ${JUNGLE ? 's -= max(left, 0.0) * (1.0 - lrBaked);' : ''}
+  ${JUNGLE ? '' : 'if (left > 0.002 && lrUp > -0.5) lrBaked = lrFar(wp + n * 1.1, lrUp);'}
+  s -= max(left, 0.0) * (1.0 - lrBaked);
   return clamp(s, 0.0, 1.0);
 }
 #else
-float lrBaked = 1.0; float lrSunShadow(highp vec3 wp, vec3 n) { return ${JUNGLE ? 'lrBaked' : '1.0'}; }
+float lrBaked = 1.0, lrUp = -1.0; float lrSunShadow(highp vec3 wp, vec3 n) { return lrBaked; }
 #endif
 `;
 
@@ -87,11 +93,11 @@ const DIR_LOOP = /* glsl */`
 #endif
 `;
 let done = false;
-export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = the cheap version
+export function patchChunks(soft = 12, rich = false) { // soft: taps of the soft shadow edge, 0 = the cheap version. rich: banks of mist and smog over the ground (High and Medium on a computer)
   if (done) return; done = true;
   const C = THREE.ShaderChunk;
   const must = (name, re, to) => { const a = C[name], b = a.replace(re, to); if (a === b) console.error('chunk patch failed: ' + name); C[name] = b; };
-  C.fog_pars_vertex = `uniform highp vec4 lrRoomA[${ROOMS}], lrRoomB[${ROOMS}]; varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun; ${JUNGLE ? 'varying float vLrCan;' : ''} uniform highp mat4 atCamWorld; uniform highp sampler2D lrSunMap; uniform highp vec4 lrSunMapR;`;
+  C.fog_pars_vertex = `uniform highp vec4 lrRoomA[${ROOMS}], lrRoomB[${ROOMS}]; varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun; ${JUNGLE ? 'varying float vLrCan;' : ''} uniform highp mat4 atCamWorld; uniform highp sampler2D lrSunMap; uniform highp vec4 lrSunMapR, atDay; ${SUN_OVER}`;
   C.fog_vertex = `vLrWp = ( atCamWorld * mvPosition ).xyz; vLrSun = 1.0; vLrIn = 0.0; ${JUNGLE ? 'vLrCan = 0.0;' : ''}
 #if defined( STANDARD ) || defined( LAMBERT )
   for ( int i = 0; i < ${ROOMS}; i ++ ) { highp vec3 q = vLrWp - lrRoomA[ i ].xyz; vec4 b = lrRoomB[ i ]; vec3 e = vec3( b.z, lrRoomA[ i ].w, b.w ) - abs( vec3( q.x * b.x - q.z * b.y, q.y, q.x * b.y + q.z * b.x ) ); 
@@ -104,9 +110,9 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
 #endif
 #if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) || defined( TOON )
   { highp vec2 lru = ( vLrWp.xz - lrSunMapR.xy ) * lrSunMapR.zw;
-    if ( all( greaterThan( lru, vec2( 0.0 ) ) ) && all( lessThan( lru, vec2( 1.0 ) ) ) ) ${JUNGLE ? '{ highp vec3 lrq = textureLod( lrSunMap, lru, 0.0 ).rgb; highp float lra = vLrWp.y - lrq.b * 64.0; vLrSun = mix( lrq.r, 1.0, smoothstep( 8.0, 16.0, lra ) ); vLrCan = ( 1.0 - lrq.g ) * ( 1.0 - smoothstep( 4.0, 15.0, lra ) ); }' : 'vLrSun = textureLod( lrSunMap, lru, 0.0 ).r;'} }
+    if ( all( greaterThan( lru, vec2( 0.0 ) ) ) && all( lessThan( lru, vec2( 1.0 ) ) ) ) ${JUNGLE ? '{ highp vec3 lrq = textureLod( lrSunMap, lru, 0.0 ).rgb; highp float lra = vLrWp.y - lrq.b * 64.0; vLrSun = mix( lrOver( lrq.r ), 1.0, smoothstep( 8.0, 16.0, lra ) ); vLrCan = ( 1.0 - lrq.g ) * ( 1.0 - smoothstep( 4.0, 15.0, lra ) ); }' : 'vLrSun = lrOver( textureLod( lrSunMap, lru, 0.0 ).r );'} }
 #endif`;
-  C.fog_pars_fragment = `${JUNGLE ? 'varying float vLrCan;' : ''} varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL + (LIGHTS?.decl || '');
+  C.fog_pars_fragment = `${JUNGLE ? 'varying float vLrCan;' : ''} varying float vLrIn; varying highp vec3 vLrWp; varying highp float vLrSun;\n` + ATMOS_GLSL + SUN_OVER + '\n' + (LIGHTS?.decl || '');
   C.fog_fragment = `
 #ifndef LR_NO_HAZE
   #ifdef LR_HAZE_MUL
@@ -130,9 +136,10 @@ export function patchChunks(soft = 12) { // taps of the soft shadow edge; 0 = th
   // ---- uniform injection for every material
   const P = THREE.Material.prototype, inject = (m, s) => {
     for (const k in shared) s.uniforms[k] = shared[k];
-    if (m.isShaderMaterial) return; let d = ''; if (m.name === 'site') { d += '#define LR_SITE\n'; if (!s.vertexShader.startsWith('#define LR_')) s.vertexShader = '#define LR_SITE\n' + s.vertexShader; }
+    if (rich) { if (!s.fragmentShader.startsWith('#define LR_RICH')) s.fragmentShader = '#define LR_RICH\n' + s.fragmentShader; if (!s.vertexShader.startsWith('#define LR_RICH')) s.vertexShader = '#define LR_RICH\n' + s.vertexShader; }
+    if (m.isShaderMaterial) return; let d = ''; if (m.name === 'site') { d += '#define LR_SITE\n'; if (!s.vertexShader.includes('#define LR_SITE\n')) s.vertexShader = '#define LR_SITE\n' + s.vertexShader; }
     if (m.fog === false) d += '#define LR_NO_HAZE\n'; if (m.blending === THREE.AdditiveBlending) d += '#define LR_HAZE_MUL\n';
-    if (d && !s.fragmentShader.startsWith('#define LR_')) s.fragmentShader = d + s.fragmentShader;
+    if (d && !s.fragmentShader.includes(d)) s.fragmentShader = d + s.fragmentShader;
   };
   Object.defineProperty(P, 'onBeforeCompile', { configurable: true,
     get() { const f = this.__obc; return function (s, r) { inject(this || {}, s); f?.call(this, s, r); }; },

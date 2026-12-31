@@ -61,7 +61,7 @@ export class SoldierDuo extends DuoBase {
   _say(m) {
     const { ctx } = this, C = ctx.combat, M = this.mate, E = ctx.events, f = (id) => this.man(id);
     switch (m[0]) {
-      case 'hi': if (this.guest && m[1]?.map && m[1].map !== MAP_ID) { this.menu?.('map', m[1].map); this.link.close(); } return; case 'in': this.hisIn = true; this.menu?.('hisIn'); return this._go(); case 'beat': case 'gun': return;
+      case 'hi': if (this.guest && m[1]?.map && m[1].map !== MAP_ID) { this.menu?.('map', m[1].map); this.link.close(); } return; case 'in': this.hisIn = true; this.menu?.('hisIn'); return this._go(); case 'beat': if (this.guest) this.ctx.world?.day?.hear(m[1]); return; case 'gun': return;
       case 'a': if (M?.here && !M.dead) M.animator.play(m[1], full(m[2])); return;
       case 'b': { const pos = un3(m[1]), dir = un3(m[2]); C.bullets.spawn({ pos, dir, ammo: m[4], speed: m[3] || undefined, shooter: 'friend', trailFrom: 3 }); if (m[5]) { ctx.fx?.muzzle?.({ pos: pos.clone(), dir: dir.clone(), kind: m[6] === 'bolt' || m[6] === 'amr' ? 'sniper' : 'rifle' }); E.emit('weapon:fired', { pos, dir, shooter: 'friend', ammo: m[4], weapon: m[6] }); M?.animator.play('recoil', { amount: 0.4 }); if (M) M.speedSeen = 1; } return; }
       case 'k': { const pos = un3(m[2]), v = un3(m[3]), who = m[4] ? HOSTILE : GHOST; if (m[1] === 'throwFrag') C.explosives.throwFrag({ pos, vel: v, shooter: who, cooked: m[5] }); else { const r = m[1] === 'launch'; ctx.fx?.muzzle?.({ pos: pos.clone(), dir: v.clone(), kind: r ? 'rpg' : 'gl' }); ctx.audio?.play?.(r ? 'rocketLaunch' : 'glShot', { pos: pos.clone(), gain: 1 }); C.explosives[m[1]]({ pos, dir: v, shooter: who }); if (!m[4]) E.emit('noise', { pos }); } return; }
@@ -111,7 +111,7 @@ export class SoldierDuo extends DuoBase {
   }
   /** On its own clock too, so that a hidden or frozen game still says that it is there. */
   tick() {
-    if (!this.up) return; const t = clock(), away = t - this.heardT; if (away > 30) { this.link.cut(); return; } const q = away > 4; if (q !== this.quiet) { this.quiet = q; this.menu?.(q ? 'quiet' : 'back'); } if (t - (this.bt || 0) > 1.5) { this.bt = t; this.say('beat'); } if (!this.live) return; this.poll?.();
+    if (!this.up) return; const t = clock(), away = t - this.heardT; if (away > 30) { this.link.cut(); return; } const q = away > 4; if (q !== this.quiet) { this.quiet = q; this.menu?.(q ? 'quiet' : 'back'); } if (t - (this.bt || 0) > 1.5) { this.bt = t; const D = this.host && this.ctx.world?.day; if (D) this.say('beat', D.say()); else this.say('beat'); } if (!this.live) return; this.poll?.();
     if (t - this.mt > MINE) { this.mt = t; this._mine(); } if (this.host) { if (t - this.st > RATE) { this.st = t; this._show(); } if (this.ctx.waves?.phase === 'break' && t - this.wt > 1) { this.wt = t; this._wave(); } }
   }
   /** Host: all hostiles and trucks in one packet. */

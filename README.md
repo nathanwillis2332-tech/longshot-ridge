@@ -49,6 +49,10 @@ Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap
 
 The city's houses have real window frames, shutters, doors, shop fronts, balconies, cornices and chimneys, with worn edges and knocked-off corners; behind closed windows you look into deserted rooms, some with curtains, a few with a lamp (in Zombies it flickers). Nobody is ever in those: whoever shoots at you stands in a window without glass. Rubble, bricks, paper, leaves and weeds lie in the corners of city and desert town. The jungle river is clear at the bank and dark in the middle, with foam where rocks and posts stand in it.
 
+## Light
+
+The day goes on while you play. A Mission begins in the late afternoon (in the jungle after noon) and reaches dusk after a quarter of an hour; in Waves dusk falls with the tenth wave; in Zombies the moon moves, the clouds drift and the east turns pale before the end. Shadows, sky, haze and colours change with it, and every new run begins at the start again. Two players see the same time. Rooms get soft light from their windows and doors and dark corners, and a hole shot into a wall lets more in; towards dusk more lamps burn behind the closed windows of the city. On High and Medium on a computer dust and mist also show beams of light; phones and Low leave those out.
+
 In all modes you choose the difficulty (on Easy and Normal aim help is on, on Hard it is off), and behind Settings sound, aim help, blood, look and scope speed, camera shake and graphics. The choices are remembered. Play with a friend makes a link for a second player.
 
 ### With a friend

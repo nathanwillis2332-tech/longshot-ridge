@@ -6,14 +6,13 @@ import { shadowUniforms } from './chunks.js';
 import { heightAt } from './height.js';
 
 export const SHADOW_LAYER0 = 20; // cascade i also renders objects on layer 20+i (scatter shadow proxies)
-const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _f = new THREE.Vector3();
+const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _f = new THREE.Vector3(), _r = new THREE.Vector3();
 
 export class SunShadows {
   constructor(ctx) {
     this.ctx = ctx; const st = ctx.settings, n = this.n = st.shadowCascades; this.size = st.shadowSize;
     const r = ctx.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = true;
-    // light basis: fixed, so texel snapping is stable
-    this.zAxis = SUN_DIR.clone(); this.xAxis = new THREE.Vector3(0, 1, 0).cross(this.zAxis).normalize(); this.yAxis = this.zAxis.clone().cross(this.xAxis);
+    this.zAxis = new THREE.Vector3(); this.xAxis = new THREE.Vector3(); this.yAxis = new THREE.Vector3(); this.turn();
     this.lights = []; this.boxes = []; this.due = []; this.limited = [];
     for (let i = 0; i < n; i++) {
       const l = new THREE.DirectionalLight(0xffffff, i ? 0 : 1); l.castShadow = true; l.name = 'sun' + i; l.shadow.mapSize.set(this.size, this.size);
@@ -22,14 +21,17 @@ export class SunShadows {
       ctx.scene.add(l, l.target); this.lights.push(l); this.boxes.push({ x: 0, y: 0, z: 0, hx: 1, hy: 1, hz: 100 });
     }
   }
+  /** The sun has moved (day.js, in steps far too small to see): new light axes. */
+  turn() { this.zAxis.copy(SUN_DIR); this.xAxis.set(0, 1, 0).cross(this.zAxis).normalize(); this.yAxis.copy(this.zAxis).cross(this.xAxis); }
   /** Small things: cast only into the cascades up to `max`. */
   castUpTo(m, max) { this.limited.push([m, max]); }
   _gate(i) { if (this._gated === i || this._fitting) return; this._gated = i; for (const [m, k] of this.limited) m.castShadow = i <= k; }
   /** Fit cascade i to a light-space box given by world centre + half extents. */
   _fit(i, c, hx, hy, hz) {
-    if (this.due[i] === false) return; const l = this.lights[i], q = (v) => Math.pow(1.12, Math.ceil(Math.log(Math.max(v, 0.5)) / Math.log(1.12))); hx = q(hx); hy = q(hy);
+    if (this.due[i] === false) return; if (i) hz *= 1 - 0.28 * (this.ctx.world?.day?.k || 0); /* a low sun looks along the ground and would draw everything on its way: only as far as a shadow can still come from */ const l = this.lights[i], q = (v) => Math.pow(1.12, Math.ceil(Math.log(Math.max(v, 0.5)) / Math.log(1.12))); hx = q(hx); hy = q(hy);
     let x = c.dot(this.xAxis), y = c.dot(this.yAxis); const z = c.dot(this.zAxis), sx = 2 * hx / this.size, sy = 2 * hy / this.size;
-    x = Math.round(x / sx) * sx; y = Math.round(y / sy) * sy;
+    // whole texels, counted from a point near by: counted from the middle of the world, the grid would slide over the ground whenever the sun moves a little
+    _r.set(Math.round(c.x / 128) * 128, 0, Math.round(c.z / 128) * 128); const rx = _r.dot(this.xAxis), ry = _r.dot(this.yAxis); x = rx + Math.round((x - rx) / sx) * sx; y = ry + Math.round((y - ry) / sy) * sy;
     _p.copy(this.xAxis).multiplyScalar(x).addScaledVector(this.yAxis, y).addScaledVector(this.zAxis, z);
     l.target.position.copy(_p); l.position.copy(_p).addScaledVector(this.zAxis, hz); l.updateMatrixWorld(); l.target.updateMatrixWorld();
     const cam = l.shadow.camera; cam.left = -hx; cam.right = hx; cam.bottom = -hy; cam.top = hy; cam.near = 0; cam.far = 2 * hz; cam.updateProjectionMatrix();

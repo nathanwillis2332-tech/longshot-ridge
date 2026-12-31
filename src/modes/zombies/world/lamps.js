@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lampUniforms, LAMPS } from './lamplight.js';
-import { atmosUniforms, applyAtmos, ATMOS_GLSL, SUN_RADIANCE } from '../../../world/atmos.js';
+import { atmosUniforms, applyAtmos, ATMOS_GLSL } from '../../../world/atmos.js';
 import { roadZ, roadDist } from '../../../world/height.js';
 import { SITES } from '../../../world/layout.js';
 import { makeRng } from '../../../core/noise.js';
@@ -29,7 +29,7 @@ void main(){ if (vZ < 0.2) discard; float z = atmosViewZ(texture2D(tDepth, gl_Fr
 
 export function createLamps(ctx, world) {
   const rng = makeRng(4242), U = lampUniforms, list = []; let ready = false, t = 0, glow = null, group = null, sel = 0, headMat = null; const fires = [];
-  const base = { sun: null, sh: null }; let flash = 0, bolt = 6, seq = [];
+  let flash = 0, bolt = 6, seq = [];
   const out = { list, torch: true, torchK: 0, flash: () => flash, strike: () => { bolt = 0; }, update, preRender };
   function build() {
     ready = true; const S = ctx.solids, y = (x, z) => S?.floorAt?.(x, z, 1e9) ?? 0, far = (x, z, d) => list.every((l) => Math.hypot(l.x - x, l.z - z) > d);
@@ -60,7 +60,7 @@ export function createLamps(ctx, world) {
   function lightning(dt) {
     if ((bolt -= dt) <= 0) { bolt = 11 + rng() * 24; seq = []; let q = 0; const n = 1 + (rng() < 0.4 ? 1 : 0); /* never more than two strokes a second: easy on the eyes */ for (let i = 0; i < n; i++) { seq.push([q, 0.45 + rng() * 0.45]); q += 0.42 + rng() * 0.3; } seq.t = 0; const far = 0.7 + rng() * 3.4; ctx.audio?.play?.('thunder', { gain: 1.15 - far * 0.17, pitch: 0.82 + rng() * 0.3, delay: far }); }
     flash *= Math.exp(-dt * 9); if (seq.length) { seq.t += dt; while (seq.length && seq[0][0] <= seq.t) flash = Math.max(flash, seq.shift()[1]); } if (flash < 0.004) flash = 0;
-    const A = atmosUniforms; if (!base.sun) { base.sun = A.atSunCol.value.clone(); base.sh = A.atSH.value.map((v) => v.clone()); } A.atFlash.value = flash; A.atSunCol.value.copy(base.sun).multiplyScalar(1 + 4 * flash); A.atSH.value.forEach((v, i) => v.copy(base.sh[i]).multiplyScalar(1 + 5 * flash)); world.shadows.lights[0].intensity = SUN_RADIANCE * Math.PI * (1 + 4 * flash);
+    const A = atmosUniforms, D = world.day; A.atFlash.value = flash; A.atSunCol.value.copy(D.sun).multiplyScalar(1 + 4 * flash); A.atSH.value.forEach((v, i) => v.copy(D.sh[i]).multiplyScalar(1 + 5 * flash)); world.shadows.lights[0].intensity = D.look.radiance * Math.PI * (1 + 4 * flash);
   }
   /** Just before drawing: the nearest lamps to the eye (or to what the scope looks at) into the uniforms, and the torch. */
   function preRender(cam) {

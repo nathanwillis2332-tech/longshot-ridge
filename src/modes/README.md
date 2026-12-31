@@ -35,6 +35,8 @@ A mode is a folder with three files that every mode has, and whatever else only 
 | `difficulty`, `starts`, `start`, `choices` | instead of the standard ones in `core/settings.js`; `choices` are further things to choose, kept on the device |
 | `arms`, `spots` | changed numbers of guns and rounds (`core/ammo.js`), where guns lie about in the desert |
 | `look` | light, sky, air, ground, walls, dust, blood: read by `world/`, `fx/`, `sites/`, `city/`, `jungle/`. `look.rooms` = the rooms behind the city's closed windows (`city/rooms.js`): `share` of them with a lamp, `lamp` how bright, `flicker` 1 = none burns steadily, `day` how much daylight they get |
+| `day` | how the time of day passes: `{ minutes }` from start to dusk by playing time, or `{ waves }`: the day ends with this wave. Without it the light stands still (`world/day.js`) |
+| `look.day` | light and sky of its own at several moments of the day, in the words of `world/daylight.js` (Zombies: the night). `look.exposure(settings)` is multiplied with its `expo`, `look.roomTint` colours the baked light in rooms |
 | `people` | bodies of its own (`human/outfits/scans.js`) |
 | `sounds`, `air`, `voices.js` | loudness table, what is always in the air, sounds of its own (listed in `modes/voices.js`, because the sound worker loads them too) |
 | `sites` | `litter` how much lies about on the ground (1), `hollow` city houses, `lamps`, `deserted` town, what does not break (`solid`), walls that break its own way (`Ruins`) |

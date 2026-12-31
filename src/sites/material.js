@@ -45,7 +45,7 @@ export function siteDepthMaterial(ctx, H = null) { if (OWN) return OWN.depth(SWA
 
 export function siteMaterial(ctx, T, H = null) {
   const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; if (CITY) { Object.assign(U, kitUniforms); if (roomUniforms.tRooms.value) { Object.assign(U, roomUniforms); m.defines = { ...m.defines, SITE_ROOMS: 1 }; } if (H) { H.uCut ||= cutUniforms().uCut; H.uCuts ||= { value: 0 }; m.userData.cut = H; m.defines = { ...m.defines, SITE_CUT: 1 }; } } const lean = low || ctx.settings.phone; if (low) m.defines = { ...m.defines, SITE_LOW: 1 }; if (lean && !OWN) m.defines = { ...m.defines, SITE_LEAN: 1 }; if (CITY) m.defines = { ...m.defines, SITE_CITY: 1 }; if (JUNGLE) m.defines = { ...m.defines, SITE_JUNGLE: 1 };
-  m.customProgramCacheKey = () => (OWN?.key || 'site20') + (low ? 'L' : lean && !OWN ? 'P' : '') + (H ? 'H' : ''); if (H && OWN) { m.side = THREE.DoubleSide; m.defines = { ...m.defines, SITE_HOLE: 1 }; } else if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
+  m.customProgramCacheKey = () => (OWN?.key || 'site21') + (low ? 'L' : lean && !OWN ? 'P' : '') + (H ? 'H' : ''); if (H && OWN) { m.side = THREE.DoubleSide; m.defines = { ...m.defines, SITE_HOLE: 1 }; } else if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U, (OWN && H) || {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + (CITY ? HIDE_DECL : '') + (OWN && H ? OWN.hole.vert : '') + 'flat varying int vLay; varying vec3 vLp, vLn, vTint; varying vec2 vSuv; varying vec3 vMk;\n#ifdef USE_INSTANCING\nflat varying mat3 vIm;\n#endif')
       .replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vLay = int(aMat.x + 0.5); vLp = position; vLn = normal; vTint = aTint.rgb * 2.0; vSuv = uv; vMk = aMat.yzw / 255.0;' + (CITY ? HIDE : '') + (OWN && H ? OWN.hole.fall : '') + '\n#ifdef USE_INSTANCING\nvIm = mat3(instanceMatrix);\n#endif');
@@ -100,6 +100,12 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
         float ru = ruinAt(vLp); if (ru < 1.0) discard; float rn = siV(vLp * 9.0) * 0.5; Mk.x = max(Mk.x, 1.0 - smoothstep(1.03, 1.30, ru - rn * 0.45)); float soot = 1.0 - smoothstep(1.0, 1.9, ru - rn * 0.5);
       #endif`}
       float h = a.c.a, ao = clamp(vMk.z, 0.0, 1.0);
+      #ifdef SITE_HOLES
+        if (ao < 0.8) { float E = 0.0; for (int i = 0; i < ${HOLES}; i++) { if (i >= uHoles) break; highp vec4 A = uHole[i * 2]; highp vec3 q = A.xyz - vLp; float d2 = dot(q, q), d = sqrt(d2) + 1e-3, S = 2.4 * A.w * A.w; E += S * (max(dot(q, n), 0.0) * abs(dot(q, uHole[i * 2 + 1].xyz)) / (d2 * (3.14 * d2 + S)) + 0.05 / (d2 + 3.0)); } ao = sqrt(ao * ao + min(E, 0.6)); } // light falls in through what was shot open
+      #endif
+      #ifdef SITE_HOLE
+        if (ao < 0.8) { float E = 0.0; for (int i = 0; i < 6; i++) { highp vec4 A = uGap[i]; if (A.w <= 0.0) break; highp vec3 q = A.xyz - vLp; float d2 = dot(q, q) + 0.05, d = sqrt(d2); E += A.w * (max(dot(q, n), 0.0) / (d * (4.2 * d2 + A.w)) + 0.05 / (d2 + 3.0)); } ao = sqrt(ao * ao + min(E, 0.6)); ao = mix(ao, 0.9, uFall); }
+      #endif
       ${OWN ? 'float gl = 0.0; ' : `float gl = 0.0, wst = 0.0, wfo = 0.0, wlo = 0.5;
       float h0 = a.c.a;
       #ifndef USE_INSTANCING
@@ -151,8 +157,12 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
       #ifdef USE_INSTANCING
       N = vIm * N;
       #endif
-      siN = normalize(normalMatrix * N); siR = rough; siM = metal; siAO = ao * mix(0.80, 1.0, smoothstep(0.1, 0.5, h)); }`)
+      siN = normalize(normalMatrix * N); siR = rough;
+      #ifndef USE_INSTANCING
+      lrUp = inn ? -1.0 : max(vLp.y, 0.0);
+      #endif
+      siM = metal; siAO = ao * mix(0.80, 1.0, smoothstep(0.1, 0.5, h)); }`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = siR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = siM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += siGlow;').replace('#include <normal_fragment_maps>', 'normal = siN;')
-    .replace('#include <aomap_fragment>', 'float siE = 0.34 + 0.66 * siAO, siI = 1.0 - smoothstep(0.12, 0.74, siAO); vec3 siO = vec3(siE); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, atSH[0] * vec3(1.10, 0.99, 0.87) * diffuseColor.rgb * (0.86 + 0.14 * dot(normalize(vLn), vec3(0.0, 1.0, 0.0))), 0.85 * siI); reflectedLight.indirectDiffuse *= 1.0 + 0.35 * siI; reflectedLight.indirectDiffuse *= siO; reflectedLight.indirectSpecular *= siAO * siAO; reflectedLight.directSpecular *= smoothstep(0.0, 0.4, siAO);'); };
+    .replace('#include <aomap_fragment>', /* baked light: outside how open the sky is, in rooms the light of the windows as Cycles or sites/roomlight.js found it (stored so that dark places get most of the steps) */ 'float siL = mix(siAO * siAO, siAO, smoothstep(0.4, 0.9, siAO)), siI = max(1.0 - smoothstep(0.40, 0.88, siAO), vLrIn); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse * (0.34 + 0.66 * siL), mix(vec3(dot(atSH[0], vec3(0.33))), atSH[0], 0.6) * ' + (mode.look.roomTint || 'vec3(1.10, 0.99, 0.87)') + ' * diffuseColor.rgb * (min(0.12 + 1.0 * siAO + 2.5 * siAO * siAO, 1.7) * mix(1.0, atRoom.w, vLrIn)), siI); reflectedLight.indirectSpecular *= siAO * siAO; reflectedLight.directSpecular *= smoothstep(0.0, 0.4, siAO);\n#if defined( LR_RICH ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n if ((vLay & 15) == 8 && (vLay >> 6) == 0) { float bk = dot(-nonPerturbedNormal, (viewMatrix * vec4(atSunDir, 0.0)).xyz); if (bk > 0.0) reflectedLight.directDiffuse += atSunCol * diffuseColor.rgb * (0.42 * bk * lrSunShadow(vLrWp + atSunDir * 0.35, atSunDir)); } // awnings, curtains and washing glow in their own colour with the sun behind them\n#endif\n'); };
   return m;
 }

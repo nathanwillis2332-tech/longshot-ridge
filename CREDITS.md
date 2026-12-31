@@ -32,7 +32,7 @@ CC0 means public domain: free for any use, no credit required. Credit is given a
 | Painted Metal Shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni | shop shutters | https://polyhaven.com/a/painted_metal_shutter |
 | Square Cobblestone | Sơn Nguyễn | old streets | https://polyhaven.com/a/square_cobblestone |
 | House details, rooms behind the windows, litter (`city/kit.dat`, `city/rooms_*.webp`, `sites/litter.dat`) | own work, modelled in Blender | fronts, windows and ground of the city and the desert town | `tools/blender/city` |
-| Scythian Tombs (Pure Sky) | Jarod Guest, Sergej Majboroda | the sky over the city | https://polyhaven.com/a/scythian_tombs_puresky |
+| Scythian Tombs (Pure Sky) | Jarod Guest, Sergej Majboroda | the sky over the city, its sun taken out | https://polyhaven.com/a/scythian_tombs_puresky |
 
 ### Jungle map
 
@@ -60,7 +60,7 @@ CC0 means public domain: free for any use, no credit required. Credit is given a
 | Bamboo Wall | Amal Kumar | bamboo walls | https://polyhaven.com/a/bamboo_wall |
 | Wooden Rough Planks | Rob Tuytel | timber walls | https://polyhaven.com/a/wooden_rough_planks |
 | White Sandstone Blocks 02 | Rob Tuytel | the temple | https://polyhaven.com/a/white_sandstone_blocks_02 |
-| Kloofendal 48d Partly Cloudy (Pure Sky) | Greg Zaal, Jarod Guest | the sky over the jungle | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| Kloofendal 48d Partly Cloudy (Pure Sky) | Greg Zaal, Jarod Guest | the sky over the jungle, its sun taken out | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 
 ## Characters and animals
 
