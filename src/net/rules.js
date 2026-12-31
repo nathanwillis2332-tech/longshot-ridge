@@ -32,24 +32,25 @@ const both = (w, bag = bagOf(w)) => ({
   k: { is: [one(['launch', 'lob', 'throwFrag']), place, speed3, flag, num(0, 4)], per: 6, more: 24 },
   x: { is: [place, word(w.ammo), num(0.1, 4), or0(way), int(0, 3), int(-1, 40)], per: 8, more: 40 },
   up: { is: [flag], per: 5, more: 30 }, thx: { is: [], per: 0.5, more: 4 }, am: { is: [word(w.guns), int(1, 400)], per: 1.5, more: 4 }, back: { is: [word(w.guns), int(1, 400)], per: 1.5, more: 4 },
-  sp: { is: [int(0, 255)], per: 1.5, more: 5 }, sh: { is: [int(0, 255)], per: 4, more: 12 }, my: { is: [num(0, 1e8), int(0, 1e5), int(0, 1e5), int(0, 1e6), int(0, 1e6), int(0, 1e4)], per: 3, more: 20 },
+  bk: { is: [int(0, 1e5)], per: 6, more: 60 }, sp: { is: [int(0, 255)], per: 1.5, more: 5 }, sh: { is: [int(0, 255)], per: 4, more: 12 }, my: { is: [num(0, 1e8), int(0, 1e5), int(0, 1e5), int(0, 1e6), int(0, 1e6), int(0, 1e4)], per: 3, more: 20 },
 });
 const hit = (w) => [int(0, 255), word(w.ammo), num(1, 2000), num(0, 1e6), unit, one(['head', 'torso', 'arm', 'leg']), text(16), place, num(0, 80)];
 /** What the host listens to: the guest. There is no "h" (he hurts me), "over", "again", "skip" and "c" (a house falls): those are the host's alone. "ask" is a wish the host's player sees. */
 export const fromGuest = (w, bag = bagOf(w)) => ({
-  ...both(w), f: { is: hit(w), per: 70, more: 320 }, ask: { is: [one(['again', 'skip'])], per: 0.5, more: 4 }, br: { is: [place], per: 3, more: 12 },
+  ...both(w), f: { is: hit(w), per: 70, more: 320 }, ask: { is: [one(['again', 'skip'])], per: 0.5, more: 4 }, need: { is: [], per: 0.3, more: 3 }, br: { is: [place], per: 3, more: 12 },
   t: { is: [int(0, 40), (o) => typeof o === 'object' && o !== null && Object.keys(o).every((k) => ['tag', 'surf', 'bone', 'bn', 'ex'].includes(k)) && text(16)(o.tag) && text(12)(o.surf) && int(0, 80)(o.bone) && text(24)(o.bn), place, way, place, way, text(20), word(w.ammo), num(1, 2000), flag, way], per: 90, more: 420 },
   ...(w.kinds && { g: { is: [int(0, 255), num(1, 400), way], per: 10, more: 40 }, o: { is: [], per: 2, more: 6 }, H: { is: [flag], per: 2, more: 8 }, G: { is: [num(0, 6), flag, int(-1, 255)], per: 1, more: 4 }, Q: { is: [int(1, 1e6), word(w.drops)], per: 2, more: 10 } }),
 });
 /** What the guest listens to: the host. */
 export const fromHost = (w) => {
-  const bag = bagOf(w), id = int(0, 255), C = num(-FAR, FAR), base = {
+  const bag = bagOf(w), id = int(0, 255), C = num(-FAR, FAR), list = (n, f) => (v) => Array.isArray(v) && v.length <= n && v.every(f), base = {
+    '=': { is: [(o) => typeof o === 'object' && o !== null && int(0, 1e6)(o.g) && num(-1e12, 1e12)(o.t) && int(1, 1e4)(o.n) && one(['fight', 'break', 'done'])(o.phase) && num(-5, 1e4)(o.left) && list(256, id)(o.men) && list(64, (k) => row(4, int(-1, 255))(k))(o.trucks) && list(400, (v) => text(24)(v) || int(0, 1e5)(v))(o.houses) && list(200, int(0, 1e4))(o.crates) && list(300, int(0, 1e5))(o.broken) && (o.drops === undefined || (!!w.drops && list(40, (d) => Array.isArray(d) && d.length === 5 && int(1, 1e6)(d[0]) && word(w.drops)(d[1]) && d.slice(2).every(C))(o.drops)))], per: 1, more: 8 },
     ...both(w), beat: { is: [num(0, 1)], opt: 1, per: 2, more: 60 },   // the host's says what time of day it is (world/day.js)
     h: { is: [(o) => bag(o) && num(0, 1e4)(o.amount)], per: 30, more: 200 }, over: { is: [], per: 1, more: 4 }, c: { is: [(v) => text(24)(v) || int(0, 1e5)(v)], per: 6, more: 40 },
     W: { is: [(o) => plain(o) && int(1, 1e4)(o.n) && one(['fight', 'break', 'done'])(o.phase) && num(-5, 1e4)(o.t)], per: 6, more: 40 }, q: { is: [id, maybe(text(24))], per: 80, more: 900 },
     e: { is: [one(['mortar:call', 'mortar:fired', 'mortar:silenced', 'enemy:scream', 'enemy:spitter', 'night:on', 'night:won']), int(-1, 255)], per: 6, more: 30 }, T: { is: [int(0, 40), one(['explode', 'ignite', 'popTyre', 'disable', '_engineOut', '_shatter', '_cookOff']), (v) => Array.isArray(v) && v.length <= 2, int(0, 2)], opt: 1, also: (m) => TRUCK[m[2]](m[3]), per: 60, more: 300 },
   }, act = { is: [id, word(w.acts), bag], per: 160, more: 1500 };
-  const head = (o) => typeof o === 'object' && o !== null && int(1, 1e4)(o.n) && text(24)(o.why) && text(12)(o.diff) && Array.isArray(o.men) && o.men.length <= 256;
+  const head = (o) => typeof o === 'object' && o !== null && maybe(int(0, 1e6))(o.g) && int(1, 1e4)(o.n) && text(24)(o.why) && text(12)(o.diff) && Array.isArray(o.men) && o.men.length <= 256;
   if (!w.kinds) return {
     ...base, p: act, R: { is: [(o) => head(o) && o.men.every((m) => Array.isArray(m) && m.length === 9 && id(m[0]) && word(w.guns)(m[1]) && (m[2] === 0 || word(w.trades)(m[2])) && int(-1, 40)(m[3]) && int(-1, 15)(m[4]) && m.slice(5).every(C))], per: 2, more: 10 },
     d: { is: [id, text(16), bag, place, C, int(0, 2)], per: 40, more: 200 }, n: { is: [id, bag, maybe(bag)], opt: 1, per: 30, more: 100 }, u: { is: [id], per: 30, more: 100 }, s: { is: [id, place, unit, int(0, Object.keys(w.ammo).length - 1), flag, flag, num(0, 1e4)], per: 160, more: 1200 }, F: { is: [int(0, 400)], per: 1, more: 6 }, w: { is: [place], per: 5, more: 30 },
@@ -67,17 +68,25 @@ export class Tap { constructor(per, more, t = 0) { this.per = per; this.more = m
 /** The door of one machine: text(raw) gives the message or null, bytes(buffer) true or false. What is turned away is counted in `no` (kind or reason: how often). */
 export class Gate {
   /** rules: fromGuest(...) or fromHost(...). host: this machine is the host, so the other side is not trusted at all. */
-  constructor(rules, { host = false, now = () => performance.now() / 1000 } = {}) { this.rules = rules; this.host = host; this.now = now; const t = now(); this.longest = host ? 2000 : 60000; this.taps = new Map(); this.all = new Tap(host ? 260 : 900, host ? 1600 : 6000, t); this.pos = new Tap(40, 160, t); this.no = {}; this.sum = 0; this.wild = new Tap(host ? 60 : 1e9, host ? 3000 : 1e9, t); this.flood = false; }
+  constructor(rules, { host = false, now = () => performance.now() / 1000 } = {}) { this.rules = rules; this.host = host; this.now = now; const t = now(); this.longest = host ? 2000 : 60000; this.most = host ? 30000 : 120000; this.taps = new Map(); this.all = new Tap(host ? 260 : 900, host ? 1600 : 6000, t); this.pos = new Tap(40, 160, t); this.no = {}; this.sum = 0; this.wild = new Tap(host ? 60 : 1e9, host ? 3000 : 1e9, t); this.flood = false; }
   refuse(why) { this.no[why] = (this.no[why] || 0) + 1; this.sum++; if (!this.wild.take(this.now())) this.flood = true; return null; }
   text(raw) {
-    const t = this.now(); if (typeof raw !== 'string' || raw.length > this.longest) return this.refuse('size'); if (!this.all.take(t)) return this.refuse('rate'); let m; try { m = JSON.parse(raw); } catch { return this.refuse('text'); }
-    if (!Array.isArray(m) || typeof m[0] !== 'string' || !Object.hasOwn(this.rules, m[0])) return this.refuse('kind'); const k = m[0], r = this.rules[k], n = m.length - 1; if (n > r.is.length || n < r.is.length - (r.opt || 0)) return this.refuse(k);
+    const t = this.now(); if (typeof raw !== 'string' || raw.length > this.most) return this.refuse('size'); if (raw.length > this.longest && !raw.startsWith('["+",')) return this.refuse('size'); if (!this.all.take(t, this.host ? Math.ceil(raw.length / 1000) : 1)) return this.refuse('rate'); let m; try { m = JSON.parse(raw); } catch { return this.refuse('text'); } if (!Array.isArray(m)) return this.refuse('kind'); return m[0] === '+' ? this._bundle(m, t, raw.length) : this._one(m, t);
+  }
+  /** Several at once (net/flow.js, Mail): each one is looked at by itself, and what is wrong is left out. */
+  _bundle(m, t, size) {
+    if (m.length > 340 || !num(0, 1e14)(m[1]) || !num(-1e14, 1e14)(m[2])) return this.refuse('bundle'); const o = [m[0], m[1], m[2]]; let n = 0, packs = 0; for (let i = 3; i < m.length; i++) {
+      const v = m[i]; if (typeof v === 'number') { if (num(0, 60000)(v)) o.push(v); else this.refuse('bundle'); } else if (typeof v === 'string') { if (++packs === 1 && v.length <= 16004) o.push(v); else this.refuse('size'); } else if (!Array.isArray(v)) this.refuse('kind'); else if (++n > 1 && !this.all.take(t)) this.refuse('rate'); else if (size > this.longest && JSON.stringify(v).length > this.longest) this.refuse('size'); else { const q = this._one(v, t); if (q) o.push(q); }
+    } return o;
+  }
+  _one(m, t) {
+    if (typeof m[0] !== 'string' || !Object.hasOwn(this.rules, m[0])) return this.refuse('kind'); const k = m[0], r = this.rules[k], n = m.length - 1; if (n > r.is.length || n < r.is.length - (r.opt || 0)) return this.refuse(k);
     for (let i = 0; i < n; i++) if (!r.is[i](m[i + 1])) return this.refuse(k); if (r.also && !r.also(m)) return this.refuse(k); let tap = this.taps.get(k); if (!tap) this.taps.set(k, (tap = new Tap(r.per, r.more, t))); return tap.take(t) ? m : this.refuse('rate');
   }
-  /** Positions: the guest sends one of a fixed length, the host a list whose length must fit what it says of itself (man, truck: numbers per entry). */
+  /** Positions: the guest sends one of a fixed length, the host a list whose length must fit what it says of itself (man, truck: numbers per entry), with his own place behind it. */
   bytes(b, man = 13, truck = 13) {
     if (!(b instanceof ArrayBuffer) || b.byteLength % 2 || b.byteLength < 12 || b.byteLength > 12000) return this.refuse('size') || false; if (!this.pos.take(this.now())) return this.refuse('rate') || false; const a = new Int16Array(b);
-    if (a[0] === 2) return a.length === 20 && a[11] >= 0 && a[11] < 4 && a[13] >= 0 && a[13] < 6 && a[14] >= 0 && a[14] < 11 && a[15] >= 0 && a[15] <= 1000 && a[16] >= 0 && a[16] <= 2 ? true : this.refuse('place') || false;
-    if (a[0] !== 1 || this.host) return this.refuse('place') || false; return a[2] >= 0 && a[3] >= 0 && a.length === 6 + a[2] * man + a[3] * truck ? true : this.refuse('place') || false;
+    const own = (o) => a.length === o + 20 && a[o] === 2 && a[o + 11] >= 0 && a[o + 11] < 4 && a[o + 13] >= 0 && a[o + 13] < 6 && a[o + 14] >= 0 && a[o + 14] < 11 && a[o + 15] >= 0 && a[o + 15] <= 1000 && a[o + 16] >= 0 && a[o + 16] <= 2; if (a[0] === 2) return own(0) || this.refuse('place') || false;
+    if (a[0] !== 1 || this.host) return this.refuse('place') || false; const all = 6 + a[2] * man + a[3] * truck; return a[2] >= 0 && a[3] >= 0 && (a.length === all || own(all)) ? true : this.refuse('place') || false;
   }
 }

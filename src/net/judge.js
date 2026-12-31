@@ -4,7 +4,7 @@ import { AMMO, WEAPONS } from '../core/ammo.js';
 import { step, STEP } from '../combat/ballistics.js';
 import { T } from '../combat/tuning.js';
 import { Tap } from './rules.js';
-const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), GAP = 5, flat = {};
+const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), GAP = 5, SEEN = 48, flat = {};
 /** Speed, time and fall of a round after so many metres of level flight, every 5 m. */
 export function flight(id) {
   if (flat[id]) return flat[id]; const a = AMMO[id], b = { x: 0, y: 0, z: 0, vx: a.v, vy: 0, vz: 0, t: 0 }, F = { v: [a.v], t: [0], y: [0] }; let at = GAP; for (let i = 0; i < 5 / STEP; i++) { step(b, STEP, 0, 0, a.bc || 0.3); if (b.x >= at) { at += GAP; F.v.push(Math.hypot(b.vx, b.vy)); F.t.push(b.t); F.y.push(-b.y); } if (Math.hypot(b.vx, b.vy) < 60) break; } return (flat[id] = F);
@@ -37,17 +37,17 @@ export class Judge {
   hold(id, t) { this.gun = id; this.guns.set(id, t); }
   has(id, t) { return id === this.gun || t - (this.guns.get(id) ?? -99) < 2.5; }
   /** Beside him, or where he was a moment ago (the last 24 places, a second and a half): places and shots do not come by the same way. */
-  close(q, r) { return this.path.some((p) => Math.hypot(q[0] - p[0], q[2] - p[2]) < r && Math.abs(q[1] - p[1]) < r + 1.5); }
+  close(q, r, t = this.pt) { const gap = t - this.pt; if (gap > 0.25) r += Math.min(4, gap) * T.sprint * 1.12 * this.run; /* nothing was heard of his steps for a moment: he may have come so far */ return this.path.some((p) => Math.hypot(q[0] - p[0], q[2] - p[2]) < r && Math.abs(q[1] - p[1]) < r + 1.5); }
   // ------------------------------------------------------------------ what he fires
   /** One round leaves his gun. Gives back its speed, or null. */
   shot(pos, dir, speed, ammo, gun, t) {
-    const W = WEAPONS[gun], a = AMMO[ammo]; if (!W || W.ammo !== ammo || W.cls === 'launcher' || W.cls === 'gl') return this.refuse('gun'); if (!this.has(gun, t)) return this.refuse('hands'); if (!this.close(pos, 4.5)) return this.refuse('muzzle');
+    const W = WEAPONS[gun], a = AMMO[ammo]; if (!W || W.ammo !== ammo || W.cls === 'launcher' || W.cls === 'gl') return this.refuse('gun'); if (!this.has(gun, t)) return this.refuse('hands'); if (!this.close(pos, 4.5, t)) return this.refuse('muzzle');
     const n = W.pellets || 1, per = (W.rpm ? W.rpm / 60 : 1 / (W.cycle || 1)) * 1.2 * n; if (!this.tap('s' + gun, per, per * 2.5 + 2 * n, t)) return this.refuse('trigger');
     this.shots.push({ t, pos, dir, ammo, n: 0, on: new Map() }); if (this.shots.length > 260) this.shots.shift(); return Math.min(a.v * 1.06, Math.max(a.v * 0.9, speed || a.v));
   }
   /** A rocket, a 40 mm round or a hand grenade. */
   launch(n, pos, v, cooked, t) {
-    const L = THROWN[n]; if (L.gun && !this.has(L.gun, t)) return this.refuse('hands'); if (!this.close(pos, 4.5)) return this.refuse('muzzle'); const s = Math.hypot(...v); if (L.gun ? Math.abs(s - 1) > 0.05 : s > L.v) return this.refuse('throw'); if (!this.tap(n, L.per, L.more, t)) return this.refuse('trigger');
+    const L = THROWN[n]; if (L.gun && !this.has(L.gun, t)) return this.refuse('hands'); if (!this.close(pos, 4.5, t)) return this.refuse('muzzle'); const s = Math.hypot(...v); if (L.gun ? Math.abs(s - 1) > 0.05 : s > L.v) return this.refuse('throw'); if (!this.tap(n, L.per, L.more, t)) return this.refuse('trigger');
     this.thrown.push({ t, n, pos, cooked: Math.min(AMMO.frag.fuse, cooked) }); if (this.thrown.length > 40) this.thrown.shift(); return true;
   }
   /** Something of his goes up: only what he has launched, once, and no farther than it can have come. */
@@ -66,16 +66,16 @@ export class Judge {
   }
   // ------------------------------------------------------------------ whom he hits
   /** Where the host has shown this man: kept for a moment, because the guest sees him a little later. low: a head is not under this height. */
-  seen(id, x, y, z, low, t) { let L = this.trace.get(id); if (!L) this.trace.set(id, (L = { a: new Float32Array(20 * 5).fill(-1e9), i: 0 })); L.a.set([x, y, z, low, t], L.i * 5); L.i = (L.i + 1) % 20; }
-  /** Was he there a moment ago? r: how far beside him, seat: on a truck. Gives back {low} or null. */
-  there(id, q, r, t) { const L = this.trace.get(id); if (!L) return null; let low = 1e9, any = false; for (let i = 0; i < 20; i++) { const o = i * 5, a = L.a; if (t - a[o + 4] > 1.7) continue; const dy = q[1] - a[o + 1]; if (Math.hypot(q[0] - a[o], q[2] - a[o + 2]) > r || dy < -0.8 || dy > 2.9 * Math.max(1, r / 1.5)) continue; any = true; low = Math.min(low, a[o + 1] + a[o + 3]); } return any ? { low } : null; }
+  seen(id, x, y, z, low, t) { let L = this.trace.get(id); if (!L) this.trace.set(id, (L = { a: new Float64Array(SEEN * 5).fill(-1e9), i: 0 })); L.a.set([x, y, z, low, t], L.i * 5); L.i = (L.i + 1) % SEEN; }
+  /** Was he there a moment ago? r: how far beside him. view: which moment the guest was looking at, as he says (not older than 4 s, never later than now); then only the places around that moment count. Gives back {low} or null. */
+  there(id, q, r, t, view = 0) { const L = this.trace.get(id); if (!L) return null; let low = 1e9, any = false; const known = view > t - 4 && view <= t + 0.3; for (let i = 0; i < SEEN; i++) { const o = i * 5, a = L.a; if (known ? Math.abs(a[o + 4] - view) > 0.35 : t - a[o + 4] > 1.7) continue; const dy = q[1] - a[o + 1]; if (Math.hypot(q[0] - a[o], q[2] - a[o + 2]) > r || dy < -0.8 || dy > 2.9 * Math.max(1, r / 1.5)) continue; any = true; low = Math.min(low, a[o + 1] + a[o + 3]); } return any ? { low } : null; }
   /** A round of his has struck man `id` at `point`. Gives back { speed, part, energy, dist } as the host works it out, or null. */
-  hit(id, ammo, speed, part, point, t, r = 1.5) {
-    const at = this.there(id, point, r, t); if (!at) return this.refuse('target'); const P = this.passed(point, ammo, t); if (!P) return this.refuse('shot'); const s = P.s, k = s.on.get(id) || 0; if (s.n >= 5 || k >= 2) return this.refuse('twice'); s.n++; s.on.set(id, k + 1); this.struck.set(id, t);
+  hit(id, ammo, speed, part, point, t, r = 1.5, view = 0) {
+    const at = this.there(id, point, r, t, view); if (!at) return this.refuse('target'); const P = this.passed(point, ammo, t); if (!P) return this.refuse('shot'); const s = P.s, k = s.on.get(id) || 0; if (s.n >= 5 || k >= 2) return this.refuse('twice'); s.n++; s.on.set(id, k + 1); this.struck.set(id, t);
     const v = Math.min(speed, P.v * 1.04); return { speed: v, energy: 0.5 * AMMO[ammo].mass * v * v, part: part === 'head' && point[1] < at.low ? 'torso' : part, dist: P.d };
   }
   /** A 40 mm round that has not armed yet: a hard knock, close by. */
-  dud(id, point, t) { const i = this.thrown.findIndex((q) => q.n === 'lob' && t - q.t < 2 && len(q.pos, point) < (AMMO['40mm'].arm || 14) + 2); if (i < 0 || !this.there(id, point, 1.5, t)) return this.refuse('shot'); this.thrown.splice(i, 1); return { speed: 80, energy: 700, part: 'torso', dist: 0 }; }
+  dud(id, point, t, view = 0) { const i = this.thrown.findIndex((q) => q.n === 'lob' && t - q.t < 2 && len(q.pos, point) < (AMMO['40mm'].arm || 14) + 2); if (i < 0 || !this.there(id, point, 1.5, t, view)) return this.refuse('shot'); this.thrown.splice(i, 1); return { speed: 80, energy: 700, part: 'torso', dist: 0 }; }
   /** A splinter of one of the last explosions. */
   splinter(point, t) { const b = this.booms.find((q) => t - q.t < 2.5 && q.n < 70 && len(q.pos, point) < q.R * 1.6 + 4); if (!b) return this.refuse('blast'); b.n++; return true; }
   /** Something that burns or bursts beside this place because of a shot or an explosion of the last seconds. */
