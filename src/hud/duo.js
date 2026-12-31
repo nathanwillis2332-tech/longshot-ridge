@@ -11,7 +11,7 @@ const CSS = `
 #ui .duo button{font:inherit;color:inherit;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.42);border-radius:99px;min-height:44px;padding:0 1.35em;cursor:pointer;touch-action:manipulation;white-space:nowrap}#ui .duo button.main{background:#f6f7f8;color:#14161a;border-color:#f6f7f8}#ui .duo button.plain{background:none;border-color:transparent;padding:0 .4em;opacity:.8}
 #ui .duo p.what{color:rgba(246,247,248,.86);font-size:.88em;line-height:1.35}#ui .duo p small{font-size:.88em;color:rgba(246,247,248,.72);margin-left:.7em;white-space:nowrap}#ui .duo .code{font-size:clamp(21px,4.4vh,34px);line-height:1.1;letter-spacing:.12em;white-space:nowrap;color:#bfe6ff;-webkit-user-select:text;user-select:text;margin-right:.3em}#ui .duo input{font:inherit;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(12,14,17,.55);border:1px solid rgba(255,255,255,.5);border-radius:99px;min-height:44px;box-sizing:border-box;width:13.5em;padding:0 1.1em;font-size:max(16px,1em)}
 #ui .duomsg{position:absolute;left:50%;top:31%;transform:translateX(-50%);z-index:5;font-family:${FONT};text-transform:none;letter-spacing:.05em;font-size:clamp(14px,2.3vh,21px);color:#fff;background:rgba(12,14,17,.72);border-radius:8px;padding:.7em 1.2em;text-align:center;display:none;max-width:80vw;box-sizing:border-box}
-@media (max-height:520px){#ui .duo p.what.long{display:none}}
+@media (max-height:520px){#ui .duo p.what.long{display:none}}@media (orientation:portrait){#ui .duo p small{display:block;margin-left:0}}
 #ui.sheeted .duomsg{display:none!important}
 `;
 /** What went wrong, for the player. */
@@ -76,7 +76,7 @@ export class DuoMenu {
     else if (S === 'ready') { p('Send your friend the link, or read out this code', 'wait'); code(); send(); p('It opens on every phone and computer. With the code: tap "I have a code" in any of the three games. Change mode or map whenever you like, your friend comes along.', 'what long'); }
     else if (S === 'wait') p(door.room?.in ? 'Your friend is reconnecting' : 'Reconnecting', 'wait'); else if (S === 'lost') { p(H ? 'Your friend is still reconnecting. The place is kept for two minutes' : 'Reconnecting. The game waits', 'wait'); if (H) { send(); this.btn('New link', () => this.fresh()); } }
     else if (S === 'left') { p('Your friend has left the game', 'bad'); if (H) { code(); send(); } else this.btn('Try again', () => jump(location.href, true), 'main'); }
-    else { p(D?.live ? 'Playing with your friend' : D?.hisIn ? 'Your friend is ready. Tap to begin' : 'Your friend is here. Tap to begin', 'good', how); p('Together: kneel beside your friend to help him up, hand him ammunition, mark enemies for him. Points, kills and the goal count for both.' + (H ? ' Your friend comes along when you change mode or map.' : ''), 'what'); }
+    else { p(D?.live ? 'Playing with your friend' : D?.hisIn ? 'Your friend is ready. Tap to begin' : 'Your friend is here. Tap to begin', 'good', how); p('Together: kneel beside your friend to help him up, hand him ammunition, mark enemies for him. Points, kills and the goal count for both.', 'what'); if (H) p('Your friend comes along when you change mode or map.', 'what long'); }
     alone();
   }
 }
