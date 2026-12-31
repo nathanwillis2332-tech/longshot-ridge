@@ -1,22 +1,21 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, 01:52 (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, morning (New York).
 
 ## In one minute
 
-- The three live games are still the versions from before this work: Mission 25 (`main` of this repository), Waves 13 (`main` of `longshot-ridge-waves`), Dead Waves 13 (branch `zombies` of `longshot-ridge-waves`).
-- This repository now holds all three as modes of one game. That is pull request 1 (`modes` into `main`). It waits for the owner. **Nobody but the owner merges into `main`, pushes to `main` or changes Vercel.**
-- The upgrades (phases 0 to 6, a look pass, two players) went from `next` into `modes` with pull request 2, merged by the owner on 31 December, 2:24 am (82f0077). Up to four players came after that: pull request 3, `next` into `modes`. **Pull request 1 without 3 would put two players live, not four.**
+- **All three live sites run this repository since 31 December, 8:50 am:** Mission 35, Waves 23, Dead Waves 23, all from `main` 5da9613, with up to four players. On each site two browsers opened a room with the button, joined by the link and met, without errors. Real phones: not reported yet.
+- The owner merged pull requests 1, 2 and 3. **Nobody but the owner merges into `main` or pushes to it.** Vercel is his as well; on 31 December he had the two other sites moved ("Just fix the other games").
+- **A merge into `main` updates only Mission by itself.** The Vercel projects `longshot-ridge-waves` and `dead-waves` are still connected to the old repository, their new versions were built by hand from `longshot-ridge` `main`. Until the owner connects them (each project: Settings, Git, disconnect, connect `longshot-ridge`), both need a new production deployment from `main` after every merge, and `longshot-dead-waves.vercel.app` has to be pointed at the new one (it is tied to the branch `zombies` of the old repository). All three must run the same version, else friends cannot follow from one to the other.
+- To go back: the old deployments are still there, Waves 13 `dpl_5SHi4NteBrT6t7wN68xLYMKdSDSR`, Dead Waves 13 `dpl_Ejcz83vb6SaugY4dZhfEiLHjksjX`. Set in Vercel: GAME_MODE `waves` and `zombies`; in `dead-waves` the ignored build step lets only `longshot-ridge` through (before: only the branch `zombies`).
 
 ## Taking over
 
 1. Clone the repository, `git switch next`, `npm ci`, `npm run dev` (Mission; add `?mode=waves` or `?mode=zombies`, `&map=city` or `jungle`). Node 22. For Blender work: `pip install bpy`.
 2. Read `AGENTS.md` (the rules, they bind AI agents too), then this file, then `ARCHITECTURE.md`. What each piece did and measured: `docs/plan/results.md`. How we work on one piece: `docs/plan/work-rules.md`.
 3. Next steps, in this order:
-   - get the whole suite green on `next` (open point 1); see the newest run of `next` under Actions;
-   - the owner merges pull request 3 (nothing goes live by it), then, after the phone test, pull request 1;
-   - the room service is online (open point 2). Still to do: real phones on different networks, two to four of them. The preview of `next`, https://longshot-ridge-git-next-willis12.vercel.app, asks for a Vercel login; a share link without one was given to the owner (valid until 1 January 2027, 1:20 am Eastern), his friend opens the same link first and then types the code. It shows the newest `next`, so four players (Version 35). Vercel refused one build at 2:18 am ("rate limited"), those since 4 am went through;
-   - after his approval he merges and sets the Vercel projects (GAME_MODE per site, see `README.md`);
+   - the pull request `next` into `main`: a page that freezes twice while it loads no longer drops its line (found on the live sites: the friend's line was dialled again after about a minute of loading on a slow machine). After the merge deploy the two other sites as well, see above;
+   - the owner tries real phones on different networks, two to four of them;
    - then the open points, then "For later", one at a time.
 4. Merge conflicts inside the very long lines: `python3 tools/linemerge.py`.
 5. To hand the work to an AI agent, say: "Read AGENTS.md and STATUS.md on the branch next of longshot-ridge and go on with the next step. Do not push to main and do not change Vercel."
@@ -27,9 +26,9 @@ Nothing needed for the work lives outside GitHub. The owner also has a backup fi
 
 | Branch | What it is | State |
 |---|---|---|
-| `main` | live Mission, version 25 | do not touch |
-| `modes` | one repository, three modes | pull request 1, checks green, waits for the owner |
-| `next` | the upgrades, one after the other | all pieces are in (Mission 35, Waves 23, Dead Waves 23); checks: see below |
+| `main` | what is live, all three modes | only the owner merges |
+| `modes` | one repository, three modes | merged into `main`; done |
+| `next` | the next version | Mission 36, Waves 24, Dead Waves 24; pull request into `main` |
 | `wip/...` | snapshots of the pieces before they were joined | all of them are in `next` now; kept as a record |
 
 The repository `longshot-ridge-waves` stays as it is, as a backup of Waves and Dead Waves.

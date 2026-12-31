@@ -56,7 +56,7 @@ export class Room {
   }
   _ping() { if (this.w?.readyState !== 1) return; if (!this.pingT) this.pingT = clock(); try { this.w.send('p'); } catch {} }
   /** The page is awake again, or the phone has another net: is the line still there? Answers within two seconds or begins anew. */
-  check() { if (this.dead) return; if (!this.w) { this._go(); return; } if (!this.in) return; if (this.w.readyState !== 1) { this._off(); return; } const t = clock(); if (t - (this.checkT || -9) < 1) return; this.checkT = t; this.pingT = 0; this.heard = t; const w = this.w; this._ping(); setTimeout(() => { if (this.w === w && this.heard <= t) this._off(); }, 2000); }
+  check() { if (this.dead) return; if (!this.w) { this._go(); return; } if (!this.in) return; if (this.w.readyState !== 1) { this._off(); return; } const t = clock(); if (t - (this.checkT || -9) < 1) return; this.checkT = t; this.pingT = 0; this.heard = t; const w = this.w; this._ping(); const wait = (n) => { const from = clock(); setTimeout(() => { if (this.w !== w || this.heard > t) return; if (n && clock() - from > 2.5) { wait(n - 1); return; } /* the page has stood still again: what has come in meanwhile is heard only after this */ this._off(); }, 2000); }; wait(3); }
   /** d: text or ArrayBuffer for the member at place `to`. False: there is no line. */
   send(d, to) { const w = this.w; if (!this.in || w.readyState !== 1) return false; this.sent++; if (typeof d === 'string') w.send('>' + to + d); else { const b = new Uint8Array(d.byteLength + 2); b[0] = to; b.set(new Uint8Array(d), 2); w.send(b); } return true; }
   get full() { return (this.w?.bufferedAmount || 0) > 60000; }
