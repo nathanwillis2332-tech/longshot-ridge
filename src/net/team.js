@@ -52,7 +52,7 @@ export class Team {
     const f = H.marks?.aimed; if (f?.alive && !(this.spots.get(f.id)?.until > t + 1)) { this.act = this.A; this.A.k = 'mark'; this.A.f = f; if (I.hit('KeyV')) this.mark(); }
   }
   /** One tap on the button or the key. */
-  give() { const a = this.act; if (a?.k !== 'give') return false; const w = this.ctx.combat.arsenal.own(a.gun); if (w.reserve < a.n) return false; w.reserve -= a.n; this.gave = { gun: a.gun, n: a.n, t: clock(), to: a.m.n }; this.duo.sayTo(a.m.n, 'am', a.gun, a.n); this.act = null; this.ctx.audio?.play?.('ammoRefill', { pos: this.duo.me.pos.clone(), gain: 0.7 }); this.line(`-${a.n}`, `${WEAPONS[a.gun].name}, for ${a.m.inText}`); return true; }
+  give() { const a = this.act; if (a?.k !== 'give') return false; const M = a.m || this.duo.mate, w = this.ctx.combat.arsenal.own(a.gun); if (w.reserve < a.n) return false; w.reserve -= a.n; this.gave = { gun: a.gun, n: a.n, t: clock(), to: M.n }; this.duo.sayTo(M.n, 'am', a.gun, a.n); this.act = null; this.ctx.audio?.play?.('ammoRefill', { pos: this.duo.me.pos.clone(), gain: 0.7 }); this.line(`-${a.n}`, `${WEAPONS[a.gun].name}, for ${M.inText}`); return true; }
   mark() { const a = this.act; if (a?.k !== 'mark' || !a.f.alive) return false; this.spots.set(a.f.id, { until: clock() + MARK, by: 'me' }); this.duo.say('sp', a.f.id); this.act = null; this.ctx.audio?.ui?.('uiTap', 0.8); this.line('', this.duo.mates.length > 1 ? 'Marked for everybody' : 'Marked for your friend'); return true; }
   line(n, t) { const S = this.ctx.combat.hud.score; if (S?.pops) mode.ownScore ? S.line(n ? `${n} ${t}` : t) : S.line(n, t, ''); }
   /** A wish: only the host starts a new game or cuts a break short. */
