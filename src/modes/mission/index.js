@@ -4,7 +4,7 @@ import { CITY, JUNGLE } from '../../core/map.js';
 import page from './page.json';
 export default {
   page,
-  heading: 'Longshot Ridge', version: 'Version 35', soldiers: true,
+  heading: 'Longshot Ridge', version: 'Version 36', soldiers: true,
   rules: { enterRestarts: true },
   day: { minutes: 15 },   // from the late afternoon to dusk
   texts: {

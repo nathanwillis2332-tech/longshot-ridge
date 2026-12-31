@@ -9,7 +9,7 @@ import { strip, v3, wrap, PX, ZO, PY, PA, PV, i16 } from './wire.js';
 import { Track, STEP, stampOf, toText, fromText } from './flow.js';
 import { GUN_ORDER, AMMO, WEAPONS } from '../core/ammo.js';
 import { fromGuest, fromHost, Gate } from './rules.js';
-import { Judge } from './judge.js';
+import { Judge, crateAt } from './judge.js';
 import { Team } from './team.js';
 import { TeamHud } from '../hud/team.js';
 import { ACTIONS } from '../human/motion/actions.js';
@@ -178,7 +178,7 @@ export class DuoBase {
     if (m[10]) { m[8] = 'frag'; m[9] = Math.min(900, m[9]); return !!J.splinter(p, t); } const P = J.passed(p, m[8], t, 3.5); if (!P || P.s.n >= 8) return no('shot'); P.s.n++; m[9] = Math.min(m[9], P.v * 1.04); return true;
   }
   /** An ammunition crate goes up: on both machines the same one, once. */
-  _crate(p, ask) { const c = this.ctx.items?.caches?.find((q) => q.state !== 'gone' && Math.hypot(q.pos.x - p[0], q.pos.z - p[2]) < 1.5 && Math.abs(q.pos.y - p[1]) < 2); if (!c) { if (ask) this.judge.refuse('crate'); return false; } if (ask && !this.judge.cause(p, clock())) { this.judge.refuse('crate'); return false; } c.state = 'gone'; c.group.visible = false; if (c.solid) c.solid.enabled = false; c.smoke?.stop?.(); c.fire?.stop?.(); c.smoke = c.fire = null; for (const q of this.ctx.items.props) if (q.owner === c) q.group.visible = false; return true; }
+  _crate(p, ask) { const L = this.ctx.items?.caches || [], c = ask ? this.judge.crate(L, p, clock()) : crateAt(L, p); if (!c || c.state === 'gone') return false; c.state = 'gone'; c.group.visible = false; if (c.solid) c.solid.enabled = false; c.smoke?.stop?.(); c.fire?.stop?.(); c.smoke = c.fire = null; for (const q of this.ctx.items.props) if (q.owner === c) q.group.visible = false; return true; }
   /** Host: remember where this one has been shown, for hits that come a moment later. */
   _trace(f, t) { if (f.rising) f.roseT = t; const S = f.S, s = S.stance, low = f.crawl || s === 'prone' || f.mode === 'fallen' || f.mode === 'dig' ? -1 : s === 'stand' ? 0.95 : 0.3; for (const p of this.peers) p.judge.seen(f.id, f.pos.x, f.pos.y, f.pos.z, low, t); }
   /** Where the other player says he is. The host shortens steps no legs can make and lets nobody rise who was not helped. */
