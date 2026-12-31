@@ -6,6 +6,7 @@ export default {
   page,
   line: 'ridge', heading: 'Longshot Ridge', version: 'Version 30', soldiers: true,
   rules: { enterRestarts: true },
+  day: { minutes: 15 },   // from the late afternoon to dusk
   texts: {
     enter: 'Restart mission', over: 'Restart mission', killed: 'Killed in action', civil: 'Civilian killed: this run counts for no best', done: ['Stop the convoy and clear the valley', 'Enter restarts, Esc shows every control'],
     levels: { easy: 'They aim worse, hits hurt less', normal: 'A fair fight', hard: 'They aim well, hits hurt more, no hit marks' },

@@ -33,7 +33,8 @@ export default {
     { weapon: 'dmr', site: 'camp' }, { weapon: 'amr', site: 'watchpost' }, { weapon: 'rpg', site: 'checkpoint' }, { weapon: 'smg', site: 'roadhouse' },
     { weapon: 'rpg', site: 'hamlet' }, { weapon: 'ak', site: 'hamlet' }, { weapon: 'smg', site: 'wreck' }, { weapon: 'dmr', site: 'oasis' }, { weapon: 'rpg', site: 'town' }, { weapon: 'smg', site: 'town' }, { weapon: 'ak', site: 'farm' },
   ],
-  sites: { hollow: true, lamps: true, deserted: true, paleShadows: true, roundJungle: true, rubble: true, solid: ['stall', 'shelf', 'bed', 'chest', 'cart', 'desk', 'cabinet', 'firewood', 'trough', 'bucket', 'stoolHigh', 'fruit', 'spices', 'bread', 'pans', 'scarves', 'rug', 'rugRolled', 'blanketHeap', 'bedroll', 'bundle', 'stove', 'plant'] },
+  day: { waves: 10 },   // the night goes by with the waves
+  sites: { hollow: true, lamps: true, deserted: true, roundJungle: true, rubble: true, solid: ['stall', 'shelf', 'bed', 'chest', 'cart', 'desk', 'cabinet', 'firewood', 'trough', 'bucket', 'stoolHigh', 'fruit', 'spices', 'bread', 'pans', 'scarves', 'rug', 'rugRolled', 'blanketHeap', 'bedroll', 'bundle', 'stove', 'plant'] },
   rules: {
     hostiles: 0, overAt: 1, crateWait: 75, first: { x: 0, z: 26 }, anySecond: true, anyGun: true, plainTap: true, wander: true,
     moment: { far: 70, row: 30, bang: 8 },   // hud/tally.js: here they come close and in crowds

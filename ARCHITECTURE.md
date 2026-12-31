@@ -55,7 +55,7 @@ Metres, seconds, radians. Y up. Valley/north = -Z, east = +X. Player starts at a
 Convoy enters from the right (+X) and drives toward -X. A ruined mud-brick house stands beside the road near x=-95.
 Ground: `src/world/height.js` (heightAt, normalAt, roadZ, roadPoint, surfaceAt, gravelAt, raycastTerrain). It is the only ground truth.
 Objects with a "front" face +Z in local space, Y up, so their left is +X and right is -X (humans, rifles, trucks).
-Sun: `src/world/sun.js`. Colours: linear workflow, textures tagged sRGB, albedo in realistic range (sand ~0.45-0.55 linear, never > 0.8).
+Sun: `src/world/sun.js` (`SUN_DIR` moves through the day: read it, never copy it). Colours: linear workflow, textures tagged sRGB, albedo in realistic range (sand ~0.45-0.55 linear, never > 0.8).
 All lit surfaces use MeshStandardMaterial / MeshPhysicalMaterial (extend with onBeforeCompile, always set customProgramCacheKey, chain any existing onBeforeCompile). World patches THREE.ShaderChunk globally so shadows, aerial haze and sky ambient apply automatically. Raw ShaderMaterials include `ATMOS_GLSL` from `src/world/atmos.js`.
 Physics: `src/physics/physics.js` (ctx.physics: addBody, box, sphere, capsule, convex, trimesh, heightTile, sync, remove, impulse, preStep/postStep sets, LAYER). Raw Jolt at ctx.physics.Jolt. Free temporaries.
 Hits: `src/core/hittables.js`. Register anything a bullet/rangefinder/camera should strike. Bullets call `hit.onHit(info)`.
@@ -188,6 +188,19 @@ Not possible here: two real phones in two networks. The checks run two pages of 
 **Foam in the river** (`foamStrips` in `src/jungle/water.js`): a strip round everything that stands in the water, part of the water's own mesh.
 **Shadows of far houses.** The widest shadow step draws all houses of a square of 110 m as one mesh while none of them is damaged (`block()` in `src/sites/render.js`): the fixed city views went from 230 to 630 draw calls down to 130 to 280 on High.
 Checks: `sites/kit`, `world/litter` (node), `sites/near` (page).
+
+## Light and the time of day
+
+One number, `ctx.world.day.k`, runs from 0 (start of a game) to 1 (its end). Everything that has to do with light comes from it and from nowhere else, as uniforms: no shader is ever built for it.
+
+- `src/world/daylight.js`: what the light looks like at chosen moments of the day, per map (sun, sky, clouds, haze, dust, mist, exposure). A mode may bring its own (`look.day`). `src/world/day.js` moves between them, turns the sun, the shadow axes, the light of the sky and the reflections (the same texture, redrawn one step per frame), and asks the mode how time passes (`mode.day`). `day.set(k)`, `?day=0.7` for tests.
+- `src/world/sunpath.js`: the way of the sun over each map. The game and the bakes share it. Terrain, houses and crowns do not store "in the shade" but the height the sun must have to get there, so one picture is right for the whole day: `mask_near/far.webp` (R), `built.webp` (desert houses), `shade.webp` (city, jungle). After moving houses, dunes or trees run `tools/blender/world/bake.mjs near|far|built`, `tools/city/bake.mjs shade`, `tools/jungle/bake.mjs shade`. Where the shadow cascades end, ground and walls take the shade of houses from there (`lrFar` in `chunks.js`); its B channel says how far off the shading house is.
+- Light in rooms is one byte per vertex (`aMat.w`), stored so that dark places get most of the steps; `sites/material.js` turns it into light. Desert: traced by Blender's Cycles through every window and door (`tools/blender/sites/light.py`, then `light.py write`; the shapes in `sites.dat` stay as they are). City and jungle: `sites/roomlight.js` works it out while a house is put together, its points spread over several pictures (`Mesh.fill`). Holes shot into walls add light in the shader (`uHole`, in Zombies `uGap`).
+- What stands near the viewer (`world/pieces.js`) wears the same surface shader and so gets the same light, haze and time of day. It has no value per corner for a room's light: `world/litter.js` asks `roomLight` once for each thing that lies in a room and darkens its colour. Rooms behind closed windows take the light of the sky of the moment; `lit` in `daylight.js` says how many times as many of their lamps burn as by day.
+- `src/world/shafts.js`: beams of light, High and Medium on a computer only: a picture of a third (Medium: a quarter) of the size walks through the shadow maps, not through the scope and not while `ctx.shed` is 1 or more. Banks of mist and smog (`LR_RICH`) likewise.
+- Skies of city and jungle: photographs without their sun (`tools/blender/world/skies.py`); the shader puts the glow where the sun is and drifts the clouds.
+- Two players: the host says `day.k` with every heartbeat of the line (`beat`, every 1.5 s; `net/rules.js` lets a number from 0 to 1 through, and only from the host), the guest's day follows it; between two of them, and before the first, it uses its own clock.
+- Checks: `world/day`, `sites/light`; `world/light_views` makes pictures of the same places at any time of the day.
 
 ## Against standstills
 

@@ -5,6 +5,7 @@ export default {
   page,
   line: 'waves', heading: 'Longshot Ridge: Waves', version: 'Waves, version 18', soldiers: true,
   rules: { overAt: 1, towerMarksmen: 1 },
+  day: { waves: 10 },   // dusk falls with the last wave
   texts: {
     enter: 'Start the next wave now', over: 'Start over from wave 1', killed: 'Killed in action', civil: 'Civilian killed: no resupply after this wave', done: ['Hold out for ten waves', 'Hold out for ten waves. Esc shows every control'],
     levels: { easy: 'They aim worse, hits hurt less', normal: 'A fair fight', hard: 'They aim well, hits hurt more, no hit marks' },

@@ -44,7 +44,8 @@ export const fromGuest = (w, bag = bagOf(w)) => ({
 /** What the guest listens to: the host. */
 export const fromHost = (w) => {
   const bag = bagOf(w), id = int(0, 255), C = num(-FAR, FAR), base = {
-    ...both(w), h: { is: [(o) => bag(o) && num(0, 1e4)(o.amount)], per: 30, more: 200 }, over: { is: [], per: 1, more: 4 }, c: { is: [(v) => text(24)(v) || int(0, 1e5)(v)], per: 6, more: 40 },
+    ...both(w), beat: { is: [num(0, 1)], opt: 1, per: 2, more: 60 },   // the host's says what time of day it is (world/day.js)
+    h: { is: [(o) => bag(o) && num(0, 1e4)(o.amount)], per: 30, more: 200 }, over: { is: [], per: 1, more: 4 }, c: { is: [(v) => text(24)(v) || int(0, 1e5)(v)], per: 6, more: 40 },
     W: { is: [(o) => plain(o) && int(1, 1e4)(o.n) && one(['fight', 'break', 'done'])(o.phase) && num(-5, 1e4)(o.t)], per: 6, more: 40 }, q: { is: [id, maybe(text(24))], per: 80, more: 900 },
     e: { is: [one(['mortar:call', 'mortar:fired', 'mortar:silenced', 'enemy:scream', 'enemy:spitter', 'night:on', 'night:won']), int(-1, 255)], per: 6, more: 30 }, T: { is: [int(0, 40), one(['explode', 'ignite', 'popTyre', 'disable', '_engineOut', '_shatter', '_cookOff']), (v) => Array.isArray(v) && v.length <= 2, int(0, 2)], opt: 1, also: (m) => TRUCK[m[2]](m[3]), per: 60, more: 300 },
   }, act = { is: [id, word(w.acts), bag], per: 160, more: 1500 };

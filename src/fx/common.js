@@ -7,7 +7,7 @@ uniform highp sampler2D fxDepth; uniform sampler2D fxOpaque; uniform float fxHas
 #ifdef FX_FRAG
 highp float fxSceneZ() { return fxHasDepth > 0.5 ? atmosViewZ(texture2D(fxDepth, gl_FragCoord.xy / atRes).r) : 1e6; }
 // is the ground behind this pixel in the sun? Read from the finished opaque picture (never the target being drawn), so thin sand near the ground gets every shadow the ground has
-float fxGroundLit() { return fxHasDepth > 0.5 ? smoothstep(0.10, 0.34, dot(texture2D(fxOpaque, gl_FragCoord.xy / atRes).rgb, vec3(0.2126, 0.7152, 0.0722))) : 1.0; }
+float fxGroundLit() { return fxHasDepth > 0.5 ? smoothstep(0.10 * atDay.y, 0.34 * atDay.y, dot(texture2D(fxOpaque, gl_FragCoord.xy / atRes).rgb, vec3(0.2126, 0.7152, 0.0722))) : 1.0; }
 #endif
 // tempered black-body ramp: deep red -> orange -> yellow-white, linear radiance
 vec3 fxFire(float h) { h = clamp(h, 0.0, 1.35); return vec3(5.2 * pow(h, 1.6), 2.45 * pow(h, 2.75), 0.62 * pow(h, 5.3)); }

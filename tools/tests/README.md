@@ -17,11 +17,11 @@
 
 ## In `npm test`
 
-Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post of the desert can be walked), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not), `net/rules.test` (two players: what is let through and what the host makes of the guest's shots, throws and steps).
+Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post of the desert can be walked), `sites/light` (light baked into rooms on all three maps), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not), `net/rules.test` (two players: what is let through and what the host makes of the guest's shots, throws and steps).
 
 | Mode | Checks |
 |---|---|
-| every mode | `start`, `enemies/first` (who is there when the first game begins, and how near), `touch/layout`, `fx/freeze` (an explosion must not stop the game) |
+| every mode | `start`, `enemies/first` (who is there when the first game begins, and how near), `touch/layout`, `world/day` (the time of day goes on, starts again, agrees with sun and shadow, builds no shader; a man 300 m off stays readable), `fx/freeze` (an explosion must not stop the game) |
 | two players | `net/revive` (helping up, letting go, a hit, bleeding out, both down; Mission, Zombies), `net/share` (ammunition, marks, points of both; Waves), `net/hostile` (one hostile message for every rule of the host, nonsense, a third player; Mission, Zombies), `net/honest` (what a scripted guest hits is what counts at the host; Waves with 150 ms on the line, Zombies) |
 Without a browser: `combat/arsenal.test`, `ballistics.test`, `hits.test`, `pure.test` (guns, bullets, sway), `sites/check` (every room, door, stair and post can be walked: desert and city), `sites/open` (at least 60 houses of the city can be entered, drawn and fired from), `sites/kit` (the modelled details of the city's houses: drawn at every distance, nothing inside out, each at its anchor, the list fits on a phone, holes keep the plain form), `world/litter` (what lies on the ground: always the same, on the floor, thick along walls, less on a phone; on the jungle map the foam round what stands in the river), `enemies/deploy.test` on each map (who stands where on foot: another seed, other places; never near or in sight; as many men as ever; the answers of the pool of places), `enemies/same.test` in each mode (a second player sees the same enemies in the same places), `motion/sway`, `motion/deaths`, `motion/treads` (cloth, falling, feet on stairs), `core/dynres.test` (long stops make the picture lighter, a single hiccup does not).
 
@@ -90,6 +90,7 @@ Pictures land in `shots/`. Without `--base` they use the development server (`np
 | `trucks/arms` (dev), `drive` (dev), `ground` (dev), `ride`, `mem` | damage by round, the drive and halt, wheels on the ground, sway, memory |
 | `trucks/near`, `scope` (dev), `show` | the convoy close up, through the scope, one by one (`--url "?mods=world,trucks&truckshow=1"`) |
 | `world/views` (dev), `casc` (dev), `stats` (dev), `mem`, `reset` | landscape pictures (`VIEWS=a,b`), shadow steps, draw calls, memory (Linux), restart |
+| `world/light_views` | the same places at any time of the day (`DAY=0,.5,1 VIEWS=wide,street,room,scope DIR=name`), with draw calls and triangles |
 | `world/accuracy` (node) | how far the drawn ground is from the ground you walk on |
 
 **Effects, sound, speed**
