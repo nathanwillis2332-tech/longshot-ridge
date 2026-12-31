@@ -1,6 +1,6 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 30 December 2026, 18:50 (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 30 December 2026, 19:58 (New York).
 
 ## In one minute
 
@@ -14,8 +14,8 @@ Read this first when you take over. Whoever changes something updates this file 
 |---|---|---|
 | `main` | live Mission, version 25 | do not touch |
 | `modes` | one repository, three modes | pull request 1, checks green, waits for the owner |
-| `next` | the upgrades, one after the other | phases 0, 1, 3, 4 and the look pass are in (Mission 30, Waves 18, Dead Waves 18); checks: see below |
-| `wip/phase-2`, `wip/phase-5`, `wip/phase-6` | unfinished work, saved from time to time | snapshots, not reviewed, may not build; replaced without notice |
+| `next` | the upgrades, one after the other | all pieces are in (Mission 33, Waves 21, Dead Waves 21); checks: see below |
+| `wip/...` | snapshots of the pieces before they were joined | all of them are in `next` now; kept as a record |
 
 The repository `longshot-ridge-waves` stays as it is, as a backup of Waves and Dead Waves.
 
@@ -27,21 +27,21 @@ The owner's request is in `docs/plan/upgrade-brief.txt` (it speaks of three "ver
 |---|---|---|---|
 | 0 Trades survive a flank, first enemies know where you stand, rocket men find a place that sees you | all | done, checks green on GitHub (47 of 47) | `next` |
 | 1 Enemies use more of the map, other places in every run, 75 of 303 city houses open | all | built, own checks passed | `next` |
-| 2 Fire teams, suppression, flanks, Easy/Normal/Hard fight differently | all | being built | `wip/phase-2` |
+| 2 Fire teams, suppression, flanks, Easy/Normal/Hard fight differently | all | built, headless fights measured; whole suite: see open points | `next` |
 | 3 Last three enemies show up, card after wave 10, page at the end of a round | all, card only Zombies | built, own checks passed | `next` |
 | 4 Revive, shared ammunition, spotting, the host checks what the guest sends | all | built, own checks passed; two real phones not tried | `next` |
-| 5 Baked light, haze, sky, time of day | all | in its last checks | `wip/phase-5` |
-| 6 Hits by surface, lasting marks, burning wrecks | all (Zombies keeps its night colours) | being built | `wip/phase-6` |
+| 5 Baked light, haze, sky, time of day | all | built and looked at; whole suite: see open points | `next` |
+| 6 Hits by surface, lasting marks, burning wrecks | all (Zombies keeps its night colours) | built; whole suite: see open points | `next` |
 | Look: modelled city details, rooms behind windows, no repeating walls, things on the ground, river | all | built and looked at, own checks passed. City views on High went from about 600 to under 280 draw calls; a player's download of the city grows by 0.7 MB | `next` |
 
 Each piece lands on `next` as one commit (the look pass as several), with `README.md`, `ARCHITECTURE.md`, this file and the version labels.
 
 ## Open points
 
-1. The whole suite on `next` with phases 1, 3 and 4 together: last run (52835829059, without phase 4) 70 of 73. All three failures were in the checks, not in the game, and are put right: a line of sight one metre up that passed under a truck (`weapons/heavy`), a man looked for at the farm (`combat/touch`), enemies who were only wounded (`end/summary`). A new run has to confirm it.
+1. All pieces were joined on the evening of 30 December. The last whole run (52862164156: phases 0, 1, 3, 4) passed 80 of 81; the one failure was the script of `end/summary` in Zombies (a target knocked over and held still), put right. The first whole run with all pieces is 52874800038. When it is green: second pull request.
 2. Two players: there is no relay server, so some networks may not connect. The host cannot check the guest's own health and ammunition. Every new message needs a line in `src/net/rules.js`, or it is dropped.
 3. In Mission and Waves kills with your own grenades and rockets gave no points before phase 3. They do now, so old best scores were made under the old counting.
-4. After phase 1 the difficulty was not measured again (`enemies/ttk`, `z/fair`). Men choose cover with more chance than before.
+4. Difficulty: phase 2 put an old fault right (the muzzles of about half the soldiers were worked out from stale positions, so they could not fire). Headless, seconds per hit on the player, before and after: Easy 25 and 37, Normal 11 and 16, Hard 7 and 7. Nobody has played it by hand yet.
 5. Three houses of the city (`c_b8`, `c_b196`, `c_b245`) no longer fall to rockets in Mission and Waves because they can be entered now.
 6. Desert town on High is over the limit of 2.5 million triangles, as before (now 2.6 to 2.8, before 2.9 to 3.2). All city views are under 280 draw calls since the look pass.
 7. The soldiers who jump off the convoy still use much the same places in every run.
