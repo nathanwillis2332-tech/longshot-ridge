@@ -17,10 +17,12 @@ export async function createPhysics(ctx) {
   s.mObjectVsBroadPhaseLayerFilter = new Jolt.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pair, N);
   const jolt = new Jolt.JoltInterface(s); Jolt.destroy(s);
   const system = jolt.GetPhysicsSystem(), bi = system.GetBodyInterface();
-  const v3 = (x, y, z) => new Jolt.Vec3(x, y, z), r3 = (x, y, z) => new Jolt.RVec3(x, y, z), q4 = (q) => (q ? new Jolt.Quat(q.x, q.y, q.z, q.w) : new Jolt.Quat(0, 0, 0, 1));
+  // One "not a number" in a position, a turn or a speed and Jolt never comes back from its next step: the whole game stands still. So none gets in; what was wrong is noted once in game.errors.
+  let told = 0; const broken = (what) => { if (told++) return; const e = new Error('physics: not a number in ' + what); console.error(e); ctx.errors?.push(String(e.stack || e).slice(0, 600)); }, fine = (v) => Number.isFinite(v.x + v.y + v.z), under = () => ({ x: told * 0.37 % 9, y: -150, z: told * 0.91 % 9 });
+  const v3 = (x, y, z) => new Jolt.Vec3(x, y, z), r3 = (x, y, z) => { if (!Number.isFinite(x + y + z)) { broken('a position'); ({ x, y, z } = under()); } return new Jolt.RVec3(x, y, z); }, q4 = (q) => { if (q && !(Math.hypot(q.x, q.y, q.z, q.w) > 1e-6)) { broken('a turn'); q = null; } return q ? new Jolt.Quat(q.x, q.y, q.z, q.w) : new Jolt.Quat(0, 0, 0, 1); };
   const _tv = new Jolt.Vec3(0, 0, 0), _tr = new Jolt.RVec3(0, 0, 0);
-  const setV = (v) => { _tv.Set(v.x, v.y, v.z); return _tv; };
-  const setR = (v) => { _tr.Set(v.x, v.y, v.z); return _tr; };
+  const setV = (v) => { if (fine(v)) _tv.Set(v.x, v.y, v.z); else { broken('a speed or push'); _tv.Set(0, 0, 0); } return _tv; };
+  const setR = (v) => { if (!fine(v)) { broken('a position'); v = under(); } _tr.Set(v.x, v.y, v.z); return _tr; };
 
   const P = {
     Jolt, jolt, system, bi, LAYER, v3, r3, q4, setV, setR, synced: new Set(), preStep: new Set(), postStep: new Set(),
