@@ -72,6 +72,8 @@ Eight props (sandbag wall, sacks, straw bale, tyre, clay jar, oil drum, rubble, 
 
 ## Made for this game
 
+Footsteps on sand, dirt and leaves (`public/assets/sound/steps.dat`): generated for this game with the Mirelo sound model through the owner's Higgsfield account (1 January 2027), cut by `tools/audio/steps.py`. No library recording is used.
+
 Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and textures not listed above were made in code and in Blender (scripts in `tools/blender` and `tools/textures`). All sounds are synthesised in the browser (`src/audio/synth.js`); no recordings are used.
 
 ## Software

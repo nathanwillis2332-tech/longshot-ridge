@@ -17,7 +17,7 @@ Mode and map are chosen when the page loads; choosing another one on the start s
 | `src/core` | mode, map, settings, ammunition and guns (`ammo.js`: the only table), assets and packs, input, solids, navigation, hits, points and ranks |
 | `src/world`, `src/city`, `src/jungle` | ground, sky, sun, air, plants, water, streets and houses of the maps, small things near the viewer (`world/pieces.js`); `world/layout.js` picks the plan of the map |
 | `src/sites` | buildings of the desert and all furniture; `ruin.js` lets walls break and houses fall, `breakables.js` what can be shot to pieces |
-| `src/fx`, `src/audio`, `src/physics` | particles, fire, marks (see Hits and fires); synthesised sound (made in a worker); Jolt |
+| `src/fx`, `src/audio`, `src/physics` | particles, fire, marks (see Hits and fires); synthesised sound (made in a worker; footsteps are recordings, `sound/steps.dat`); Jolt |
 | `src/human` | bodies, clothes, guns in the hand, animation (`animator.js`, `motion/`), ragdolls |
 | `src/player`, `src/combat`, `src/hud`, `src/weapons` | the player, shooting and explosions, everything on the glass, crates and guns lying about |
 | `src/trucks` | the five pick-ups and the convoy |
