@@ -132,7 +132,7 @@ export class Animator {
     // --- velocity, acceleration, turning
     const tv = first ? 1e-3 : 0.075, ovx = this.vx.x, ovz = this.vz.x; const vel = this.rootOv ? v0.set(0, 0, 0) : s.vel || v0.set(0, 0, 0);
     this.vx.step(dt, vel.x, tv); this.vz.step(dt, vel.z, tv); this.ax = damp(this.ax, first ? 0 : (this.vx.x - ovx) / dt, 9, dt); this.az = damp(this.az, first ? 0 : (this.vz.x - ovz) / dt, 9, dt);
-    const speed = this.speed = Math.hypot(this.vx.x, this.vz.x); let yaw = this.rootOv ? this.rootOv.yaw : s.yaw;
+    const speed = this.speed = Math.hypot(this.vx.x, this.vz.x); let yaw = this.rootOv ? this.rootOv.yaw : s.yaw; if (!Number.isFinite(yaw)) yaw = Number.isFinite(this.yaw) ? this.yaw : 0;
     const yr = first ? 0 : wrapPi(yaw - this.yaw) / dt; this.yawRate = damp(this.yawRate, clamp(yr, -8, 8), 10, dt); this.yaw = yaw;
     // --- stance machine
     if (first) { this.node = want; this.tr = null; this.basePose(want, s, p); this.lastPose.set(p); this.aimW.snap(s.aim || 0); this.gw = 0; }
