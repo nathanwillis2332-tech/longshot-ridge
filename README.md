@@ -146,4 +146,4 @@ Playing together needs the room service in the folder `relay`, which runs on Clo
 
 The three sites build from this repository. Each Vercel project has the environment variable GAME_MODE set to `mission`, `waves` or `zombies`; the rest is in `vercel.json`.
 
-The world, trucks, buildings, weapons, effects and sounds were made in code and in Blender for this game, with some photo-scanned surfaces. The people were generated with Higgsfield and fitted to the game's own skeleton and animation. `CREDITS.md` lists everything that comes from elsewhere.
+The world, trucks, buildings, weapons, effects and sounds were made in code and in Blender for this game, with some photo-scanned surfaces. The people (since version 38 / 26 / 26 twelve more of them: townspeople, fighters and the dead; every match has others) were generated with Higgsfield and fitted to the game's own skeleton and animation. Mission and Waves also have a bomb runner: a man with a big pack and a red lamp who runs at you. Shoot the pack. `CREDITS.md` lists everything that comes from elsewhere.

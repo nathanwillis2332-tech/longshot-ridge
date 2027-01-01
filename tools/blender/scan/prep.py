@@ -1,5 +1,5 @@
 """prep.py in.glb out.glb [triangles] : makes a dense generated model (half a million triangles, 4096 textures, turned by its node) fit for build.sh:
-one upright mesh looking along +Z with its feet at 0, 60,000 triangles with the seams of the atlas kept, textures of 2048. Env: SAT (colour strength, .86: generated cloth is more colourful than washed cloth in the sun)"""
+one upright mesh looking along +Z with its feet at 0, 60,000 triangles with the seams of the atlas kept, textures of 2048. Env: TEX (2048), SAT (colour strength, .86: generated cloth is more colourful than washed cloth in the sun)"""
 import sys,os,json,struct,io,subprocess,tempfile; import numpy as np; from PIL import Image,ImageEnhance
 src,dst=sys.argv[1:3]; want=int(sys.argv[3]) if len(sys.argv)>3 else 60000; HERE=os.path.dirname(os.path.abspath(__file__)); TMP=os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(),'scan'); os.makedirs(TMP,exist_ok=True)
 b=open(src,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); B=b[28+n:]
@@ -21,7 +21,7 @@ def put(d,**k):
 for a,t in((V,'VEC3'),(N,'VEC3'),(U,'VEC2')): a=a.astype('<f4'); A.append({'bufferView':put(a.tobytes()),'componentType':5126,'count':len(a),'type':t,**({'min':a.min(0).tolist(),'max':a.max(0).tolist()} if len(A)==0 else {})})
 A.append({'bufferView':put(F.tobytes()),'componentType':5125,'count':int(F.size),'type':'SCALAR'})
 def tex(t,q):
-    v=j['bufferViews'][j['images'][j['textures'][t['index']]['source']]['bufferView']]; o=v.get('byteOffset',0); im=Image.open(io.BytesIO(B[o:o+v['byteLength']])).convert('RGB'); im=im.resize((min(2048,im.size[0]),)*2,Image.LANCZOS); im=ImageEnhance.Color(im).enhance(float(os.environ.get('SAT','.86'))) if len(imgs)==0 else im; f=io.BytesIO(); im.save(f,'JPEG',quality=q,subsampling=0); imgs.append({'bufferView':put(f.getvalue()),'mimeType':'image/jpeg'}); return {'index':len(imgs)-1}
+    v=j['bufferViews'][j['images'][j['textures'][t['index']]['source']]['bufferView']]; o=v.get('byteOffset',0); im=Image.open(io.BytesIO(B[o:o+v['byteLength']])).convert('RGB'); im=im.resize((min(int(os.environ.get('TEX','2048')),im.size[0]),)*2,Image.LANCZOS); im=ImageEnhance.Color(im).enhance(float(os.environ.get('SAT','.86'))) if len(imgs)==0 else im; f=io.BytesIO(); im.save(f,'JPEG',quality=q,subsampling=0); imgs.append({'bufferView':put(f.getvalue()),'mimeType':'image/jpeg'}); return {'index':len(imgs)-1}
 mat={'pbrMetallicRoughness':{'baseColorTexture':tex(pbr['baseColorTexture'],95)}}
 if pbr.get('metallicRoughnessTexture'): mat['pbrMetallicRoughness']['metallicRoughnessTexture']=tex(pbr['metallicRoughnessTexture'],93)
 if m.get('normalTexture'): mat['normalTexture']=tex(m['normalTexture'],95)

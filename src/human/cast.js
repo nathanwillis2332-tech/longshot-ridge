@@ -2,7 +2,7 @@
 // No three.js here: tools/pack.mjs and the unit tests read it too.
 /** The hands of this one are let into the player's cuffs (outfits/scans.js), so he is always there. */
 export const DONOR = 'man3';
-export const NEWER = ['captain', 'scout', 'gunner'], FIGHTERS = [...NEWER, 'man0', 'man1', 'man2', 'man4', 'man5'];
+export const NEWER = ['captain', 'scout', 'gunner', 'runner'], FIGHTERS = [...NEWER, 'man0', 'man1', 'man2', 'man4', 'man5'];
 export const TOWN = ['trader', 'elder', 'baker', 'mechanic'];
 /** The dead: for each kind the bodies it can have, all of a similar build (modes/zombies/people.js). */
 export const DEAD = { nurse: ['nurse', 'granny'], hoodie: ['hoodie', 'gaunt'], office: ['office', 'worker'], fat: ['fat'], riot: ['riot', 'fireman'], brute: ['brute'] };

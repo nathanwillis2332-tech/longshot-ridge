@@ -9,8 +9,8 @@ function limbs(e, bones) { const J = e.attributes.skinIndex, W = e.attributes.sk
 /** where the eyes are on each head: half distance, height, depth */
 const EYES = { nurse: [.031, 1.664, .10], hoodie: [.031, 1.664, .10], office: [.031, 1.664, .10], fat: [.031, 1.664, .10], riot: [.031, 1.64, .10], brute: [.031, 1.64, .12] };
 const DYES = [[.030, .034, .042], [.060, .055, .046], [.042, .052, .038], [.085, .080, .070], [.075, .030, .028], [.034, .040, .060], [.100, .088, .066], [.052, .044, .040], [.115, .112, .105], [.045, .060, .062]];
-/** The newer bodies have the eyes of the kind they stand for */
-Object.assign(EYES, { granny: [.031, 1.655, .10], gaunt: [.031, 1.664, .10], worker: [.031, 1.664, .10], fireman: [.031, 1.655, .11] });
+/** The newer bodies, measured on the models */
+Object.assign(EYES, { granny: [.031, 1.668, .122], gaunt: [.031, 1.667, .11], worker: [.030, 1.663, .118], fireman: [.030, 1.652, .142] });
 export const KINDS = ['nurse', 'hoodie', 'office', 'fat', 'riot', 'brute'];
 export const SURVIVORS = { mara: 'woman', dex: 'man' };
 const cutU = () => ({ uCutA: { value: new THREE.Vector4(9, 9, -9, -9) }, uCutB: { value: new THREE.Vector4(9, 0, 0, 0) } });
