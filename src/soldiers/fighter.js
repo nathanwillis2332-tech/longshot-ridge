@@ -371,4 +371,5 @@ export class Fighter {
   dispose() { this.pieces?.dispose(); this.ragdoll?.dispose(); this.weapon?.removeFromParent(); this.weaponGroup?.removeFromParent(); this.human.dispose?.(); this.human.root.removeFromParent(); }
 }
 const seatFloor = (s, sc) => s.hip ?? 0.95 * sc; void damp; void smoothstep; void partOf; void EYE;
-Object.assign(Fighter.prototype, Life, Assault, Senses, Wounds, Orders, Charge);
+// The parts of a soldier from the files beside this one. Two functions of one name: the later one would silently take the place of the first (it once did, and nobody turned any more), so the game does not start then.
+for (const part of [Life, Assault, Senses, Wounds, Orders, Charge]) for (const k of Object.keys(part)) { if (k in Fighter.prototype) throw new Error(`soldiers: two functions are called ${k}`); Fighter.prototype[k] = part[k]; }
