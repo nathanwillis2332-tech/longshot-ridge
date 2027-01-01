@@ -8,7 +8,8 @@ import { mode } from '../core/mode.js';
 // which of the four places a kind of gun takes
 const SLOT = mode.rules.slots || { sniper: 0, rifle: 1, smg: 1, mg: 1, launcher: 2, gl: 2, shotgun: 3 }, FALL = { lmg: 'lmg', mmg: 'lmg', shotgun: 'carbine', gl: 'carbine', dmr: 'sniper', amr: 'sniper', ar: 'carbine', ak: 'carbineB', smg: 'carbine', rpg: null };
 // where a slung gun sits on the upper chest bone: [x, y, z of its middle, tilt across the back]
-const BACK = mode.rules.back || [[-0.13, 0.02, -0.375, 0.16], [0.15, 0.02, -0.375, -0.18], [0.02, 0.05, -0.415, 0.05], [0.20, -0.02, -0.345, -0.42]];
+// where the guns hang on his back, from the upper chest: across, up, behind, lean, turn about the barrel. The operator's pack is 24 cm behind it: guns lie flat on it, magazines outward, the next pair on top
+const BACK = { operator: [[-0.085, 0.00, -0.252, 0.14, -1.5], [0.085, 0.00, -0.252, -0.14, 1.5], [-0.03, 0.03, -0.318, 0.32, -1.5], [0.05, 0.03, -0.372, -0.32, 1.5]], other: mode.rules.back };
 const hasMesh = (o) => { let n = 0; o?.traverse?.((c) => { if (c.isMesh) n++; }); return n > 0; };
 export class Arsenal {
   constructor(ctx, on) { this.ctx = ctx; this.on = on; this.models = new Map(); this.swap = null; this.reset(true); }
@@ -48,12 +49,12 @@ export class Arsenal {
   get low() { return this.grenades < this.maxGrenades || Object.keys(WEAPONS).some((id) => !this.own(id).full || this.own(id).rounds === 0); }
   /** Hang everything that is not in the hands on the back. */
   sling(rig, inHands) {
-    const b = rig?.bones?.upperChest; if (!b) return; for (let i = 0; i < 4; i++) { const w = this.slots[i]; if (!w) continue; const m = this.model(w.id); if (m === inHands) continue; const k = BACK[i], u = m.userData; if (m.parent !== b) { b.add(m); m.visible = true; u.setBipod?.(0); }
+    const b = rig?.bones?.upperChest; if (!b) return; for (let i = 0; i < 4; i++) { const w = this.slots[i]; if (!w) continue; const m = this.model(w.id); if (m === inHands) continue; const k = (BACK[this.ctx.humans?.playerBody] || BACK.other || BACK.operator)[i], u = m.userData; if (m.parent !== b) { b.add(m); m.visible = true; u.setBipod?.(0); }
       const box = (u.midZ ??= (() => { const a = m.getObjectByName('socket_muzzle')?.position.z ?? 0.6, c = m.getObjectByName('socket_butt')?.position.z ?? -0.3; return (a + c) / 2; })()); // muzzle up, sights turned outward
-      m.quaternion.setFromEuler(E.set(-Math.PI / 2, 0, 0)).premultiply(Q.setFromAxisAngle(Z, k[3])); m.position.set(0, 0, -box).applyQuaternion(m.quaternion).add(V.set(k[0], k[1], k[2])); }
+      m.quaternion.setFromEuler(E.set(-Math.PI / 2, 0, 0)).premultiply(Q.setFromAxisAngle(Y, k[4] || 0)).premultiply(Q.setFromAxisAngle(Z, k[3])); m.position.set(0, 0, -box).applyQuaternion(m.quaternion).add(V.set(k[0], k[1], k[2])); }
   }
 }
-const E = new THREE.Euler(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3();
+const E = new THREE.Euler(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3();
 function tube() { // plain launcher used only until the real model exists
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x3b3f2c, roughness: 0.75 }), c = (r0, r1, l, y, z, p = g) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, 18), m); o.rotation.x = Math.PI / 2; o.position.set(0, y, z); o.castShadow = true; p.add(o); return o; }; c(0.021, 0.021, 0.95, 0.10, 0.10); c(0.045, 0.024, 0.16, 0.10, -0.44); const rk = new THREE.Group(); rk.name = 'Rocket'; rk.position.set(0, 0.10, 0.62); g.add(rk); c(0.042, 0.012, 0.16, 0, 0.10, rk); c(0.02, 0.042, 0.10, 0, -0.02, rk); c(0.012, 0.012, 0.2, 0, -0.12, rk);
   for (const [n, x, y, z] of [['socket_muzzle', 0, 0.10, 0.62], ['socket_rocket', 0, 0.10, 0.62], ['socket_backblast', 0, 0.10, -0.52], ['socket_gripR', 0, 0, 0], ['socket_gripL', 0, 0.02, 0.18], ['socket_sight', 0, 0.20, -0.08], ['socket_butt', 0, 0.1, -0.3]]) { const o = new THREE.Object3D(); o.name = n; o.position.set(x, y, z); g.add(o); } g.userData.kind = 'rpg'; return g;

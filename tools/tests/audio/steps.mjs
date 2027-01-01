@@ -1,0 +1,20 @@
+// Footsteps are heard dry. node tools/shot.mjs tools/tests/audio/steps.mjs --q low --w 480 --h 270 --url "?god=1&seed=5" [--mode zombies]
+// Steps were once built from short ringing tones. A bubble is a short ringing tone: every walk sounded like wading. Counted here: narrow tones of 13 ms and more in each recording, in the game's own sound memory; the water step is counted too, to show that the count finds them.
+export default async ({ ev, page, log }) => {
+  let bad = 0; const ok = (n, v, i) => { if (!v) bad++; log(v ? 'ok  ' : 'FAIL', n, i); };
+  await ev(() => game.audio.resume()); for (let i = 0; i < 160 && !(await ev(() => game.audio.ready)); i++) await page.waitForTimeout(500);
+  const r = await ev(() => {
+    const N = 512, H = 64, cos = new Float32Array(N), sin = new Float32Array(N), win = new Float32Array(N); for (let i = 0; i < N; i++) { cos[i] = Math.cos(2 * Math.PI * i / N); sin[i] = Math.sin(2 * Math.PI * i / N); win[i] = 0.5 - 0.5 * cos[i]; }
+    const tones = (b) => { const R = 24000, src = b.getChannelData(0), k = b.sampleRate / R, n = Math.floor(src.length / k), x = new Float32Array(n); for (let i = 0; i < n; i++) { const p = i * k, j = p | 0; x[i] = src[j] + ((src[j + 1] ?? 0) - src[j]) * (p - j); }
+      const lo = Math.ceil(400 * N / R), hi = Math.floor(6000 * N / R), F = hi - lo, T = Math.max(0, Math.floor((n - N) / H)), D = []; let top = -200; for (let t = 0; t < T; t++) { const row = new Float32Array(F); for (let f = 0; f < F; f++) { let c = 0, s = 0; for (let i = 0; i < N; i++) { const v = x[t * H + i] * win[i], a = ((f + lo) * i) % N; c += v * cos[a]; s += v * sin[a]; } row[f] = 10 * Math.log10(c * c + s * s + 1e-12); top = Math.max(top, row[f]); } D.push(row); }
+      const hot = D.map((w) => Array.from(w, (v, f) => { if (v < top - 45) return 0; const a = []; for (let q = -6; q <= 6; q++) a.push(w[Math.min(F - 1, Math.max(0, f + q))]); a.sort((p, q) => p - q); return v - a[6] > 11 ? 1 : 0; }));
+      let k2 = 0; for (let t = 0; t < T; t++) for (let f = 0; f < F; f++) if (hot[t][f] === 1) { const st = [[t, f]]; hot[t][f] = 2; let a = t, b2 = t, c = f, d = f; while (st.length) { const [p, q] = st.pop(); a = Math.min(a, p); b2 = Math.max(b2, p); c = Math.min(c, q); d = Math.max(d, q); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) if (hot[p + u]?.[q + v] === 1) { hot[p + u][q + v] = 2; st.push([p + u, q + v]); } } if (b2 - a >= 4 && d - c <= 4) k2++; } return k2; };
+    const o = {}; for (const n of ['stepSand', 'stepGravel', 'stepLeaves', 'stepStone', 'stepConcrete', 'stepWater']) { const L = game.audio._lib.get(n) || []; o[n] = { n: L.filter(Boolean).length, rate: L[0]?.sampleRate, tones: L.filter(Boolean).reduce((a, b) => a + tones(b), 0) / Math.max(1, L.length) }; } return o; });
+  log(JSON.stringify(r)); ok('the count finds the drops in water', r.stepWater.tones > 1, r.stepWater.tones.toFixed(1) + ' per step');
+  for (const n of ['stepSand', 'stepGravel', 'stepLeaves']) { ok(`${n} is a recording`, r[n].rate === 24000 && r[n].n >= 7, `${r[n].n} different steps`); ok(`${n} has no drops in it`, r[n].tones < 0.5, r[n].tones.toFixed(2) + ' tones per step'); }
+  for (const n of ['stepStone', 'stepConcrete']) ok(`${n} has no drops in it`, r[n].tones < 0.5, r[n].tones.toFixed(2) + ' tones per step');
+  // walking must not bring up any rushing noise: the wind stays as loud as it was
+  const w = await ev(() => { const A = game.audio; if (!A._amb) return null; const L = [A._amb.a, A._amb.b], P = game.player, real = P.speed, go = (v) => { P.speed = v; const got = []; const old = L.map((l) => l.set); L.forEach((l, i) => { l.set = (o) => { if (o?.gain != null) got[i] = +o.gain.toFixed(4); return old[i].call(l, o); }; }); A.update(0.02); L.forEach((l, i) => { l.set = old[i]; }); return got; }; const a = go(0), b = go(4.5), moved = P.speed; P.speed = real; return { a, b, moved }; });
+  if (!w) log('this mode has no wind'); else ok('the wind stays as loud when he walks', w.moved === 4.5 && w.a.some((v) => v > 0) && JSON.stringify(w.a) === JSON.stringify(w.b), `standing ${w.a}, walking ${w.b}`);
+  if (bad) throw new Error(bad + ' failed');
+};

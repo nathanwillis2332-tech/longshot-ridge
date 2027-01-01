@@ -3,13 +3,13 @@ import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:z
 import { castOf, deadOf, isSingle, DONOR, NEWER, FIGHTERS, TOWN, DEAD } from '../../../src/human/cast.js';
 const ROOT = path.resolve(import.meta.dirname, '../../..'), A = path.join(ROOT, 'public/assets'); let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m); }, J = JSON.stringify;
 const list = (f) => { const u = zlib.gunzipSync(fs.readFileSync(f)); return JSON.parse(u.subarray(4, 4 + u.readUInt32LE(0))); };
-for (const [dir, names] of [['human', [DONOR, 'sniper', ...FIGHTERS, ...TOWN]], ['modes/zombies/human', [...new Set(Object.values(DEAD).flat()), 'woman', 'man']]]) {
-  const D = path.join(A, dir), lods = list(path.join(D, 'lods.dat')), loose = list(path.join(D, 'loose.dat')), wrong = [];
+for (const [dir, names] of [['human', [DONOR, 'operator', ...FIGHTERS, ...TOWN]], ['modes/zombies/human', [...new Set(Object.values(DEAD).flat()), 'woman']]]) {
+  /* there is only one player, a friend at most three times: he may have more */ const D = path.join(A, dir), lods = list(path.join(D, 'lods.dat')), loose = list(path.join(D, 'loose.dat')), wrong = [];
   for (const n of names) {
     const miss = ['.glb', '_c.webp', '_n.webp', '_m.webp'].filter((e) => !fs.existsSync(path.join(D, n + e))); if (miss.length) { wrong.push(n + ' has no ' + miss); continue; }
     const b = fs.readFileSync(path.join(D, n + '.glb')), t = b.subarray(20, 20 + b.readUInt32LE(12)).toString(); if (t.includes('NaN')) { wrong.push(n + ' is broken (NaN)'); continue; }
     const j = JSON.parse(t), tri = [0, 1, 2].map((l) => { const m = j.meshes.find((q) => q.name === 'lod' + l); return m ? j.accessors[m.primitives[0].indices].count / 3 : 0; }), pos = j.accessors[j.meshes[0].primitives[0].attributes.POSITION];
-    if (tri.some((v) => !v) || tri[0] > 38100 || lods[n]?.length !== 4 || lods[n][0][0] / 3 > 24000 || lods[n][3][0] / 3 > 7000 || tri[2] > 2600) wrong.push(`${n} detail levels ${tri} ${J(lods[n]?.map((q) => q[0] / 3))}`);
+    if (tri.some((v) => !v) || tri[0] > (n === 'operator' ? 60000 : 38100) || lods[n]?.length !== 4 || lods[n][0][0] / 3 > (n === 'operator' ? 30000 : 24000) || lods[n][3][0] / 3 > 7000 || tri[2] > 2600) wrong.push(`${n} detail levels ${tri} ${J(lods[n]?.map((q) => q[0] / 3))}`);
     if (loose[n]?.[0] !== pos.count) wrong.push(n + ' loose cloth list does not fit'); if (pos.max[1] < 1.6 || pos.max[1] > 2.05 || pos.min[1] < -0.06 || Math.abs(pos.max[0] + pos.min[0]) > 0.08) wrong.push(`${n} stands wrong ${J([pos.min, pos.max])}`);
   }
   ok(!wrong.length, `${dir}: ${names.length} bodies complete, three levels, in limits ${wrong.join('; ')}`);

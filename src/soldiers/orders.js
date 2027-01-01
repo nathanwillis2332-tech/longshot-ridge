@@ -16,7 +16,7 @@ export const Orders = {
   _here() { const p = this.o.place; if (this.cycles || !p || this._how().team < 2 || p.type === 'street' || flat(p, this.pos) > 1.5 || Math.abs(p.y - this.pos.y) > 1) return false; const s = this.ctx.places?.spot(p, this.P.threat); return s ? this._take(s) : false; },
   _inTeam() { const T = this.team; return !!T && T.how.team > 1 && T.alive() > 1 && !T.back && this.role !== 'flank' && !this.dir.endgame; },
   /** May he run on now? In a team only when it is the turn of his pair, once. */
-  _turn() { return !this._inTeam() || this.team.may(this, this.dir.time); },
+  _myTurn() { return !this._inTeam() || this.team.may(this, this.dir.time); },
   /** He has a place that will do, and it is not his turn. */
   _waits() { const s = this.spot; return !!s && !s.wait && !!this.cycles && (this.role === 'there' || (this._inTeam() && !this.team.turn(this))) && s.pos.distanceTo(this.pos) < 1.2 && this.heat <= 1.5; },
   /** Out of his sight a few steps from here until it is his turn. */
@@ -28,7 +28,7 @@ export const Orders = {
   call(kind) { if (!this.alive || this.puppet) return; this.talkT = this.dir.time; this.animator.play('shout', { cup: !this.S.aim && !this.seat, call: kind }); cry(this.ctx, this, kind); this.ctx.events.emit('enemy:call', { enemy: this, kind }); },
   /** The next cover on the way to him, up to 30 m on, one he can fire from or one that only hides him; else a short run along the way there; else he stays. */
   _doBound() {
-    const { threat, d } = this.P, { keep, fan } = this._how(), mid = this.team.mid, a0 = Math.atan2(this.pos.x - threat.x, this.pos.z - threat.z), out = (p) => { if (!fan || mid == null) return 0; const a = Math.atan2(p.x - threat.x, p.z - threat.z), w = Math.abs(turn(a - mid)), v = Math.abs(turn(a0 - mid)); return -fan * Math.max(-1, Math.min(1, (w - v) / 0.35)); }, on = (p) => !(p.post && p.h > 3) && flat(p, threat) < d - 5, s = this.ctx.places?.next(this, threat, { r: 30, min: keep * 0.8, toward: 0.9, spread: 9, f: on, like: out }); if (s && this._walkTo(s)) return true; if (!this._turn()) return this._stay() || this._doWait();
+    const { threat, d } = this.P, { keep, fan } = this._how(), mid = this.team.mid, a0 = Math.atan2(this.pos.x - threat.x, this.pos.z - threat.z), out = (p) => { if (!fan || mid == null) return 0; const a = Math.atan2(p.x - threat.x, p.z - threat.z), w = Math.abs(turn(a - mid)), v = Math.abs(turn(a0 - mid)); return -fan * Math.max(-1, Math.min(1, (w - v) / 0.35)); }, on = (p) => !(p.post && p.h > 3) && flat(p, threat) < d - 5, s = this.ctx.places?.next(this, threat, { r: 30, min: keep * 0.8, toward: 0.9, spread: 9, f: on, like: out }); if (s && this._walkTo(s)) return true; if (!this._myTurn()) return this._stay() || this._doWait();
     const w = this._hidden(26, (p) => on(p) && flat(p, threat) > keep * 0.8, (p) => flat(p, this.pos) * 0.6 + flat(p, threat) + out(p)); if (w && this._walkTo(w)) return true; if (!this.sees && this._advance(threat, 17)) return true; return this._stay();
   },
   /** A place within r metres that hides him from the threat, whether or not one can fire from it: the best by `score` of those that pass f. Four lines of sight at most. */

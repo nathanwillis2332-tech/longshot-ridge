@@ -3,8 +3,9 @@ Writes public/assets/[modes/zombies/]human/loose.dat (gzip): u32 header length, 
 import json,struct,gzip,os,sys,numpy as np; from PIL import Image
 D=os.path.dirname(os.path.abspath(__file__))+'/../../../public/assets/'+('modes/zombies/' if 'zombies' in sys.argv else '')+'human/'; head={}; out=[]
 S=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); T={5126:'<f4',5120:'i1',5121:'u1',5123:'<u2',5125:'<u4'}
-for n in sorted(f[:-4] for f in os.listdir(D) if f.endswith('.glb')): # python3 loose.py [zombies]
-    b=open(D+n+'.glb','rb').read(); jl=struct.unpack_from('<I',b,12)[0]; j=json.loads(b[20:20+jl]); B=b[28+jl:]; head[n]=[]; mk=np.asarray(Image.open(D+n+'_m.webp').convert('RGB')).astype(float)/255
+for n in sorted(f[:-4] for f in os.listdir(D) if f.endswith('.glb') and os.path.exists(D+f[:-4]+'_c.webp'))+(['operator'] if 'zombies' in sys.argv else []): # python3 loose.py [zombies]
+    A=D if os.path.exists(D+n+'.glb') else D.replace('modes/zombies/','') # the soldier is a survivor of Dead Waves too
+    b=open(A+n+'.glb','rb').read(); jl=struct.unpack_from('<I',b,12)[0]; j=json.loads(b[20:20+jl]); B=b[28+jl:]; head[n]=[]; mk=np.asarray(Image.open(A+n+'_m.webp').convert('RGB')).astype(float)/255
     def get(k):
         a=j['accessors'][k]; v=j['bufferViews'][a['bufferView']]; c={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}[a['type']]; t=np.dtype(T[a['componentType']]); st=v.get('byteStride') or c*t.itemsize; o=v.get('byteOffset',0)+a.get('byteOffset',0)
         return np.ndarray((a['count'],c),t,B,o,(st,t.itemsize)).copy()
@@ -18,6 +19,7 @@ for n in sorted(f[:-4] for f in os.listdir(D) if f.endswith('.glb')): # python3 
         w=np.where(hem,S(1.00,.52,y),0.)+np.where(arm,.10,0.)+np.where(leg,.10*S(.16,.40,y)*S(1.0,.75,y),0.)
         w=np.maximum(w,np.where(scarf&(y<1.56),.55*S(1.50,1.28,y),0.)); tail=(scarf|(~skin&(y>1.45)))&(z<-.115)&(y<1.70)&(ax<.2); w=np.where(tail,np.maximum(w,.9*S(1.64,1.36,y)*S(-.115,-.165,z)),w)
         if n in('sniper','woman','man','riot'): w*=.5
+        if n=='operator': w*=.25 # plates, pouches and straps hold it all down
         f=np.where(skin,0.,np.where(top|leg|scarf,.35,.0)); f=np.where(arm|(leg&(y<.9)&(y>.2)),.8,f); f=np.maximum(f,np.where(skin,0,w)); f=np.where(y<.17,0,f); w=np.where(skin,0,w)
         # one value per place, smoothed over the surface so nothing tears
         _,first,inv=np.unique(np.round(P/2e-5).astype(np.int64),axis=0,return_index=True,return_inverse=True); inv=inv.reshape(-1); m=len(first); E=inv[I]; e=np.concatenate([E[:,[0,1]],E[:,[1,2]],E[:,[2,0]]]); cnt=np.bincount(inv,minlength=m)

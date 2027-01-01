@@ -1,5 +1,7 @@
 # Audio
-Everything is synthesised by `synth.js` (rendered once in `worker.js`), played by `index.js`. Nothing sounds before `ctx.audio.resume()` runs inside a user gesture (first click/key/touch also triggers it). In headless or without WebAudio every call is a silent no-op.
+Everything but the footsteps on sand, dirt and leaves is synthesised by `synth.js` (rendered once in `worker.js`), played by `index.js`. Nothing sounds before `ctx.audio.resume()` runs inside a user gesture (first click/key/touch also triggers it). In headless or without WebAudio every call is a silent no-op.
+
+Footsteps are recordings: `public/assets/sound/steps.dat` (7 on sand, 9 on hard dirt, 8 on leaves), cut by `tools/audio/steps.py`. Steps built from short ringing tones sound like wading, because a bubble is a short ringing tone. `tools/tests/audio/steps.mjs` counts such tones in every step and must find none. Until the file is there `stepSand` of `synth.js` is heard.
 
 ## API
 `play(name, {pos, gain=1, pitch=1, delay=0})` positional, delayed by distance/343, low-passed by distance and by walls (`ctx.solids.clear`), returns a voice with `kill()` or null.

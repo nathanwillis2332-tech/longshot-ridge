@@ -340,7 +340,7 @@ export class Fighter {
     this._turn(dt, sp);
   }
   _turn(dt, sp) {
-    const S = this.S; let want = this.yawWant; if (sp > 0.35 && !this.strafe) want = Math.atan2(this.vel.x, this.vel.z); if (want != null) { const d = wrap(want - S.yaw), dead = sp > 0.3 || S.aim > 0.1 ? 0 : 0.35; if (Math.abs(d) > (this.mode === 'life' ? 0.08 : dead) || this.turning) { this.turning = Math.abs(d) > 0.06; const m = (sp > 2 ? 6 : 3.6) * dt; S.yaw += clamp(d * Math.min(1, dt * 9), -m, m); } } if (sp < 0.05 && S.aim < 0.1 && this.path == null && this.mode === 'post') this.yawWant = null;
+    const S = this.S; let want = this.yawWant; if (sp > 0.35 && !this.strafe) want = Math.atan2(this.vel.x, this.vel.z); if (want != null) { const d = wrap(want - S.yaw), dead = sp > 0.3 || S.aim > 0.1 ? 0 : 0.35; if (Math.abs(d) > (this.mode === 'life' ? 0.08 : dead) || this.turning) { this.turning = Math.abs(d) > 0.06; const m = (sp > 2 ? 6 : 3.6) * dt, by = clamp(d * Math.min(1, dt * 9), -m, m); if (Number.isFinite(by)) S.yaw += by; else this.ctx.errors?.push(`soldier ${this.id} (${this.mode}): no number to turn by`); } } if (sp < 0.05 && S.aim < 0.1 && this.path == null && this.mode === 'post') this.yawWant = null;
     if (this.state === 'unaware') S.fatigue = Math.max(0, S.fatigue - dt * 0.03);
   }
   /** Two men on one spot: the one with the higher number steps aside. */
@@ -371,4 +371,5 @@ export class Fighter {
   dispose() { this.pieces?.dispose(); this.ragdoll?.dispose(); this.weapon?.removeFromParent(); this.weaponGroup?.removeFromParent(); this.human.dispose?.(); this.human.root.removeFromParent(); }
 }
 const seatFloor = (s, sc) => s.hip ?? 0.95 * sc; void damp; void smoothstep; void partOf; void EYE;
-Object.assign(Fighter.prototype, Life, Assault, Senses, Wounds, Orders, Charge);
+// The parts of a soldier from the files beside this one. Two functions of one name: the later one would silently take the place of the first (it once did, and nobody turned any more), so the game does not start then.
+for (const part of [Life, Assault, Senses, Wounds, Orders, Charge]) for (const k of Object.keys(part)) { if (k in Fighter.prototype) throw new Error(`soldiers: two functions are called ${k}`); Fighter.prototype[k] = part[k]; }
