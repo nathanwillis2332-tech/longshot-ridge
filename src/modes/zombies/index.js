@@ -20,7 +20,7 @@ export default {
   starts: { town: JUNGLE ? { label: 'Lowbank', x: -72, z: -368, yaw: -2.0, street: 'village' } : CITY ? { label: 'Bell Square', x: 2, z: -455, yaw: Math.PI, street: 'square' } : { label: 'Main street', x: 30, z: -470, yaw: Math.PI, street: 'town' } },
   start: 'town',
   /** Who you are. Changing it loads the page again. */
-  choices: { survivor: { mara: { label: 'Mara' }, dex: { label: 'Dex' } } },
+  choices: { survivor: { dex: { label: 'Dex' }, mara: { label: 'Mara' } } },
   arms: {
     ammo: { '40mm': { arm: 9 } },
     weapons: {   // half the reserve of the other modes

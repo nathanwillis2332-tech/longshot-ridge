@@ -16,7 +16,7 @@ export const castWord = (ctx) => (U.get('duo') ? `${U.get('duo').slice(0, 6).toU
 export const castSmall = (ctx) => !!ctx.settings.phone || ctx.settings.quality === 'low' || U.has('duo');
 /** The bodies of this match: fighters and the people of the town (human/cast.js); a mode may bring its own. Afterwards bases.town says how many of them, at the end of the list, live in the town. */
 export function bodies(ctx) { if (OWN) { const l = OWN.cast(ctx, castWord(ctx), castSmall(ctx)).map((name) => ({ name })); l.town = 0; return l; } const c = U.get('cast') ? { fighters: [DONOR, ...U.get('cast').split(',').filter((n) => n !== DONOR)], town: U.get('cast').split(',') } : castOf(castWord(ctx), castSmall(ctx)), l = [...new Set([...c.fighters, ...c.town])].map((name) => ({ name })); l.fighters = c.fighters; l.people = c.town; return l; }
-export const PLAYER_BASE = [{ name: 'sniper' }];
+export const PLAYER_BASE = [{ name: 'operator' }];   // helmet, headset, plate carrier, pouches, pack: one body with its own gloved hands
 const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false });
 /** Show an object to the shadow cascades a..b only: neither the camera nor the other cascades draw it. */
 const castOnly = (m, a, b = a) => { m.castShadow = true; m.receiveShadow = false; m.layers.disableAll(); for (let i = a; i <= b; i++) m.layers.enable(SHADOW_LAYER0 + i); return m; };
@@ -108,34 +108,9 @@ export function scanFactory(ctx, bases) {
   };
 }
 
-/** The player: the sniper body with the (better articulated) gloved hands of man3 let into the cuffs. Returns make(rig) -> meshes, plus the host surface the ghillie suit is sewn to. */
-export function scanPlayer(ctx, body, donor) {
-  if (!donor) return plainPlayer(ctx, body);
-  const D = .70710678, on = (x, y) => (Math.abs(x) - .178) * D - (y - 1.43) * D, CUT = .515, IN = .500;
-  const filter = (g, keep) => { const P = g.attributes.position, I = g.index.array, out = []; for (let i = 0; i < I.length; i += 3) { let k = 0; for (let j = 0; j < 3; j++) { const a = I[i + j]; if (keep(P.getX(a), P.getY(a), P.getZ(a))) k++; } if (k === 3) out.push(I[i], I[i + 1], I[i + 2]); } const o = new THREE.BufferGeometry(); for (const n in g.attributes) o.setAttribute(n, g.attributes[n]); o.setIndex(g.attributes.position.count > 65535 ? new THREE.Uint32BufferAttribute(out, 1) : new THREE.Uint16BufferAttribute(out, 1)); o.boundingSphere = g.boundingSphere; o.boundingBox = g.boundingBox; return o; };
-  const isArm = (x, y) => Math.abs(x) > .44 && y < 1.2, noHand = (x, y) => !(isArm(x, y) && on(x, y) > CUT), handOnly = (x, y) => isArm(x, y) && on(x, y) > IN;
-  const g0 = filter(body.geo[0], noHand), g1 = filter(body.cast[0], noHand), g2 = filter(body.cast[1], noHand), h0 = filter(donor.geo[0], handOnly), hp = h0.attributes.position.clone(), h1 = filter(donor.cast[0], handOnly);
-  for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), a = on(x, y); if (!isArm(x, y)) continue; const k = THREE.MathUtils.lerp(.76, 1, THREE.MathUtils.smoothstep(a, .47, .565)), s = Math.sign(x), p = (Math.abs(x) - .178) * D + (y - 1.43) * D, q = p * k, cz = .012; hp.setXYZ(i, s * (.178 + (a + q) * D), 1.43 + (q - a) * D, cz + (z - cz) * k); }
-  h0.setAttribute('position', hp);
-  const sway = swayUniforms(), u = (d) => ({ ...sway, uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkinT: { value: V3(.98, .95, .90) }, uDusty: { value: new THREE.Vector2(d, 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } });
-  const near = material(body.tex, u(.42)), hands = material(donor.tex, u(.1)), far = material(null, u(.42)), S = new THREE.Sphere(V3(0, .9, 0), 1.7);
-  const make = (rig, l) => {
-    const mk = (g, m, cast, recv, n) => { const s = new THREE.SkinnedMesh(g, m); s.name = 'player-' + n + l; s.castShadow = cast; s.receiveShadow = recv; rig.root.add(s); s.bind(rig.skeleton, new THREE.Matrix4()); s.boundingSphere = S.clone(); s.computeBoundingSphere = () => {}; return s; };
-    if (l) return [mk(body.geo[l], far, true, true, 'body')];
-    return [mk(g0, near, false, true, 'body'), mk(h0, hands, false, true, 'hands'), castOnly(mk(g1, SHADOW_ONLY, true, false, 'shade'), 0), castOnly(mk(h1, SHADOW_ONLY, true, false, 'shadeh'), 0), castOnly(mk(g2, SHADOW_ONLY, true, false, 'shade2'), 1)];
-  };
-  /** ghillie host: 0 = nothing grows here */
-  const grow = (p) => { const y = p.y, ax = Math.abs(p.x);
-    if (y > 1.52 && ax < .17) return y > 1.695 ? 1.7 : p.z < .0 ? 2.0 : 0;
-    if (p.z < -.165) return 1.25 * THREE.MathUtils.smoothstep(y, 1.35, 1.42);
-    if (ax > .16) { const a = on(p.x, y); return a < .19 && y > 1.1 ? 1.15 * (1 - Math.max(0, a - .05) / .14) : 0; }
-    return p.z < .02 ? (y > 1.38 ? 1.2 : 0) : y > 1.43 ? .7 : 0; };
-  const host = (l) => { const g = body.geo[Math.min(l, 1)], n = g.attributes.normal, w = g.attributes.skinWeight, c = g.attributes.position.count, N = new Float32Array(c * 3); for (let i = 0; i < c; i++) { N[i * 3] = n.getX(i); N[i * 3 + 1] = n.getY(i); N[i * 3 + 2] = n.getZ(i); } const W = new Uint8Array(c * 4), J = new Uint8Array(c * 4), si = g.attributes.skinIndex; for (let i = 0; i < c; i++) for (let k = 0; k < 4; k++) { W[i * 4 + k] = Math.round(w.getComponent(i, k) * 255); J[i * 4 + k] = si.getComponent(i, k); } const P = new Float32Array(c * 3), gp = g.attributes.position; for (let i = 0; i < c; i++) { P[i * 3] = gp.getX(i); P[i * 3 + 1] = gp.getY(i); P[i * 3 + 2] = gp.getZ(i); } return { P, N, J, W, C: new Uint8Array(c * 4), I: g.index.array, n: c }; };
-  return { make, host, grow, sway, materials: { near, hands, far }, dispose() { near.dispose(); hands.dispose(); far.dispose(); } };
-}
-/** A player's body that needs nothing let in or grown on. */
-function plainPlayer(ctx, body) {
-  const u = { ...swayUniforms(), uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkinT: { value: V3(1, 1, 1) }, uDusty: { value: new THREE.Vector2(.3, 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, ...OWN?.heroUniforms() };
+/** The player: one body with everything on it. Returns make(rig, level) -> meshes. */
+export function scanPlayer(ctx, body) {
+  const u = { ...swayUniforms(), uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkinT: { value: V3(1, 1, 1) }, uDusty: { value: new THREE.Vector2(body.name === 'operator' ? .12 : .3, 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, ...OWN?.heroUniforms() };
   const near = material(body.tex, u), far = material(null, u), S = new THREE.Sphere(V3(0, .9, 0), 1.7);
   const make = (rig, l) => {
     const mk = (g, m, cast, recv, n) => { const s = new THREE.SkinnedMesh(g, m); s.name = 'player-' + n + l; s.castShadow = cast; s.receiveShadow = recv; rig.root.add(s); s.bind(rig.skeleton, new THREE.Matrix4()); s.boundingSphere = S.clone(); s.computeBoundingSphere = () => {}; return s; };

@@ -12,3 +12,6 @@ for n in $W; do echo "== $n"; python3 $D/prep.py $S/$n.glb $T/p_$n.glb; case $n 
   granny) ZOMBIE=1 WRAP=1 LODS=38000,6500,2000 $D/build.sh $T/p_$n.glb $n ;;
   fireman) THUMB=front ZOMBIE=1 LODS=38000,6500,2000 $D/build.sh $T/p_$n.glb $n ;;
   *) ZOMBIE=1 LODS=38000,6500,2000 $D/build.sh $T/p_$n.glb $n ;; esac; done
+# The player (1 January 2027), from three drawn views (front, back, left). project.py first puts the cloth of the pictures back on the model:
+#   STIFF=6 python3 project.py operator.glb operator_p.glb front.png:0:1:4 back.png:180:1:4 left.png:90:.7:1.2
+#   SAT=.9 LUM=.86 python3 prep.py operator_p.glb $T/p_operator.glb 90000; LODS=56000,7000,1800 CENTRE=hands ./build.sh $T/p_operator.glb operator; then lods.mjs and loose.py, both also with "zombies"

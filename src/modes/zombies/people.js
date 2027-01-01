@@ -12,7 +12,7 @@ const DYES = [[.030, .034, .042], [.060, .055, .046], [.042, .052, .038], [.085,
 /** The newer bodies, measured on the models */
 Object.assign(EYES, { granny: [.031, 1.668, .122], gaunt: [.031, 1.667, .11], worker: [.030, 1.663, .118], fireman: [.030, 1.652, .142] });
 export const KINDS = ['nurse', 'hoodie', 'office', 'fat', 'riot', 'brute'];
-export const SURVIVORS = { mara: 'woman', dex: 'man' };
+export const SURVIVORS = { mara: 'woman', dex: 'operator' };
 const cutU = () => ({ uCutA: { value: new THREE.Vector4(9, 9, -9, -9) }, uCutB: { value: new THREE.Vector4(9, 0, 0, 0) } });
 export const people = {
   bases: KINDS,
@@ -20,7 +20,7 @@ export const people = {
   cast(ctx, word, small) { this.has = deadOf(word, small); return [...new Set(KINDS.flatMap((k) => this.has[k]))]; },
   bodyOf(kind, id) { const l = this.has?.[kind] || [kind]; return l[id % l.length]; },
   /** Who plays, and with a friend who the friend is: [name, body]. */
-  heroes(ctx) { const me = ctx.settings.survivor === 'dex' ? 'dex' : 'mara', o = me === 'dex' ? 'mara' : 'dex'; return { me: [me, SURVIVORS[me]], other: [o, SURVIVORS[o]] }; },
+  heroes(ctx) { const me = ctx.settings.survivor === 'mara' ? 'mara' : 'dex', o = me === 'dex' ? 'mara' : 'dex'; return { me: [me, SURVIVORS[me]], other: [o, SURVIVORS[o]] }; },
   heroUniforms: () => ({ uRot: { value: new THREE.Vector4(0, 0, 0, 0) }, uEye: { value: new THREE.Vector4(0, 0, 0, 0) }, uEyeC: { value: V3(0, 0, 0) }, ...cutU() }),
   geometry: limbs,
   /** What one of the dead has on. R, pick: his own chance. */
