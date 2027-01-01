@@ -1,20 +1,20 @@
 # Where the work stands
 
-Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, morning (New York).
+Read this first when you take over. Whoever changes something updates this file in the same commit (rule in `AGENTS.md`). Last updated: 31 December 2026, evening (New York).
 
 ## In one minute
 
-- **All three live sites run this repository since 31 December, 8:50 am:** Mission 35, Waves 23, Dead Waves 23, all from `main` 5da9613, with up to four players. On each site two browsers opened a room with the button, joined by the link and met, without errors. Real phones: not reported yet.
-- The owner merged pull requests 1, 2 and 3. **Nobody but the owner merges into `main` or pushes to it.** Vercel is his as well; on 31 December he had the two other sites moved ("Just fix the other games").
+- **All three live sites run `main` 045b30e since 31 December, about 2 pm (Eastern):** Mission 36, Waves 24, Dead Waves 24, up to four players. Checked on the live sites: the code files are the ones built from `main`, all three carry the same build stamp (5ef3051b89), and three browsers, one from each site, met in one room of Waves without errors. Real phones: not reported yet.
+- The owner merged pull requests 1, 2, 3 and 4. **Nobody but the owner merges into `main` or pushes to it.** Vercel is his as well; on 31 December he had the two other sites moved ("Just fix the other games").
 - **A merge into `main` updates only Mission by itself.** The Vercel projects `longshot-ridge-waves` and `dead-waves` are still connected to the old repository, their new versions were built by hand from `longshot-ridge` `main`. Until the owner connects them (each project: Settings, Git, disconnect, connect `longshot-ridge`), both need a new production deployment from `main` after every merge, and `longshot-dead-waves.vercel.app` has to be pointed at the new one (it is tied to the branch `zombies` of the old repository). All three must run the same version, else friends cannot follow from one to the other.
-- To go back: the old deployments are still there, Waves 13 `dpl_5SHi4NteBrT6t7wN68xLYMKdSDSR`, Dead Waves 13 `dpl_Ejcz83vb6SaugY4dZhfEiLHjksjX`. Set in Vercel: GAME_MODE `waves` and `zombies`; in `dead-waves` the ignored build step lets only `longshot-ridge` through (before: only the branch `zombies`).
+- To go back: the old deployments are still there. The version before this one (`main` 5da9613): Mission `dpl_A1s14fb5HyQoTCJiDFT76AAYDqFx`, Waves 23 `dpl_6gK1ABNa6Ft1quRadH4iA24mt7D2`, Dead Waves 23 `dpl_7i3M84r2wtRC8VuNGpnD4zosq4Aj`. From before the move: Waves 13 `dpl_5SHi4NteBrT6t7wN68xLYMKdSDSR`, Dead Waves 13 `dpl_Ejcz83vb6SaugY4dZhfEiLHjksjX`. Set in Vercel: GAME_MODE `waves` and `zombies`; in `dead-waves` the ignored build step lets only `longshot-ridge` through (before: only the branch `zombies`).
 
 ## Taking over
 
 1. Clone the repository, `git switch next`, `npm ci`, `npm run dev` (Mission; add `?mode=waves` or `?mode=zombies`, `&map=city` or `jungle`). Node 22. For Blender work: `pip install bpy`.
 2. Read `AGENTS.md` (the rules, they bind AI agents too), then this file, then `ARCHITECTURE.md`. What each piece did and measured: `docs/plan/results.md`. How we work on one piece: `docs/plan/work-rules.md`.
 3. Next steps, in this order:
-   - the pull request `next` into `main`: a page that freezes twice while it loads no longer drops its line (found on the live sites: the friend's line was dialled again after about a minute of loading on a slow machine), and a friend's 40 mm rounds all count when several are in the air (open point 1). After the merge deploy the two other sites as well, see above;
+   - done on 31 December: pull request 4 (a page that freezes twice while it loads keeps its line; a friend's 40 mm rounds all count), 116 of 116, run 53004087181, merged and live on all three sites;
    - the owner tries real phones on different networks, two to four of them;
    - then the open points, then "For later", one at a time.
 4. Merge conflicts inside the very long lines: `python3 tools/linemerge.py`.
@@ -64,6 +64,28 @@ Each piece lands on `next` as one commit (the look pass as several), with `READM
 8. Freeze on the owner's iPhone: fixed after two causes were found, but never seen here, so not proven on a real phone. If it happens again: Settings shows "Longest stop so far".
 9. Easy in the city may be too quiet: no hit on the scripted player in six games.
 10. With all pieces together the desert valley on High has 452 draw calls, 2 over the limit.
+
+## Next piece: graphics
+
+The full brief is `docs/plan/graphics-brief.md`. Work is on the branch `graphics`, made from `next`. Nobody pushes to `main`.
+
+**Props and guns, night of 31 December (version 39 / 27 / 27, built on `graphics-props`, put into `graphics-people` and pull request 6).** The owner stopped the other agent ("I stopped grok so continue with what you need with higgsfield", "I want great detail / High quality", "And make the guns more realistic"). Done, in all modes: eight scanned props in place of the modelled ones (see ARCHITECTURE, Scanned props); all guns with real metal, wood and webbing, wear that comes and goes, engraved invented numbers and slings drawn up along the gun. Found and fixed on the way: 56 % of a sandbag wall of version 37 could be looked through (now 0); stones and dead trees stood elsewhere in their farther versions, so their shadows lay beside them; a rocket man boxed in behind a wall never fired (`_stepOut` now searches wider). First full run of pull request 6 (53075185395): 116 of 120, the four failures were that rocket man and three checks that the new roll of the dice upset (one fight judged alone; rounds over a man who lay down; a bomb runner taken for an ordinary man): all four repeated here, put right and green. Second full run (53087997746, commit 96b4c3c): 121 of 121 passed; pull request 6 is ready for the owner to merge, pull request 5 is contained in it. Measured in the desert, before and after: draw calls the same, triangles a little fewer (High 18.08 to 17.81 million over eight views, Low 9.46 to 9.30). Download on a phone: Mission desert 82.4 MB in packs (78.9 before), about 3.5 MB more per map. Credits: 142 for this, 472 of the 600 together. **Left out on purpose: new paint for the trucks (looked at all five up close, they are good, a generated repaint would only blur them) and the crate (the wooden crates here are good).** Ideas for the remaining 128: nothing needs them now. Real phones: not tried.
+
+**New people and the bomb runner, 31 December, late evening (branch `graphics-people`, made from `graphics`, so it contains the sandbags too).** The owner said: "Do what you can with higgsfield for improvements" (after buying 1,000 credits), and wanted an enemy who carries explosives. Done: 8 bodies for Mission and Waves (4 townspeople, 4 fighters), 4 for Zombies, chosen per match (`src/human/cast.js`); a bomb runner with a pack in Mission and Waves (`src/soldiers/charge.js`). Left out on purpose: an explosive vest, and a man who sets it off on himself; he throws the pack and runs. The market woman, the worker and a crate had been generated by the other agent for stage 1; the first two are used here, **the crate (its job is in the owner's Higgsfield history, 31 December 23:54 UTC) is not built in yet.** Stage 1's truck repaint and the other props are open. Credits: 330 of the 600 are spent, both agents together (balance on 31 December: 670.5). Checks on the finished build: unit checks 32 of 32, `humans/cast.test`, `enemies/runner` in Mission and Waves, `civilians/town` (its rocket also hit a hostile who happened to stand near with the new random order, so the check moves hostiles away first). The checks with friends ran out of time here; see the run of the pull request. The first push (808d93c) did not start Zombies in the finished build, only on the development server: `cast.js` was packed with the game and so loaded the game before the values of the mode; it is in the group `mode` of `vite.config.js` now. Whatever `src/modes/<mode>/index.js` imports from the shared code must be in that group. Pictures with `quality/lineup.mjs`. Download on a phone about as before (Mission desert 78.4 MB in packs and about 2 MB for each of 5 bodies; before 89.5). Town on High 2.81 million triangles (before 2.90), still over the limit. Real phones: not tried. **Sandbags still look like stacked discs in the town picture; worth another go.**
+
+**Stage 0, sandbags (all modes), 31 December evening:** done on `graphics`. The old bags were smooth domes. They are now flattened burlap bags, staggered, with dust in the folds. Outer size kept. Other packed shapes in both desert `sites.dat` files are byte for byte as before. City and jungle `props.dat` were rebuilt from the shared pack. Check: `sites/sandbags` (fails on the old domes). Credits spent: 0.
+
+Looked at in the game, same spots as before: desert post and town, close up, High and a phone setting; jungle camp; Zombies desert post and town at night. Clearly better than the domes. Still not elite: the bags are a little even, seams and tied corners are faint, a few gaps remain between bags. Real iPhone: not tried. Zombies before pictures: not taken; the old bags there were the same packed shapes as Mission.
+
+Download before and after this piece (build print, same to 0.1 MB): Mission and Waves desert 89.5 MB, city 77.0, jungle 88.1; Zombies desert 74.5, city 65.4, jungle 76.5.
+
+Town on High, same camera as before: 257 draw calls, 2.896 million triangles (before 2.895 million). Still over 2.5 million, as listed above. Post on High: 277 draw calls, 2.310 million triangles (before 2.306 million). Zombies town on High after: 284 draw calls, 2.864 million triangles. Valley draw calls not remeasured this step. `game.errors` was empty on every sandbag picture run.
+
+`npm run test:unit`: 31 of 31. Builds of all three modes: passed. `npm test` (the whole suite) was not run for this stage. `tools/tests/quality/views.mjs` was not run.
+
+The owner has since allowed Higgsfield work (see above), up to the 600 credits named to him; see the balance before spending.
+
+Blender here is 5.2.6, not 5.3.1. `python3 -c "import bpy"` fails; the bake ran with Blender's own Python.
 
 ## For later, one at a time
 

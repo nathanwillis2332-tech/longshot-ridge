@@ -14,6 +14,7 @@ import { makeSway } from '../../../human/motion/sway.js';
 import { HitVolumes } from '../../../enemies/volumes.js';
 import { AMMO, damageAt } from '../../../core/ammo.js';
 import { TYPES } from './types.js';
+import { people } from '../people.js';
 import { sever, mend } from './gore.js';
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -23,7 +24,7 @@ export class Zombie {
   constructor(dir, id, kind) {
     const ctx = (this.ctx = dir.ctx); this.dir = dir; this.id = id; this.kind = this.mesh = kind; this.type = TYPES[kind]; this.isFighter = true; const r = (this.rng = makeRng(dir.seed * 31 + id * 977 + 5)); this.variant = id;
     this.traits = { pitch: r.range(0.82, 1.14) * (kind === 'brute' ? 0.62 : kind === 'fat' ? 0.8 : kind === 'nurse' ? 1.35 : 1) }; this.scale = r.range(...this.type.body); this.o = {};
-    this.human = ctx.humans?.create ? ctx.humans.create({ role: 'fighter', variant: id, kind }) : dir.stub(); this.rig = this.human.rig; if (!this.human.root.parent) ctx.scene.add(this.human.root); if (this.human.root !== this.rig.root && !this.rig.root.parent) this.human.root.add(this.rig.root);
+    this.human = ctx.humans?.create ? ctx.humans.create({ role: 'fighter', variant: id, kind: people.bodyOf(kind, id) }) : dir.stub(); this.rig = this.human.rig; if (!this.human.root.parent) ctx.scene.add(this.human.root); if (this.human.root !== this.rig.root && !this.rig.root.parent) this.human.root.add(this.rig.root);
     this.animator = new Animator(ctx, this.rig, { seed: 100 + id * 13, scale: this.scale, who: this, style: { lean: r.range(2, 9), width: r.range(0.95, 1.3) } }); this.animator.footstep = (e) => { e.who = this; ctx.events.emit('footstep', e); };
     { const st = { hips: this.rig.bones.hips, root: this.rig.root, yawRate: 0 }; this.cloth = makeSway(() => { st.yawRate = this.ragdoll ? 0 : this.animator.yawRate || 0; return st; }, id * 1.7); if ('driver' in this.human) this.human.driver = this.cloth; }
     this.vol = new HitVolumes(this.rig, this.scale, true); this.pos = new V3(); this.vel = new V3(); this.eye = new V3(); this.look = new V3(); this.home = new V3(); this.goal = new V3(1e9, 0, 0); this.ragdoll = null; this.path = null;

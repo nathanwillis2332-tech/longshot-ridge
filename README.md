@@ -61,7 +61,7 @@ Arms, legs and heads come off; without a leg they crawl. When one grabs you, tap
 
 ## The places
 
-The city's houses have real window frames, shutters, doors, shop fronts, balconies, cornices and chimneys, with worn edges and knocked-off corners; behind closed windows you look into deserted rooms, some with curtains, a few with a lamp (in Zombies it flickers). Nobody is ever in those: whoever shoots at you stands in a window without glass. Rubble, bricks, paper, leaves and weeds lie in the corners of city and desert town. The jungle river is clear at the bank and dark in the middle, with foam where rocks and posts stand in it.
+The city's houses have real window frames, shutters, doors, shop fronts, balconies, cornices and chimneys, with worn edges and knocked-off corners; behind closed windows you look into deserted rooms, some with curtains, a few with a lamp (in Zombies it flickers). Nobody is ever in those: whoever shoots at you stands in a window without glass. Rubble, bricks, paper, leaves and weeds lie in the corners of city and desert town. Sandbag walls are stacks of flattened burlap bags, staggered, with dust in the folds. The jungle river is clear at the bank and dark in the middle, with foam where rocks and posts stand in it.
 
 ## Light
 
@@ -146,4 +146,4 @@ Playing together needs the room service in the folder `relay`, which runs on Clo
 
 The three sites build from this repository. Each Vercel project has the environment variable GAME_MODE set to `mission`, `waves` or `zombies`; the rest is in `vercel.json`.
 
-The world, trucks, buildings, weapons, effects and sounds were made in code and in Blender for this game, with some photo-scanned surfaces. The people were generated with Higgsfield and fitted to the game's own skeleton and animation. `CREDITS.md` lists everything that comes from elsewhere.
+The world, trucks, buildings, weapons, effects and sounds were made in code and in Blender for this game, with some photo-scanned surfaces. The people (since version 38 / 26 / 26 twelve more of them: townspeople, fighters and the dead; every match has others) and, since version 39 / 27 / 27, sandbags, sacks, hay, tyres, drums, jars, firewood and rubble were generated with Higgsfield and fitted to the game's own skeleton and animation. Mission and Waves also have a bomb runner: a man with a big pack and a red lamp who runs at you. Shoot the pack. `CREDITS.md` lists everything that comes from elsewhere.

@@ -148,8 +148,10 @@ def bipod(m, l, piv, sx, L_=.243, splay=.36, r=.0072, parent=None, mats=(ANOD, S
             if spring: t = np.linspace(0, 1, 92); a = t * 11 * TAU; u = np.cross((0, 0, 1), sp); c = p + sp * (.028 + L_ * .33 * t)[:, None]; m.add(nm, STEEL, tube(c + u * (np.cos(a) * r * 1.32)[:, None] + np.array([0, 0, 1.]) * (np.sin(a) * r * 1.32)[:, None], .0011, 3, cap=False))
             allen(m, nm, l, p + sp * L_ * .56 + np.array([0, 0, r * 1.2]), (0, 0, 1), .0042, .004); m.add(nm, A, box(p + sp * .004, (.017, .020, .022), .002, .004), .2)
 def footpos(piv, sx, L_=.243, splay=.36): q = np.hypot(splay, .93); return {s: (k * (sx + L_ * splay / q), piv[1] - L_ * .93 / q, piv[2]) for s, k in (('L', 1), ('R', -1))}
+SAG = .50
 def sling(m, l, pts, w=.026, seed=1, node='Body', buckles=True, mat=WEB):
-    n = 56 if l.hi else 14; sl = spline(pts, n); q = np.linspace(0, 9, n); nr = np.tile([1., .1, 0], (n, 1)); nr[:, 0] += .15 * np.sin(q); nr[:, 1] += .25 * np.sin(q * .8 + seed); m.add(node, mat, ribbon(sl, nr, w, .0017, .01, seed), .2)
+    p0, p1 = np.array(pts[0], float), np.array(pts[-1], float); pts = [tuple(np.array([q[0], (p0 + (p1 - p0) * ((q[2] - p0[2]) / (p1[2] - p0[2])))[1] * (1 - SAG) + q[1] * SAG, q[2]])) for q in pts] # drawn up along the gun, not hanging in a big bow
+    n = 56 if l.hi else 14; sl = spline(pts, n); sl[1:-1, 1] += .0035 * np.sin(np.linspace(0, 11, n) + seed)[1:-1]; q = np.linspace(0, 9, n); nr = np.tile([1., .1, 0], (n, 1)); nr[:, 0] += .15 * np.sin(q); nr[:, 1] += .25 * np.sin(q * .8 + seed); m.add(node, mat, ribbon(sl, nr, w, .0017, .01, seed), .2)
     if l.hi:
         for i in ((7, n - 9) if buckles else ()):
             p = sl[i]; d = sl[i + 1] - sl[i - 1]; m.add(node, STEEL, move(extrude([(-w * .7, -.009, .003), (w * .7, -.009, .003), (w * .7, .009, .003), (-w * .7, .009, .003)], -.0022, .0022, .0007, .003, holes=[rrect(-w * .52, -.0055, w * .52, .0055, .002)], **NG), p, rx=-np.arctan2(d[1], d[2])), .1)
@@ -259,3 +261,34 @@ def unbury(bk, n=24, maxd=.07, thr=.45, minlen=.018):
         a, b = a[q], b[q]; new = A.copy()
         for k in (.18, .40): P = V[a] + (V[b] - V[a]) * k; v = bvh.ao(P.astype(np.float32), N[a], n, maxd); np.maximum.at(new, a, v * (.92 if k < .3 else .8))
         d['AO'] = new
+
+# ---- engraved markings: invented calibres and numbers, no makers. Strokes on a 4 x 6 grid, one flat strip each, a hair above the surface; only on the nearest level
+STROKES = {'0': ['0006464000'], '1': ['152620'], '2': ['0506464303004000'[:14]], '3': ['0646403000'[:10], '1343'], '4': ['300630'[:4] + '02' + '42'], '5': ['4606034341400000'[:14]], '6': ['460600404303'], '7': ['064610'], '8': ['0006464000', '0343'], '9': ['434606034340'[:12]], 'A': ['00264 0'.replace(' ', ''), '1232'], 'B': ['000636453403', '3441400 0'.replace(' ', '')], 'C': ['46060040'], 'D': ['00063645413000'], 'E': ['46060040', '0333'], 'F': ['460600', '0333'], 'G': ['460600404323'], 'H': ['0006', '4046', '0343'], 'I': ['2026'], 'L': ['060040'], 'M': ['0006234640'], 'N': ['00064046'], 'O': ['0006464000'], 'P': ['0006464303'], 'R': ['0006464303', '2340'], 'S': ['460603434000'], 'T': ['0646', '2620'], 'U': ['06004046'], 'V': ['062046'], 'X': ['0046', '0640'], '.': ['2021'], '-': ['0343'], '/': ['0046'], ' ': [], 'J': ['01103046'], 'K': ['0006', '4602', '1340'], 'Q': ['0006464000', '2240'], 'W': ['0600234046'], 'Y': ['062346', '2320'], 'Z': ['06460040']}
+def mark(m, l, text, side, z, y, h=.0032, node='Body', mat=None, roam=.06):
+    """writes on the flat side of the receiver nearest to (z, y); side 1 = left (+X). Looks for a flat place by itself and leaves the mark out when there is none"""
+    if not l.hi: return False
+    mat = BRIGHT if mat is None else mat; T = np.concatenate([V[F] for V, F, E, k, sd in m.nodes[node]['parts'] if k not in (WEB, WRAP, JUTE)]); A = T[:, 0]; e1 = T[:, 1] - A; e2 = T[:, 2] - A; det = e1[:, 1] * e2[:, 2] - e1[:, 2] * e2[:, 1]; ok = np.abs(det) > 1e-14; A, e1, e2, det = A[ok], e1[ok], e2[ok], det[ok]
+    def surf(zz, yy): dy, dz = yy - A[:, 1], zz - A[:, 2]; u = (dy * e2[:, 2] - dz * e2[:, 1]) / det; v = (e1[:, 1] * dz - e1[:, 2] * dy) / det; k = (u >= 0) & (v >= 0) & (u + v <= 1); x = (A[:, 0] + u * e1[:, 0] + v * e2[:, 0])[k] * side; return x.max() if len(x) else -1
+    u = h / 6; W = len(text) * u * 5.6; best = None
+    for dy in np.arange(-.022, .0221, .0015):
+        for dz in np.arange(-roam, roam + .001, .004):
+            c = abs(dy) * 2 + abs(dz)
+            if best and c >= best[0]: continue
+            X = [surf(z + dz + a * (W / 2 + .002), y + dy + b * (h / 2 + .001)) for a in np.linspace(-1, 1, max(5, len(text) + 2)) for b in (-1, -.4, .4, 1)]
+            if min(X) > .004 and max(X) - min(X) < .00012: best = (c, z + dz, y + dy, max(X))
+    if not best: print('   no flat place for', text, side); return False
+    _, z, y, x = best; x += .00011; V = []; F = []; w = u * .36
+    for i, ch in enumerate(text):
+        for st in STROKES[ch]:
+            P = np.array([(int(st[k]) * u + i * 5.6 * u - W / 2, int(st[k + 1]) * u - h / 2) for k in range(0, len(st) - 1, 2)])
+            for a, b in zip(P[:-1], P[1:]):
+                d = b - a; L_ = np.hypot(*d)
+                if L_ < 1e-9: continue
+                d = d / L_; q = np.array([-d[1], d[0]]) * w; a = a - d * w; b = b + d * w; o = len(V); V += [(side * x, y + r[1], z - side * r[0]) for r in (a - q, b - q, b + q, a + q)]; F += [(o, o + 1, o + 2), (o, o + 2, o + 3)]
+    V = np.array(V); F = np.array(F); n = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]]); F = F if n[0] * side > 0 else F[:, ::-1]; m.add(node, mat, (V, F, np.zeros(len(V))), .2); return True
+MARKS = dict(ar=[('MOD 4  CAL 5.56', 1, .040, .050, .0030), ('SN 204417', 1, -.020, .050, .0030)], ak=[('7.62X39', 1, .070, .040, .0032), ('KT 318804', 1, .070, .034, .0032), ('1974', -1, .070, .036, .0034)], smg=[('CAL 9MM', 1, .040, .040, .0030), ('SN 77162', 1, .040, .034, .0030)],
+    dmr=[('CAL 7.62', 1, .060, .030, .0032), ('SN 050921', 1, .060, .024, .0032)], amr=[('CAL .50', 1, .060, .040, .0042), ('SN 00318', 1, .060, .032, .0042)], lmg5=[('LMG 5.56', 1, .060, .040, .0032), ('SN 41120', 1, .060, .034, .0032)], mmg=[('MG 7.62', 1, .060, .050, .0036), ('SN 90355', 1, .060, .043, .0036)],
+    shotgun=[('12 GA 3 IN', 1, .050, .050, .0032), ('SN 66208', 1, .050, .044, .0032)], gl=[('40MM', 1, .050, .040, .0036), ('SN 1207', 1, .050, .033, .0036)])
+def marks(m, k, l):
+    for t, *a in MARKS.get(k, ()): mark(m, l, t, *a)
+    return m

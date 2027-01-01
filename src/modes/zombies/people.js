@@ -1,6 +1,7 @@
 // The bodies of this mode: the dead, and the two survivors you can be. What they wear, how dead they look, and which arms, legs and heads are still on (text for the surface shader in human/outfits/scans.js).
 // Nothing here may import a file of the shared game: it is read before the game is loaded.
 import * as THREE from 'three';
+import { deadOf } from '../../human/cast.js';   // names only, no code of the game
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 /** share of every vertex that belongs to the left arm, right arm, left leg, right leg: what can be torn off */
 const limbOf = (n) => (/^(upperArm|foreArm|hand|thumb|index|middle|ring|pinky)/.test(n) ? 0 : /^(thigh|shin|foot|toes)/.test(n) ? 2 : -9) + (/R$/.test(n) ? 1 : 0);
@@ -8,11 +9,16 @@ function limbs(e, bones) { const J = e.attributes.skinIndex, W = e.attributes.sk
 /** where the eyes are on each head: half distance, height, depth */
 const EYES = { nurse: [.031, 1.664, .10], hoodie: [.031, 1.664, .10], office: [.031, 1.664, .10], fat: [.031, 1.664, .10], riot: [.031, 1.64, .10], brute: [.031, 1.64, .12] };
 const DYES = [[.030, .034, .042], [.060, .055, .046], [.042, .052, .038], [.085, .080, .070], [.075, .030, .028], [.034, .040, .060], [.100, .088, .066], [.052, .044, .040], [.115, .112, .105], [.045, .060, .062]];
+/** The newer bodies, measured on the models */
+Object.assign(EYES, { granny: [.031, 1.668, .122], gaunt: [.031, 1.667, .11], worker: [.030, 1.663, .118], fireman: [.030, 1.652, .142] });
 export const KINDS = ['nurse', 'hoodie', 'office', 'fat', 'riot', 'brute'];
 export const SURVIVORS = { mara: 'woman', dex: 'man' };
 const cutU = () => ({ uCutA: { value: new THREE.Vector4(9, 9, -9, -9) }, uCutB: { value: new THREE.Vector4(9, 0, 0, 0) } });
 export const people = {
   bases: KINDS,
+  /** Which bodies are loaded for a match, and which one this dead man has (human/cast.js). */
+  cast(ctx, word, small) { this.has = deadOf(word, small); return [...new Set(KINDS.flatMap((k) => this.has[k]))]; },
+  bodyOf(kind, id) { const l = this.has?.[kind] || [kind]; return l[id % l.length]; },
   /** Who plays, and with a friend who the friend is: [name, body]. */
   heroes(ctx) { const me = ctx.settings.survivor === 'dex' ? 'dex' : 'mara', o = me === 'dex' ? 'mara' : 'dex'; return { me: [me, SURVIVORS[me]], other: [o, SURVIVORS[o]] }; },
   heroUniforms: () => ({ uRot: { value: new THREE.Vector4(0, 0, 0, 0) }, uEye: { value: new THREE.Vector4(0, 0, 0, 0) }, uEyeC: { value: V3(0, 0, 0) }, ...cutU() }),
@@ -20,7 +26,7 @@ export const people = {
   /** What one of the dead has on. R, pick: his own chance. */
   outfit(base, R, pick) {
     const dye = (k) => { const c = pick(DYES); return new THREE.Vector4(c[0] * (.8 + .4 * R()), c[1] * (.8 + .4 * R()), c[2] * (.8 + .4 * R()), k); };
-    const own = R() < .34 || base.name === 'brute' || base.name === 'riot' || base.name === 'fat', E = EYES[base.name]; // some keep the clothes they came with
+    const own = R() < .34 || ['brute', 'riot', 'fat', 'worker', 'fireman', 'gaunt'].includes(base.name), E = EYES[base.name]; // some keep the clothes they came with
     return { uTop: { value: dye(own ? 0 : .78) }, uLeg: { value: dye(own ? 0 : .82) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkinT: { value: V3(1, 1, 1) }, uDusty: { value: new THREE.Vector2(.35 + .4 * R(), 0) },
       uRot: { value: new THREE.Vector4(.72 + .50 * R(), .55 + .45 * R(), R() * 40, 1) }, uEye: { value: new THREE.Vector4(E[0], E[1], E[2], .55) }, uEyeC: { value: V3(.95, .98, .72) }, ...cutU() };
   },

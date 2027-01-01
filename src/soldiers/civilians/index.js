@@ -12,7 +12,7 @@ import { MARKET } from '../../sites/plan/town.js';
 import { CITY, JUNGLE, DESERT } from '../../core/map.js';
 import { clamp } from '../../core/noise.js';
 import { heightAt } from '../../world/height.js';
-const V3 = THREE.Vector3, _a = new V3(), HOME = JUNGLE ? 'village' : CITY ? 'market' : 'town', T = SITES.find((s) => s.id === HOME), LOOKS = [4, 2, 3, 8, 0, 9, 10, 5, 14, 15, 16, 20, 6, 21, 22, 26, 11, 27, 28, 32, 12, 33, 34, 38];   // never the one in body armour (1, 7, 13 ..)
+const V3 = THREE.Vector3, _a = new V3(), HOME = JUNGLE ? 'village' : CITY ? 'market' : 'town', T = SITES.find((s) => s.id === HOME);   // what they wear: human/cast.js, outfits/scans.js
 const SELL = [...MARKET.map(([x, z, f]) => [x, z, f, 0.8]), [-1.6, 9.2, 1, 0.8]], WAIT = [16, 40];
 // where people without a stall begin the day: the square, the two lanes, in front of the houses
 const OUT = [[0.6, 6.4], [-0.8, -1.5], [1.0, 11.8], [-1.4, -8.9], [0.4, 18], [-0.6, -17], [9, 3], [-9, 0], [0.8, 24], [10, -10]];
@@ -80,7 +80,7 @@ export default async function init(ctx) {
   const sell = !DESERT ? ctx.sites.plan.filter((c) => c.floorY == null /* nobody trades in the Market Hall any more */).flatMap((c) => c.props.filter((p) => p.t === 'stall').map((p) => [c.wx(p.x, p.z) - T.x, c.wz(p.x, p.z) - T.z, c.yaw + p.yaw, 0.8])).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])) : SELL.map(([x, z, f, b]) => [x, z, f * Math.PI / 2, b]);
   for (const [x, z, yaw, back] of sell) { const fx = Math.sin(yaw), fz = Math.cos(yaw), s = { ...at(x - fx * back, z - fz * back), yaw, front: [], seller: null }; for (const u of [-0.7, 0, 0.7]) { let p = at(x + fx * 0.95 + fz * u, z + fz * 0.95 - fx * u); if (ctx.nav && !ctx.nav.free(p.x, p.z)) { const n = ctx.nav.nearestFree?.(p.x + fx * 0.3, p.z + fz * 0.3, 0.9); if (n) p = at(n.x - T.x, n.z - T.z); } if (!ctx.nav || ctx.nav.free(p.x, p.z)) s.front.push({ ...p, yaw: yaw + Math.PI, user: null }); } if (s.front.length) dir.stalls.push(s); }
   const small = ctx.settings.phone || ctx.settings.quality === 'low', sellers = Math.min(small ? 6 : 99, dir.stalls.length), walkers = (small ? 15 : 24) - sellers, sq = new Squad(dir, 'people', new V3(T.x, T.h, T.z), 60); dir.squads.push(sq); let id = 0;
-  const add = (o) => { const f = new Civilian(dir, 500 + id, { ...o, squad: sq, site: o.site || HOME, arm: 'ak', look: LOOKS[id % LOOKS.length] }); id++; sq.members.push(f); api.list.push(f); ctx.hit.add(f.hittable); return f; };
+  const add = (o) => { const f = new Civilian(dir, 500 + id, { ...o, squad: sq, site: o.site || HOME, arm: 'ak', look: id }); id++; sq.members.push(f); api.list.push(f); ctx.hit.add(f.hittable); return f; };
   for (let i = 0; i < sellers; i++) { const s = dir.stalls[i]; s.seller = add({ stall: s, pos: new V3(s.x, s.y, s.z), yaw: s.yaw }); }
   for (let i = 0; i < walkers; i++) { const s = dir.stalls[(i * 3 + 1) % dir.stalls.length], c = s.front[(i >> 1) % s.front.length], st = OUT[(i >> 1) % OUT.length], fr = ctx.nav?.nearestFree?.(T.x + st[0], T.z + st[1], 6), q = i % 2 ? c : fr ? at(fr.x - T.x, fr.z - T.z) : at(...st); add({ pos: new V3(q.x, q.y, q.z), yaw: q.yaw ?? i * 1.7 }); }
   // the other places have their people too, and somebody is always on the road between the two villages

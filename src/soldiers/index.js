@@ -2,6 +2,7 @@
  Hostiles. ctx.enemies = {list, remaining, total, squads, gun, reset(), debug helpers}
  The director owns time, sound propagation, what each squad knows about the player, who mans the truck gun, and the mission count.
 */
+import { loadPack } from './charge.js';
 import * as THREE from 'three';
 import { makeRng, clamp } from '../core/noise.js';
 import { heightAt } from '../world/height.js';
@@ -26,6 +27,7 @@ const V3 = THREE.Vector3, _v = new V3(), _w = new V3();
 
 export default async function init(ctx) {
   if (ctx.params?.get('motionlab')) { const { createLab } = await import('../human/motion/lab.js'); ctx.lab = createLab(ctx); return {}; }
+  await loadPack(ctx).catch((e) => console.warn('no pack for the bomb runner', String(e).slice(0, 120)));
   const seed = (ctx.rng() * 1e6) | 0, { Rig } = await import('../human/rig.js'), { makeStubMesh } = await import('../human/stubHuman.js');
   const dir = {
     ctx, seed, rng: makeRng(seed + 77), time: 0, list: [], squads: [], queue: [], dropped: new Set(), remaining: 0, total: 0, alarmed: false, playerDown: false, cleared: false, noGun: 0, rocketT: -6, grenadeT: -99, difficulty: 1, tac: new Tactics(ctx), gun: null, shotsHeard: 0, slots: 1, guests: 0, hazards: [], endgame: false, hintT: 0, houses: null, siege: null, pool: [], skill: { react: 1, eyes: 1 },

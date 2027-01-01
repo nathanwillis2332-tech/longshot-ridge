@@ -12,7 +12,7 @@ def curvedmag(m, node, z0, y0, L, w, d, bend, tilt, mat, hi, n=7):
     m.add(node, mat, move(box((0, 0, 0), (w * 2 + .003, .006, d * 2 + .004), .001, .002, seg=1, guard=1.), pth[-1], rx=-ang[-1]), .4)
     return pth
 def sling(m, pts, n, w=.024, seed=1):
-    sl = spline(pts, n); nr = np.tile([1., .1, 0], (len(sl), 1)); nr[:, 1] += .3 * np.sin(np.linspace(0, 8, len(sl))); m.add('Body', WEB, ribbon(sl, nr, w, .0016, .01, seed), .2)
+    p0, p1 = np.array(pts[0], float), np.array(pts[-1], float); pts = [(q[0], float((p0 + (p1 - p0) * ((q[2] - p0[2]) / (p1[2] - p0[2])))[1] * .5 + q[1] * .5), q[2]) for q in pts]; sl = spline(pts, n); nr = np.tile([1., .1, 0], (len(sl), 1)); nr[:, 1] += .3 * np.sin(np.linspace(0, 8, len(sl))); m.add('Body', WEB, ribbon(sl, nr, w, .0016, .01, seed), .2)
 def carbineA(lod):
     hi, kw, lk, NN = P(lod); m = Model(); G = 'Body'; m.node(G); by = .058
     m.add(G, STEEL, lathe([(.10, .0095), (.36, .0085), (.362, .0076), (.520, .0074)], NN(16), r=0, c=(0, by, 0), **lk), .1)

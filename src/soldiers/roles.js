@@ -1,17 +1,20 @@
 // Men who do something the others do not. Each has his own outline, so he can be picked out through the scope, and his own way to be beaten.
 //  heavy     plates and a steel helmet, light machine gun, long bursts. Rifle rounds to the body do little: the head, the legs, or something big.
 //  grenadier 40 mm launcher with a warning first: he lobs over walls. A bandolier across the chest.
+//  runner    the charge on his back (charge.js): runs at you. Shoot the pack, the sooner the better.
 //  radio     a set on his back with a long aerial. Knows where you are for a while: calls mortars there. Silence him, or keep moving.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AMMO } from '../core/ammo.js';
 import { clamp } from '../core/noise.js';
+import { wear } from './charge.js';
 const V3 = THREE.Vector3;
 /** hp: what he takes. plate: share of a hit on the body that gets through, by weapon class. pace: how fast he moves. */
 export const ROLES = {
   heavy: { arm: 'lmg', hp: 170, pace: 0.8, helmet: true },
   grenadier: { arm: 'gl', hp: 100, pace: 1 },
   radio: { arm: 'ar', hp: 100, pace: 1.05 },
+  runner: { arm: 'ak', hp: 80, pace: 1.28 },
 };
 /** What the plates let through. */
 export const through = (ammo) => ({ '12.7': 1, '.338': 0.62, 'frag': 0.6, '40mm': 1, 'rocket': 1, 'fuel': 1, '7.62x51': 0.34, '12ga': 0.18 }[ammo] ?? 0.24);
@@ -54,7 +57,7 @@ varying float vRo; varying vec3 vOp; float rgH(vec3 p) { p = fract(p * 0.3183 + 
 }
 /** Put the things of a role on a man, or take them off (role = null). */
 export function dress(f, role) {
-  if (f.worn === role) return; f.worn = role; for (const m of f.gearOn || []) m.removeFromParent(); f.gearOn = []; f.hat = null; if (!role) return; const K = gear(), B = f.rig?.bones; if (!B) return;
+  if (f.worn === role) return; f.worn = role; for (const m of f.gearOn || []) m.removeFromParent(); f.gearOn = []; f.hat = null; wear(f, role === 'runner'); if (!role || role === 'runner') return; const K = gear(), B = f.rig?.bones; if (!B) return;
   for (const [b, g] of Object.entries(K[role])) { const bone = B[b]; if (!bone) continue; const m = new THREE.Mesh(g, K.mat); m.castShadow = true; m.receiveShadow = true; m.name = 'gear-' + role; bone.add(m); f.gearOn.push(m); if (role === 'heavy' && b === 'head') f.hat = m; }
 }
 /** A hit on plates or helmet. Returns the share of it that gets through and whether it rang. */

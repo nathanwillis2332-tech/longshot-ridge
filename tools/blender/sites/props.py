@@ -191,22 +191,39 @@ def rubble(): m=bricksFallen(); m.L[:]=lay('concrete',True); m.C=m.C*1.15; retur
 def trough(): 
     f=lambda X,Y,Z: np.maximum(rb(X,Y,Z,(0,.23,0),(.93,.24,.31),.04)+.012*np.sin(X*7+Y*5)*np.sin(Z*9+X*3),-rb(X,Y,Z,(0,.40,0),(.80,.24,.20),.06)); m=sdfm(f,(-.96,0,-.35),(.96,.5,.35),.035,.30*max(K.Q,.3),'concrete',(.50,.44,.37)); u,v=np.meshgrid([-.8,.8],[-.2,.2],indexing='ij'); s=grid(np.stack([u,u*0+.27,v],-1),'dirt',two=False,off=0,flip=True); s.L[:]=lay('dirt',True); s.DU[:]=1; m.DU=np.clip(.15-m.P[:,1],0,.15)*4; return join(m,s)
 # ---- soft things
-def bag(a,b,c,ly='cloth',col_=SB,small=0): # sewn sack lying flat: ends pinched
-    nu,nv=seg(6 if small else 9,5),seg(8 if small else 11,5); u=np.linspace(-1,1,nu); th=np.linspace(0,2*np.pi,nv+1); U,T=np.meshgrid(u,th,indexing='ij'); w=(1-np.abs(U)**4.5)**.5; e=.86+.14*(1-np.abs(U)**2); cz=np.sign(np.cos(T))*np.abs(np.cos(T))**.75; sy=np.sign(np.sin(T))*np.abs(np.sin(T))**.85; p=RNG.uniform(0,6,4); wr=1+.035*np.sin(T*3+p[0]+U*4)+.03*np.sin(U*11+p[1])*np.abs(U)+.02*np.sin(T*7+p[2]); X=U*a*(1-.02*np.cos(T*2)); Y=sy*b*np.maximum(w,.12)*wr; Z=cz*c*(.80+.20*w)*e*wr; Y=np.maximum(Y,-b*.80); m=grid(np.stack([X,Y,Z],-1),ly,col_*rnd(.8,1.15),two=False,off=0); 
+def bag(a,b,c,ly='cloth',col_=SB,small=0,fill=1.0,torn=0.0): # slumped burlap sandbag: soft shoulders, sewn ends, tied corners, dust in the folds
+    nu,nv=seg(6 if small else 9,5),seg(9 if small else 11,5); u=np.linspace(-1,1,nu); th=np.linspace(0,2*np.pi,nv+1); U,T=np.meshgrid(u,th,indexing='ij'); p=RNG.uniform(0,6,6); fill=float(np.clip(fill,.62,1.08)); torn=float(np.clip(torn,0,1))
+    end=np.clip((np.abs(U)-.58)/.42,0,1); body=1-.16*end**1.15; pinch=1-.70*end**1.35; ear=np.clip((np.abs(U)-.86)/.14,0,1)
+    n=2.35; cz=np.sign(np.cos(T))*np.abs(np.cos(T))**(2/n); sy=np.sign(np.sin(T))*np.abs(np.sin(T))**(2/n)
+    seam=np.exp(-(np.sin(T)**2)/.028); side=np.exp(-(np.cos(T)**2)/.045)
+    wr=1+.040*np.sin(T*3+p[0]+U*5)+.030*np.sin(U*9+p[1])*np.abs(U)+.022*np.sin(T*6+U*4+p[2])
+    X=U*a*(1-.05*ear); Y=sy*b*body*pinch*wr*fill; Z=cz*c*body*(.62+.38*pinch)*wr*(.90+.10*fill)
+    sag=(1-np.clip(sy,0,1)**2)*(1-.35*end)*(.50+.50*np.cos(U*2.1+p[3])**2); Y=Y-.34*b*fill*sag
+    Y=np.where(sy<0, np.maximum(Y,-b*.30*fill), Y*(.86+.10*fill)); Z=Z*(1-.08*np.clip(-sy,0,1))
+    Y=np.where(sy>0.55, Y*.90, Y)
+    X=X+np.sign(U+1e-9)*(.028*a*ear)*(.5+.5*np.cos(T+p[4])); Y=Y+.018*b*ear*np.sin(T+p[5]); Z=Z*(1-.42*ear)+.014*c*ear*np.cos(2*T)
+    Y=Y+.016*b*seam*(1-.4*end); Z=Z+.012*c*side*np.sign(cz+1e-9)*(1-end)
+    if torn>0: dent=torn*np.exp(-((U-.10)/.28)**2-((sy-.1)/.55)**2); Y=Y-.055*b*dent; Z=Z*(1-.18*dent); X=X+.015*a*dent
+    cc=np.broadcast_to(np.asarray(col_*rnd(.80,1.16),float), U.shape+(3,)).copy(); cc*=(1-.18*seam*(1-.3*end))[...,None]; cc*=(1-.12*ear)[...,None]; cc*=(1-.08*np.clip(-sy,0,1))[...,None]
+    m=grid(np.stack([X,Y,Z],-1),ly,cc,two=False,off=0)
     if (m.N*m.P).sum(1).mean()<0: m.N=-m.N; m.F=m.F[:,::-1]
-    s=m.N; m.P[:,1]+=b*.8; return m
-def sack(): return bag(.33,.13,.21).dust(.12)
-def sacks(): return join(*[bag(.32,.115,.205,col_=SB*rnd(.7,1.1)).ry(rnd(-.15,.15)+(np.pi/2 if 0 else 0)).at(x,y,z) for x,y,z in[(-.30,0,-.21),(.32,0,-.2),(-.31,0,.21),(.30,0,.22),(-.2,.19,-.17),(.28,.19,-.12),(0,.19,.2),(.05,.38,.0)]]).dust(.15)
+    m.P[:,1]+=b*.48*fill; fold=np.clip(.52-m.N[:,1],0,1); m.DU=np.maximum(m.DU,.12+.32*fold+.18*np.clip(.07-m.P[:,1],0,.07)/.07); return m
+def sack(): return bag(.33,.115,.22,fill=rnd(.88,1.02)).dust(.16)
+def sacks(): return join(*[bag(.32,.10,.21,col_=SB*rnd(.7,1.1),fill=rnd(.78,1.04),torn=.55 if i in(2,6) else 0).ry(rnd(-.22,.22)).rz(rnd(-.08,.08)).at(x,y,z) for i,(x,y,z) in enumerate([(-.30,0,-.21),(.32,0,-.2),(-.31,0,.21),(.30,0,.22),(-.2,.18,-.17),(.28,.18,-.12),(0,.18,.2),(.05,.34,.0)])]).dust(.18)
 def sandbags():
     L=[]
     for r in range(6):
-        o=(r%2)*.24; y=r*.158
-        for z in(-.15,.15):
-            for i in range(4+(1 if r%2==0 else 0)-(r%2)*0): 
-                x=-.94+i*.47+o-(.0); 
+        o=(r%2)*.23+rnd(-.01,.01); y=r*.154
+        for zi,z in enumerate((-.150,.150)):
+            n=4+(1 if r%2==0 else 0)
+            for i in range(n):
+                x=-.93+i*.438+o
                 if x>1.0 or (r==5 and rnd()<.35): continue
-                L.append(bag(.245,.094,.155,col_=np.array([.50,.41,.30])*rnd(.8,1.1),small=1).ry(rnd(-.08,.08)).rz(rnd(-.04,.04)).at(x+rnd(-.02,.02),y,z+rnd(-.02,.02)))
-    m=join(L); m.DU=np.clip((m.N[:,1]>.5)*.34+np.clip(.2-m.P[:,1],0,.2)*2,0,1); return m
+                fill=rnd(.76,1.04) if not (r in(1,4) and i==1 and zi==0) else rnd(.64,.78)
+                torn=.65 if (r*3+i+zi)%8==0 else 0
+                aa,bb,cc=.242*rnd(.95,1.05),.068*rnd(.94,1.06)*(.88+.12*fill),.158*rnd(.95,1.05)
+                L.append(bag(aa,bb,cc,col_=np.array([.50,.41,.30])*rnd(.80,1.12),small=1,fill=fill,torn=torn).ry(rnd(-.09,.09)).rz(rnd(-.04,.04)).rx(rnd(-.03,.03)).at(x+rnd(-.014,.014),y+rnd(-.005,.005),z+rnd(-.012,.012)))
+    m=join(L); m.DU=np.clip(np.maximum(m.DU,(m.N[:,1]>.45)*.26+np.clip(.22-m.P[:,1],0,.22)*2.0),0,1); return m
 def cushion(a,b,c,col_=(.45,.24,.18)):
     P,F=ico(2 if K.Q>.4 else 1); s=np.sign(P)*np.abs(P)**.55; s[:,1]=P[:,1]*np.clip((1-np.abs(s[:,0])**3)*(1-np.abs(s[:,2])**3),.12,1); p=s*np.array([a,b,c]); p[:,1]+=b; N=normals(p,F); return M(P=p,N=N,F=F,L=lay('cloth'),C=np.array(col_)*rnd(.8,1.2),UV=boxuv(p,N,'cloth',0))
 def cushions(): return join(cushion(.30,.075,.24,(.40,.20,.15)).ry(.1).at(-.32,0,0),cushion(.28,.07,.24,(.30,.31,.30)).ry(-.2).at(.33,0,.05),cushion(.26,.08,.22,(.50,.40,.26)).rx(-.9).at(.0,.10,-.22))

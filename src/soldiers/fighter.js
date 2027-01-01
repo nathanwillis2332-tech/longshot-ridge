@@ -21,6 +21,7 @@ import { Assault } from './assault.js';
 import { Wounds } from './wounds.js';
 import { ROLES, dress, armour, lob } from './roles.js';
 import { Orders } from './orders.js';
+import { Charge, strikes, meets } from './charge.js';
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SPD = { walk: 1.3, jog: 3.0, run: 4.7, sneak: 1.75, side: 1.6 };
 
@@ -42,9 +43,10 @@ export class Fighter {
   bench() { this.reset(true); this.alive = false; this.benched = true; this.human.root.visible = false; this.weapon?.removeFromParent(); this.weapon = null; this.S.weapon = null; }
   setArm(arm) { this.arm = arm; this.W = WEAPONS[arm]; this.ammo = AMMO[this.W.ammo]; }
   /** heavy, grenadier, radio or null: what he carries, wears and can take (roles.js). */
+  dressUp() { dress(this, this.trade || null); }
   setRole(role) { this.trade = role || null; if (role) this.setArm(ROLES[role].arm); }
   reset(bench) {
-    if (!bench) { dress(this, this.trade || null); if (this.hat) this.hat.visible = true; }
+    if (!bench) { this.dressUp(); if (this.hat) this.hat.visible = true; }
     this.benched = false; this.human.root.visible = true; { const K = this.dir.skill, B = this.born; this.traits.aim = B.aim; this.traits.react = B.react * K.react * this._how().react; this.traits.eyes = B.eyes * K.eyes; } if (this.stains) this.stains.length = 0; this.pooled = this.shotDead = false; for (const w of this.human.uniforms?.uWound?.value || []) w.w = 0;
     const r = this.rng, S = this.S, ctx = this.ctx; this.pieces?.dispose(); this.pieces = null; this.ragdoll?.dispose(); this.ragdoll = null; this.dir.dropped.delete(this); if (this.weaponBody) { ctx.physics.remove(this.weaponBody); this.weaponBody = null; } if (this.weapon) this.weapon.removeFromParent();
     this.weapon = this.dir.gunModel(this.arm); this.hp = ROLES[this.trade]?.hp || 100; this.stun = 0; this.dying = null; this.rising = null; this.blastT = -9; this.rocketReady = true; this.warned = false; this.nextRocket = 0; this.charge = 0; this.campT = 0; S.weapon = this.weapon; S.grips = null; S.limp = null; S.aim = 0; S.fatigue = 0; S.look = null; S.stance = 'stand'; S.peek = 0; S.seat = null;
@@ -57,11 +59,11 @@ export class Fighter {
 
   // ------------------------------------------------------------------ damage
   raycast(o, d, max, mode) {
-    if (this.benched || this.pieces) return null; if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; const h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0.02 + Math.min(0.03, o.distanceTo(this.pos) * 0.00005)); if (!h) return null;
+    if (this.benched || this.pieces) return null; if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; let h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0.02 + Math.min(0.03, o.distanceTo(this.pos) * 0.00005)); if (this.pack && this.alive) { const t = meets(this, o, d, max); if (t != null && (!h || t < h.t)) h = { t, point: o.clone().addScaledVector(d, t), normal: d.clone().negate(), part: 'torso', bone: 'upperChest' }; } if (!h) return null;
     return { t: h.t, point: h.point, normal: h.normal, surface: h.part === 'head' ? 'body' : 'cloth', owner: this, part: h.part, bone: h.bone, pass: h.part === 'arm' ? 0.6 : 0.3, onHit: (info) => this.onHit(info, h) };
   }
   onHit(info, h) {
-    const ctx = this.ctx, dir = info.dir || _a.set(0, 0, -1), f = clamp((info.energy || 1500) / 2600, 0.35, 1.3); if (info.shooter === 'friend' && !info.net) { if (this.alive && !this.isCivilian) ctx.fx?.blood?.({ pos: h.point, dir, amount: 0.7, vel: this.vel }); return; } if (info.shooter && info.shooter !== 'player' && !info.net) return; const lets = this.trade && this.alive ? armour(this, h.part, info.ammo, h.point, dir) : 1;
+    const ctx = this.ctx, dir = info.dir || _a.set(0, 0, -1), f = clamp((info.energy || 1500) / 2600, 0.35, 1.3); if (info.shooter === 'friend' && !info.net) { if (this.alive && !this.isCivilian) ctx.fx?.blood?.({ pos: h.point, dir, amount: 0.7, vel: this.vel }); return; } if (info.shooter && info.shooter !== 'player' && !info.net) return; if (this.pack && this.alive && strikes(this, h.point, dir)) this._packOff(info.shooter || 'player'); const lets = this.trade && this.alive ? armour(this, h.part, info.ammo, h.point, dir) : 1;
     if (lets > 0.3) { const am = AMMO[info.ammo] || AMMO['.338'], big = clamp((am.dmg || 60) / 110, 0.4, 1.8); this._bleed(h.bone, h.point, 0.055 + 0.06 * big); ctx.fx?.blood?.({ pos: h.point, dir, amount: (h.part === 'head' ? 1.3 : h.part === 'torso' ? 1 : 0.7) * big, vel: this.vel }); }
     if (!this.alive) { if (this.ragdoll) this.ragdoll.hit(h.bone, _a.copy(dir).multiplyScalar((AMMO[info.ammo]?.push || 6) * 5), h.point); return; } void f;
     const ammo = AMMO[info.ammo] ? info.ammo : '.338', sp = info.speed || AMMO[ammo].v, dmg = damageAt(ammo, sp, h.part) * (info.damageScale ?? 1) * lets; ctx.events.emit(this.isCivilian ? 'civilian:hit' : 'enemy:hit', { enemy: this, who: this, part: h.part, point: h.point, shooter: info.shooter, ammo, damage: dmg, bullet: info.bullet }); ctx.fx?.dust?.({ pos: h.point.clone(), vel: dir.clone().multiplyScalar(1.6), size: 0.16 + 0.12 * (AMMO[ammo].fx || 0.5), amount: 0.35 });
@@ -109,7 +111,7 @@ export class Fighter {
   }
   /** cause: shot | explosion | burn */
   down(cause, k = {}) {
-    if (!this.alive) return; const ctx = this.ctx, S = this.S, A = this.animator; this.alive = false; this.shotDead = cause === 'shot'; this.stains ||= []; this._endJob(); this.raid = null; this.aimPt = null; if (this.spot?.post?.occupant === this) this.spot.post.occupant = null; if (this.post?.occupant === this) this.post.occupant = null; this.state = 'down'; this.mode = 'down'; this.spot = null; this.path = null; this.S.aim = 0; const drv = this.seat?.pose === 'drive', cab = drv || this.seat?.id === 'passenger', wasGun = !!this.gun; if (this.gun) { this.truck._gunner = null; this.gun = null; } if (this.seat) this.seat.occupant = drv ? this : null; S.grips = null; S.weaponHold = 'none';
+    if (!this.alive) return; if (this.pack && (cause === 'explosion' || cause === 'burn')) this._packOff(this.lastBy || 'player', 0.12); const ctx = this.ctx, S = this.S, A = this.animator; this.alive = false; this.shotDead = cause === 'shot'; this.stains ||= []; this._endJob(); this.raid = null; this.aimPt = null; if (this.spot?.post?.occupant === this) this.spot.post.occupant = null; if (this.post?.occupant === this) this.post.occupant = null; this.state = 'down'; this.mode = 'down'; this.spot = null; this.path = null; this.S.aim = 0; const drv = this.seat?.pose === 'drive', cab = drv || this.seat?.id === 'passenger', wasGun = !!this.gun; if (this.gun) { this.truck._gunner = null; this.gun = null; } if (this.seat) this.seat.occupant = drv ? this : null; S.grips = null; S.weaponHold = 'none';
     const vel = this.seat ? this._platVel(new V3()) : this.vel.clone(); A.stop(); A.setHand('L', null); A.setHand('R', null);
     const am = AMMO[k.ammo] || AMMO['.338'], sp = vel.length(), style = cause === 'shot' ? (k.part === 'head' || k.part === 'leg' ? 'crumple' : am.death) : 'thrown', upright = !this.seat && this.animator.node !== 'prone' && !this.ragdoll && !this.rising; this.rising = null; k.style = style;
     if (k.burst && k.blast && (this.dropWeapon(vel, k.dir), this._burst(k.blast, vel))) { /* in pieces */ }
@@ -236,10 +238,10 @@ export class Fighter {
   /** Two peeks without a clear shot: a rocket man goes to the nearest place where the launcher is free, cover or not: first one that sees all the way to the enemy, else one with room in front of him. */
   _stepOut() {
     const D = this.dir, S = this.ctx.solids, e = this.P.threat, a0 = Math.atan2(e.x - this.pos.x, e.z - this.pos.z); this.noPeek = 0;
-    for (const all of [true, false]) for (const m of [3, 5, 8, 12, 17, 24]) for (const o of [1.2, -1.2, 0.5, -0.5, 1.9, -1.9, 3.1]) {
-      const x = this.pos.x + Math.sin(a0 + o) * m, z = this.pos.z + Math.cos(a0 + o) * m, y = D.tac.floor(x, z, this.pos.y + 1); if (Math.abs(y - this.pos.y) > 1.6 || !this.ctx.nav.free(x, z)) continue;
+    for (const wide of [false, true]) /* boxed in: look closer and farther afield before he stands there for good */ for (const all of [true, false]) for (const m of wide ? [2, 4, 6.5, 10, 14, 20, 28, 36] : [3, 5, 8, 12, 17, 24]) for (const o of wide ? [0.25, -0.25, 0.85, -0.85, 1.55, -1.55, 2.3, -2.3, 2.8, -2.8] : [1.2, -1.2, 0.5, -0.5, 1.9, -1.9, 3.1]) {
+      const x = this.pos.x + Math.sin(a0 + o) * m, z = this.pos.z + Math.cos(a0 + o) * m, y = D.tac.floor(x, z, this.pos.y + 1); if (Math.abs(y - this.pos.y) > (wide ? 4 : 1.6) || !this.ctx.nav.free(x, z)) continue;
       const l = Math.hypot(e.x - x, e.y - y - 1.42, e.z - z) || 1, n = all ? Math.max(l - 0.6, l * 0.8) : Math.min(l * 0.8, 45); let ok = true; for (const s of [0, 0.3, -0.3]) { _a.set(x + Math.cos(a0) * s, y + 1.42, z - Math.sin(a0) * s); _b.set(e.x - x, e.y - y - 1.42, e.z - z).multiplyScalar(n / l).add(_a); if (!S.clear(_a, _b)) { ok = false; break; } } if (!ok) continue;
-      const p = D.path(this.pos, { x, y, z }); if (!p?.length || p.length > 6) continue; const pos = new V3(x, y, z); this.spot = { pos, stance: 'stand', over: true, up: true, height: 'low' }; this.path = p; this.pace = 'run'; this.mode = 'run'; this.state = 'cover'; this.stuck = 0; this.S.aim = 0; this.S.weaponHold = 'ready'; this.S.look = this._estimate(); return true;
+      const p = D.path(this.pos, { x, y, z }); if (!p?.length || p.length > (wide ? 14 : 6)) continue; const pos = new V3(x, y, z); this.spot = { pos, stance: 'stand', over: true, up: true, height: 'low' }; this.path = p; this.pace = 'run'; this.mode = 'run'; this.state = 'cover'; this.stuck = 0; this.S.aim = 0; this.S.weaponHold = 'ready'; this.S.look = this._estimate(); return true;
     }
     return false;
   }
@@ -369,4 +371,4 @@ export class Fighter {
   dispose() { this.pieces?.dispose(); this.ragdoll?.dispose(); this.weapon?.removeFromParent(); this.weaponGroup?.removeFromParent(); this.human.dispose?.(); this.human.root.removeFromParent(); }
 }
 const seatFloor = (s, sc) => s.hip ?? 0.95 * sc; void damp; void smoothstep; void partOf; void EYE;
-Object.assign(Fighter.prototype, Life, Assault, Senses, Wounds, Orders);
+Object.assign(Fighter.prototype, Life, Assault, Senses, Wounds, Orders, Charge);

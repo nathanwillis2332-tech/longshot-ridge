@@ -1,4 +1,5 @@
 // Rockets, hand grenades and the one function every explosion in the game goes through.
+import { packMesh, bare } from '../soldiers/charge.js';
 import * as THREE from 'three';
 import { T } from './tuning.js';
 import { AMMO } from '../core/ammo.js';
@@ -53,6 +54,8 @@ export class Explosives {
     if (!r.near && ctx.player && r.shooter !== 'player' && r.pos.distanceTo(ctx.player.eye) < 9) { r.near = true; ctx.events.emit('player:suppress', { dist: 1.5, amount: 0.9 }); } return null;
   }
   // ------------------------------------------------------------------ grenade
+  /** The runner's pack (soldiers/charge.js): heavier, hardly bounces, a longer fuse. */
+  throwPack({ pos, vel, shooter = null, cooked = 0 }) { const g = packMesh(), f = this.throwFrag({ pos, vel, shooter, cooked, mesh: g }); f.ammo = 'charge'; f.t = AMMO.charge.fuse - cooked; f.lamp = g.getObjectByName('Lamp'); bare(this.ctx, pos); return f; }
   throwFrag({ pos, vel, shooter = 'player', cooked = 0, mesh: m }) {
     const ctx = this.ctx, P = ctx.physics, g = m || makeFrag(ctx); g.removeFromParent(); g.position.copy(pos); ctx.scene.add(g); for (const n of ['Pin', 'Lever']) { const o = g.getObjectByName(n); if (o) o.visible = false; }
     const f = { mesh: g, t: AMMO.frag.fuse - cooked, vel: vel.clone(), shooter, bounces: 0, age: 0, pos: pos.clone() }; if (P?.addBody) f.body = P.addBody({ shape: P.sphere(T.frag.radius), layer: P.LAYER.DEBRIS, pos, vel, angVel: V(this.rng.range(-12, 12), this.rng.range(-6, 6), this.rng.range(-14, 4)), mass: AMMO.frag.mass, friction: 0.9, restitution: 0.3, linDamp: 0.08, angDamp: 2.5, ccd: true, mesh: g }); this.frags.push(f); return f;
@@ -64,7 +67,7 @@ export class Explosives {
     for (let i = this.lobs.length - 1; i >= 0; i--) { const g = this.lobs[i], e = this._lob(g, dt); if (e) { if (e !== 'dud' || !this.c.props?.rocketDud) g.mesh.removeFromParent(); g.trail?.end?.(); this.lobs.splice(i, 1); } }
     const bi = this.ctx.physics?.bi; for (let i = this.frags.length - 1; i >= 0; i--) {
       const f = this.frags[i]; f.age += dt; f.t -= dt; f.pos.copy(f.mesh.position); if (f.body && bi) { const v = bi.GetLinearVelocity(f.body.GetID()), x = v.GetX(), y = v.GetY(), z = v.GetZ(), dv = Math.hypot(x - f.vel.x, y - f.vel.y + 9.81 * dt, z - f.vel.z); f.vel.set(x, y, z); if (dv > 0.8 && f.age > 0.05 && f.bounces < 6) { f.bounces++; this.ctx.audio?.play?.('fragBounce', { pos: f.pos.clone(), gain: clamp(dv / 7, 0.15, 0.9) }); this.ctx.fx?.footPuff?.({ pos: f.pos.clone(), speed: Math.min(3, dv * 0.5), surface: surfaceAt(f.pos.x, f.pos.z) }); } const g = heightAt(f.pos.x, f.pos.z); if (f.pos.y < g - 0.25 && !(this.ctx.solids && this.ctx.solids.floorAt(f.pos.x, f.pos.z, f.pos.y + 1) > g + 0.5)) bi.SetPosition(f.body.GetID(), this.ctx.physics.setR(f.pos.setY(g + 0.05)), this.ctx.physics.Jolt.EActivation_Activate); }
-      if (f.t <= 0) { this.frags.splice(i, 1); this._free(f); this.explode({ pos: f.pos.clone().setY(f.pos.y + 0.03), ammo: 'frag', shooter: f.shooter, vel: f.vel }); }
+      if (f.t <= 0) { this.frags.splice(i, 1); this._free(f); this.explode({ pos: f.pos.clone().setY(f.pos.y + 0.03), ammo: f.ammo || 'frag', shooter: f.shooter, vel: f.vel }); } else if (f.lamp) { const q = Math.floor(f.t * (f.t < 1.5 ? 9 : 4.5)); if (q !== f.q) { f.q = q; f.lamp.visible = !(q & 1); if (q & 1) this.ctx.audio?.play?.('click', { pos: f.pos.clone(), gain: 1.6, pitch: 2.6 }); } }
     }
     for (let i = this.queue.length - 1; i >= 0; i--) if ((this.queue[i].t -= dt) <= 0) this.queue.splice(i, 1)[0].f();
   }
@@ -77,7 +80,7 @@ export class Explosives {
   _exposure(pos, p, h) { const S = this.ctx.solids; let n = 0; for (const y of [0.15, 0.55, 0.92]) { _b.copy(p); _b.y += h * y; if (!S || S.clear(pos, _b)) n++; } return n / 3; }
   /** {pos, ammo:'rocket'|'frag'|'fuel'|'ammobox', shooter, normal, vel, hit, size, truck} */
   explode({ pos, ammo = 'rocket', shooter = null, normal = null, vel = null, hit = null, size = 1, truck = null, who = 0 }) {
-    const ctx = this.ctx, a = AMMO[ammo] || AMMO.fuel, P = ctx.player, c = V().copy(pos); if (normal) c.addScaledVector(normal, 0.25); c.y = Math.max(c.y, heightAt(c.x, c.z) + 0.2); const E = { ammo, killed: 0, at: c.clone(), shooter, who, t: ctx.time, n: 0 }; this.log.push(E); if (this.log.length > 30) this.log.shift();
+    if (ammo === 'charge') bare(this.ctx, pos); const ctx = this.ctx, a = AMMO[ammo] || AMMO.fuel, P = ctx.player, c = V().copy(pos); if (normal) c.addScaledVector(normal, 0.25); c.y = Math.max(c.y, heightAt(c.x, c.z) + 0.2); const E = { ammo, killed: 0, at: c.clone(), shooter, who, t: ctx.time, n: 0 }; this.log.push(E); if (this.log.length > 30) this.log.shift();
     ctx.fx?.explosion?.({ pos: V().copy(pos), vel: vel?.clone?.() || null, kind: a.kind, size, normal, surface: hit?.surface, hard: !!(hit?.owner?.isTruck || hit?.owner?.truck?.isTruck) }); ctx.audio?.play?.(SND[a.kind] || 'explosion', { pos: c.clone(), gain: 1 });
     // people
     const was = ctx.enemies?.remaining; for (const f of ctx.enemies?.list || []) { if (!f.alive || !f.pos) continue; const d = Math.max(0, _a.copy(f.pos).setY(f.pos.y + 0.9).distanceTo(c) - 0.3); if (d > a.blastR) continue; const e = d < 0.8 ? 1 : this._exposure(c, f.pos, f.S?.stance === 'prone' ? 0.45 : 1.65); const k = blastK(d, a) * e; if (k > 0.015) this._hurt(f, a.dmg * k * (hit?.owner === f ? 2 : 1), c, ammo, k, size, truck); else if (d < a.blastR) f.suppressed?.(2); } E.killed = was != null ? was - ctx.enemies.remaining : 0;

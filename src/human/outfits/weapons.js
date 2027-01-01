@@ -10,12 +10,12 @@ const ARMORY = ['lmg5', 'mmg', 'shotgun', 'gl', 'round40', 'casing12', 'casing40
 for (const k of ARMORY) FILES[k] = k;
 // 16 blued 17 tan polymer 18 stamped steel 19 pine 20 laminated wood 21 olive paint on steel 22 cardboard 23 stippled polymer 24 tape 25 rust 26 rope 27 tan coating on metal
 //            0 steel          1 chassis        2 rubber         3 polymer         4 brass          5 copper         6 glass  7 wrap           8 wood           9 bright          10 anodised       11 webbing       12 olive          13 jute            14 dark
-const BASE = [[.046, .046, .047], [.235, .200, .140], [.020, .020, .020], [.034, .034, .032], [.52, .36, .13], [.46, .21, .10], [.02, .03, .04], [.205, .180, .112], [.205, .098, .042], [.40, .39, .37], [.027, .028, .030], [.128, .116, .076], [.098, .108, .062], [.300, .232, .130], [.004, .004, .004], [.50, .46, .385],
-  [.028, .031, .038], [.172, .130, .078], [.050, .051, .053], [.205, .158, .112], [.170, .060, .023], [.054, .058, .033], [.30, .215, .125], [.026, .026, .026], [.075, .077, .074], [.150, .066, .030], [.27, .21, .13], [.165, .126, .076]];
-const WEAR = [[.34, .33, .31], [.40, .37, .31], [.05, .05, .05], [.085, .082, .075], [.68, .52, .24], [.6, .32, .16], [.02, .03, .04], [.27, .24, .16], [.34, .20, .10], [.55, .54, .52], [.30, .30, .30], [.2, .185, .13], [.26, .22, .16], [.36, .29, .17], [.004, .004, .004], [.55, .5, .42],
-  [.36, .35, .33], [.30, .25, .17], [.33, .32, .30], [.36, .29, .20], [.31, .17, .075], [.27, .25, .22], [.36, .28, .18], [.06, .06, .06], [.13, .13, .125], [.22, .12, .06], [.33, .27, .18], [.33, .315, .29]];
-const PROP = [[.72, .46, .75], [.0, .66, .35], [0, .92, .1], [0, .74, .25], [.95, .30, .25], [.95, .36, .2], [0, .05, 0], [0, .96, .1], [0, .52, .55], [.95, .24, .3], [.45, .44, .7], [0, .93, .15], [.05, .64, .75], [0, .97, .1], [0, 1, 0], [0, .95, .1],
-  [.82, .36, .85], [0, .68, .3], [.72, .50, .8], [0, .86, .3], [0, .40, .5], [.05, .58, .85], [0, .95, .1], [0, .84, .15], [0, .50, .25], [.1, .92, .2], [0, .97, .1], [.06, .56, .8]]; // metal, rough, wear amount
+const BASE = [[.118, .117, .116], [.225, .190, .132], [.024, .024, .024], [.030, .030, .029], [.52, .36, .13], [.46, .21, .10], [.02, .03, .04], [.205, .180, .112], [.120, .064, .032], [.46, .45, .43], [.060, .061, .064], [.082, .076, .050], [.098, .108, .062], [.215, .168, .098], [.004, .004, .004], [.50, .46, .385],
+  [.082, .087, .100], [.140, .104, .062], [.100, .100, .103], [.205, .158, .112], [.098, .042, .019], [.054, .058, .033], [.30, .215, .125], [.025, .025, .025], [.075, .077, .074], [.150, .066, .030], [.27, .21, .13], [.165, .126, .076]];
+const WEAR = [[.52, .505, .48], [.40, .37, .31], [.05, .05, .05], [.085, .082, .075], [.68, .52, .24], [.6, .32, .16], [.02, .03, .04], [.27, .24, .16], [.34, .20, .10], [.60, .59, .57], [.46, .455, .45], [.2, .185, .13], [.26, .22, .16], [.36, .29, .17], [.004, .004, .004], [.55, .5, .42],
+  [.54, .525, .50], [.30, .25, .17], [.50, .49, .465], [.36, .29, .20], [.30, .185, .105], [.27, .25, .22], [.36, .28, .18], [.06, .06, .06], [.13, .13, .125], [.22, .12, .06], [.33, .27, .18], [.33, .315, .29]];
+const PROP = [[.94, .40, .75], [.0, .66, .35], [0, .92, .1], [0, .74, .25], [.95, .30, .25], [.95, .36, .2], [0, .05, 0], [0, .96, .1], [0, .52, .55], [.95, .24, .3], [.80, .45, .7], [0, .93, .15], [.05, .64, .75], [0, .97, .1], [0, 1, 0], [0, .95, .1],
+  [.95, .31, .85], [0, .68, .3], [.92, .44, .8], [0, .86, .3], [0, .46, .5], [.05, .58, .85], [0, .95, .1], [0, .84, .15], [0, .50, .25], [.1, .92, .2], [0, .97, .1], [.06, .56, .8]]; // metal, rough, wear amount
 for (const t of [BASE, WEAR, PROP]) while (t.length < 32) t.push(t[0]);
 const v3 = (t) => `const vec3 %[32]=vec3[32](${t.map((c) => `vec3(${c.map((x) => x.toFixed(4)).join(',')})`).join(',')});`;
 export function makeGunMaterial(detail, arm = false) { // arm: ARMORY models, whose edge flag is only set on real edges
@@ -38,26 +38,28 @@ vec3 gBump(vec3 N, vec3 vp, float h, float k){ vec3 sx=dFdx(vp), sy=dFdy(vp); ve
   if(id==8||id==19||id==20){ vec3 wp=id==19?(vGun.a<.334?vOP:(vGun.a<.667?vOP.zyx:vOP.xzy)):vOP; float g=texture2D(uDet,vec2(wp.z*1.7+vGun.a*7.,(wp.y+wp.x*.8)*(id==19?17.:22.)+vGun.a*3.3)).b; float g2=texture2D(uDet,vec2(wp.z*6.,(wp.y*1.2+wp.x)*(id==19?52.:90.))).g; if(id==19) g2=clamp((g2-.5)*1.7+.5,0.,1.);
     if(id==20){ float ply=(wp.y*.96+wp.z*.10+(g-.5)*.004)*210.; float fw=fwidth(ply); float st=smoothstep(.10,.10+max(.06,fw),abs(fract(ply)-.5)*2.); float tone=.5+.5*sin(floor(ply)*12.9); base*=mix(1.,mix(.68,1.,st)*mix(.84,1.17,tone),1.-smoothstep(.3,1.2,fw)); }
     if(id==19){ float kn=smoothstep(.76,.84,gTri(wp*vec3(3.,3.,1.1)+vGun.a*5.,w).b); base=mix(base,vec3(.088,.060,.040),kn*.7); base*=mix(.8,1.12,d.b); } base*=mix(.45,1.55,g)*mix(.75,1.2,g2); gH=g2*.5+g*.5; gRough+=.16*(1.-g)-.1*clouds; }
-  else if(id==7||id==13||id==11||id==15||id==26){ vec2 q=(w.y>.5?vOP.xz:(w.x>.5?vOP.yz:vOP.xy))*(id==13||id==26?330.:(id==11?620.:520.)); float wv=.5+.25*sin(q.x*3.14159)*sign(sin(q.y*1.5708))+.25*sin(q.y*3.14159); float f=smoothstep(.0,2.2,fwidth(q.x)+fwidth(q.y)); wv=mix(wv,.5,f); base*=mix(.62,1.25,wv)*mix(.7,1.25,e.b); gH=wv*1.6+e.g*.6; if(id==7){ base=mix(base,vec3(.105,.115,.062),smoothstep(.46,.54,d.b)*.8); base=mix(base,vec3(.12,.085,.05),smoothstep(.60,.66,gTri(vOP*4.+.37,w).b)*.8);} }
+  else if(id==7||id==13||id==11||id==15||id==26){ vec2 q=(w.y>.5?vOP.xz:(w.x>.5?vOP.yz:vOP.xy))*(id==13||id==26?330.:(id==11?1150.:760.)); float wv=.5+.25*sin(q.x*3.14159)*sign(sin(q.y*1.5708))+.25*sin(q.y*3.14159); float f=smoothstep(.0,2.2,fwidth(q.x)+fwidth(q.y)); wv=mix(wv,.5,f); base*=mix(.62,1.25,wv)*mix(.7,1.25,e.b); gH=wv*1.6+e.g*.6; if(id==7){ base=mix(base,vec3(.105,.115,.062),smoothstep(.46,.54,d.b)*.8); base=mix(base,vec3(.12,.085,.05),smoothstep(.60,.66,gTri(vOP*4.+.37,w).b)*.8);} }
   else if(id==1){ float a=gTri(vOP*2.6+.2,w).b, b=gTri(vOP*3.4+.71,w).b; base=mix(base,vec3(.120,.118,.070),smoothstep(.50,.56,a)*.85); base=mix(base,vec3(.150,.105,.062),smoothstep(.57,.62,b)*.85); base*=mix(.86,1.1,e.b); gH=e.g*.8; }
-  else { base*=mix(.80,1.18,clouds)*mix(.92,1.08,e.g); }
+  else { base*=mix(.90,1.10,clouds)*mix(.92,1.08,e.g); }
   if(id==23){ vec2 q=(w.x>.45?vOP.zy:(w.z>.5?vOP.xy:vOP.xz))*560.; q.x+=.5*mod(floor(q.y),2.); vec2 f=fract(q)-.5; float fa=1.-smoothstep(.35,1.1,fwidth(q.x)+fwidth(q.y)); float dot_=smoothstep(.42,.12,length(f)); gH+=dot_*1.5*fa; base*=mix(1.,mix(.72,1.35,dot_),fa); }
   if(id==21||id==27||id==16||id==18){ float ch=smoothstep(id==21?.66:.70,id==21?.70:.76,gTri(vOP*5.3+vGun.a*2.,w).b*.72+e.r*.16+vGun.g*.20); base=mix(base,id==21?vec3(.055,.045,.035):(id==27?vec3(.085,.080,.074):base*1.55),ch*.75); if(id==21) base=mix(base,vec3(.17,.075,.030),ch*smoothstep(.45,.6,e.b)*.8); gH-=ch*(id==21||id==27?.4:.15); }
-  float scr=id>15?d.r*.72+e.r*.28:d.r*.6+e.r*.4; float edge=vGun.g; float k=smoothstep(.62,.80,edge*.62+scr*.55*pr.z+clouds*.12)*pr.z*step(.02,edge)*1.25; k=max(k,smoothstep(.60,.78,d.r)*pr.z*.35); k=clamp(k,0.,1.);
-  base=mix(base,wr,k); bool mt=id==0||id==12||id==10||id==16||id==18||id==21||id==27; if(mt) gMetal=mix(gMetal,max(gMetal,.85),k); gRough=mix(gRough,mt?.36:gRough,k); gRough+= (d.b-.5)*.22+(e.r-.5)*.12;
+  float scr=id>15?d.r*.72+e.r*.28:d.r*.6+e.r*.4; bool mt=id==0||id==12||id==10||id==16||id==18||id==21||id==27; float edge=vGun.g, hand=gTri(vOP*3.1+vGun.a*1.7+.3,w).b; float k=smoothstep(.60,.92,edge*.50+(hand-.5)*1.1+e.r*.30+d.r*.26)*pr.z*step(.02,edge); k*=smoothstep(.995,.90,edge)*.75+.25; k=max(k,smoothstep(.55,.90,d.r)*pr.z*.30*smoothstep(.35,.65,hand)); k=clamp(k,0.,1.);
+  if(mt){ float ln=texture2D(uDet,vec2(vOP.z*2.3+vGun.a,(vOP.y*1.3+vOP.x)*31.)).g-.5; gRough+=ln*.22; gRough-=smoothstep(.45,.75,hand)*.10+edge*.05; base*=mix(.93,1.07,hand)*(1.+ln*.18); gH+=(e.g-.5)*.5-smoothstep(.45,.9,d.r)*.9; }
+  base=mix(base,wr,k); if(mt) gMetal=mix(gMetal,max(gMetal,.85),k); gRough=mix(gRough,mt?.30:gRough,k); gRough+= (d.b-.5)*.22+(e.r-.5)*.12;
   #ifdef ARMORY
   if(id==10) gRough+=.17*(1.-k);
   float dust=smoothstep(.36,.95,(1.-gAO)*1.0+clouds*.34-.25*edge)*.40;
   #else
   float dust=smoothstep(.35,.9,(1.-gAO)*1.1+clouds*.55-.25*edge)*.42;
   #endif
+  dust=max(dust,smoothstep(.25,.95,normalize(vON).y)*smoothstep(.40,.75,clouds*.6+e.g*.4)*.20);
   if(id!=6&&id!=14){ base=mix(base,vec3(.33,.27,.19),dust*(id==9||id==4?.25:1.)*.65); gRough=mix(gRough,.95,dust); gMetal*=1.-dust*.8; }
   diffuseColor.rgb=base*mix(1.,gAO,.45); gFt=length(fwidth(vOP)); gRough=mix(gRough,max(gRough,.66),smoothstep(.0009,.0040,gFt)*.85); gRough=clamp(gRough,.06,1.); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMetal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float gd=length(vViewPosition); if(gd<4.) normal=gBump(normal,-vViewPosition,gH,.00022*(1.-smoothstep(1.5,4.,gd))*(1.-smoothstep(.0007,.0022,gFt))); }')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=mix(.25,1.,gAO*gAO); reflectedLight.directSpecular*=mix(.35,1.,gAO);');
   };
-  m.customProgramCacheKey = () => (arm ? 'lr-gun-7a' : 'lr-gun-7'); return m;
+  m.customProgramCacheKey = () => (arm ? 'lr-gun-8a' : 'lr-gun-8'); return m;
 }
 export function makeGlassMaterial() {
   const m = new THREE.MeshPhysicalMaterial({ color: 0x0a1420, roughness: .04, metalness: 0, transparent: true, opacity: .55, specularIntensity: 1, ior: 1.6, iridescence: .6, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 320 }); m.name = 'lens'; m.depthWrite = false; return m;

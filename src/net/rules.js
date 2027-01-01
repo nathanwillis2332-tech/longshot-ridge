@@ -29,7 +29,7 @@ const both = (w, bag = bagOf(w)) => ({
   a: { is: [acts(w), (o) => bag(o) && (o.dur === undefined || num(0.05, 12)(o.dur))], per: 10, more: 40 },
   gun: { is: [word(w.guns)], per: 4, more: 14 },
   b: { is: [place, unit, num(0, 2000), word(w.ammo), flag, word(w.guns)], per: 60, more: 260 },
-  k: { is: [one(['launch', 'lob', 'throwFrag']), place, speed3, flag, num(0, 4)], per: 6, more: 24 },
+  k: { is: [one(['launch', 'lob', 'throwFrag', 'throwPack']), place, speed3, flag, num(0, 4)], per: 6, more: 24 },
   x: { is: [place, word(w.ammo), num(0.1, 4), or0(way), int(0, 3), int(-1, 40)], per: 8, more: 40 },
   up: { is: [flag], per: 5, more: 30 }, thx: { is: [], per: 0.5, more: 4 }, am: { is: [word(w.guns), int(1, 400)], per: 1.5, more: 4 }, back: { is: [word(w.guns), int(1, 400)], per: 1.5, more: 4 },
   bk: { is: [int(0, 1e5)], per: 6, more: 60 }, sp: { is: [int(0, 255)], per: 1.5, more: 5 }, sh: { is: [int(0, 255)], per: 4, more: 12 }, my: { is: [num(0, 1e8), int(0, 1e5), int(0, 1e5), int(0, 1e6), int(0, 1e6), int(0, 1e4)], per: 3, more: 20 },

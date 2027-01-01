@@ -20,7 +20,7 @@ export const PLAN = [
   { men: 40, riders: 4, trucks: [0, 1, 2, 3, 4], stops: [-196, -104, -28, 48, 180], where: 'spread over the whole road', spread: 0.78, react: 0.70, eyes: 1.18, rpg: 4, dmr: 4, press: 40 },
 ];
 // Men with a trade of their own, wave by wave (soldiers/roles.js).
-[[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 2, 1], [2, 2, 1], [2, 2, 1], [3, 3, 1], [3, 3, 2], [4, 3, 2], [5, 4, 2]].forEach(([heavy, grenadier, radio], i) => Object.assign(PLAN[i], { heavy, grenadier, radio }));
+[[0, 0, 0, 0], [0, 1, 0, 0], [1, 1, 0, 1], [1, 2, 1, 1], [2, 2, 1, 2], [2, 2, 1, 2], [3, 3, 1, 2], [3, 3, 2, 3], [4, 3, 2, 3], [5, 4, 2, 4]].forEach(([heavy, grenadier, radio, runner], i) => Object.assign(PLAN[i], { heavy, grenadier, radio, runner }));
 // The same ten waves in the city: metres along Long Street, the lead truck first (0 = just north of the canal, less = nearer to the hill).
 if (CITY) [[[-62, -47, -32], 'on the Long Bridge'], [[-150, -134, -118], 'south of the customs house'], [[22, 38, 54, 70], 'at the Canal Hotel'], [[-190, -120, -50, 30], 'strung out along Long Street'], [[140, 156, 172, 188], 'on Bell Square'], [[-212, -196, -180, -164, -148], 'in front of the Lamp Arcade'], [[-150, -134, 22, 38, 54], 'in two groups, customs house and hotel'], [[-40, -25, -10, 5, 20], 'close together at the bridge'], [[-205, -189, 140, 156, 172], 'at both ends, arcade and square'], [[-205, -110, -20, 70, 165], 'spread over the whole street']].forEach(([stops, where], i) => Object.assign(PLAN[i], { stops, where, riders: 0 }));
 // And in the jungle: metres along the river road (less = nearer to the falls, the ford is at 145 to 210 and stays free).
