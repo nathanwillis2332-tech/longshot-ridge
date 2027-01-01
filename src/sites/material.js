@@ -11,7 +11,9 @@ const OWN = mode.look.walls;   // a mode with walls of its own (colours, damage)
 export const LAYERS = ['plaster', 'brick', 'dirt', 'stone', 'concrete', 'wood', 'metal', 'alu', 'cloth', 'bark', 'reed', 'rug', ...(CITY ? [null, null, null, null, '../city/plaster', '../city/brick', '../city/asphalt', '../city/stone', '../city/roof', '../city/slate', '../city/paving', '../city/shutter', '../city/cobble', null] : JUNGLE ? [null, null, null, null, ...['litter', 'mud', 'grass', 'rock', 'thatch', 'bamboo', 'planks', 'bank', 'temple'].map((n) => '../jungle/' + n)] : OWN?.layers || [])];   // the city adds its own surfaces from 16 on; 25 is window glass, made in the shader
 const TILE = [...(OWN?.tile || [2, 1.44, 2, 2.4, 2, .8, 1]), 2, .28, 1, .8, 1, ...(CITY ? [1, 1, 1, 1, 2, 1.5, 3, 2, 2.6, 1.5, 1.8, 2, 2, 1] : JUNGLE ? [1, 1, 1, 1, 2.3, 1.9, 2, 3, 1.1, 1.6, 1.5, 2.4, 2] : OWN?.tileMore || [])];
 
-const BIG = [0, 1, 2, 3, 4, 5, 6, 7, 11, ...(CITY || JUNGLE ? [16, 17, 18, 19, 20, 21, 22, 23, 24] : OWN?.big || [])], SMALL = [8, 9, 10];            // cloth, bark and reed repeat over short distances: half size is enough
+/** Scanned props (tools/blender/sites/scans.py): four pictures after all others, each with the pieces of one to three things on it. aMat.x = 204 + number, aMat.y = 4 x the surface whose grain is laid over it up close. */
+const BASE = LAYERS.length; LAYERS.push('scan0', 'scan1', 'scan2', 'scan3');
+const BIG = [0, 1, 2, 3, 4, 5, 6, 7, 11, ...(CITY || JUNGLE ? [16, 17, 18, 19, 20, 21, 22, 23, 24] : OWN?.big || []), BASE, BASE + 1, BASE + 2, BASE + 3], SCAN0 = BIG.length - 4, SMALL = [8, 9, 10];            // cloth, bark and reed repeat over short distances: half size is enough
 
 /** Streams the layers one by one straight into GPU arrays (colour + height RGBA8, normal RG8), so no full copy ever sits in memory. */
 export async function loadLayers(ctx) {
@@ -45,7 +47,7 @@ export function siteDepthMaterial(ctx, H = null) { if (OWN) return OWN.depth(SWA
 
 export function siteMaterial(ctx, T, H = null) {
   const low = ctx.settings.quality === 'low', m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0 }); m.name = 'site'; m.shadowSide = THREE.DoubleSide; const U = { tSA: { value: T.a }, tSB: { value: T.b }, tSC: { value: T.a2 }, tSD: { value: T.b2 } }; m.userData.uniforms = U; if (CITY) { Object.assign(U, kitUniforms); if (roomUniforms.tRooms.value) { Object.assign(U, roomUniforms); m.defines = { ...m.defines, SITE_ROOMS: 1 }; } if (H) { H.uCut ||= cutUniforms().uCut; H.uCuts ||= { value: 0 }; m.userData.cut = H; m.defines = { ...m.defines, SITE_CUT: 1 }; } } const lean = low || ctx.settings.phone; if (low) m.defines = { ...m.defines, SITE_LOW: 1 }; if (lean && !OWN) m.defines = { ...m.defines, SITE_LEAN: 1 }; if (CITY) m.defines = { ...m.defines, SITE_CITY: 1 }; if (JUNGLE) m.defines = { ...m.defines, SITE_JUNGLE: 1 };
-  m.customProgramCacheKey = () => (OWN?.key || 'site21') + (low ? 'L' : lean && !OWN ? 'P' : '') + (H ? 'H' : ''); if (H && OWN) { m.side = THREE.DoubleSide; m.defines = { ...m.defines, SITE_HOLE: 1 }; } else if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
+  m.customProgramCacheKey = () => (OWN?.key || 'site22') + (low ? 'L' : lean && !OWN ? 'P' : '') + (H ? 'H' : ''); if (H && OWN) { m.side = THREE.DoubleSide; m.defines = { ...m.defines, SITE_HOLE: 1 }; } else if (H) { Object.assign(U, H); m.defines = { ...m.defines, SITE_HOLES: 1 }; }
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U, (OWN && H) || {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY + (CITY ? HIDE_DECL : '') + (OWN && H ? OWN.hole.vert : '') + 'flat varying int vLay; varying vec3 vLp, vLn, vTint; varying vec2 vSuv; varying vec3 vMk;\n#ifdef USE_INSTANCING\nflat varying mat3 vIm;\n#endif')
       .replace('#include <begin_vertex>', 'vec3 transformed = siteSway(position, modelMatrix); vLay = int(aMat.x + 0.5); vLp = position; vLn = normal; vTint = aTint.rgb * 2.0; vSuv = uv; vMk = aMat.yzw / 255.0;' + (CITY ? HIDE : '') + (OWN && H ? OWN.hole.fall : '') + '\n#ifdef USE_INSTANCING\nvIm = mat3(instanceMatrix);\n#endif');
@@ -60,8 +62,8 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
 `}      uniform highp sampler2DArray tSA, tSB, tSC, tSD;${OWN ? OWN.hole.frag : ''}
       vec4 siTA(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return L >= 8 && L < 11 ? textureGrad(tSC, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSA, vec3(u, float(${IDX})), dx, dy); }
       vec2 siTB(highp vec2 u, int L, highp vec2 dx, highp vec2 dy) { return (L >= 8 && L < 11 ? textureGrad(tSD, vec3(u, float(L - 8)), dx, dy) : textureGrad(tSB, vec3(u, float(${IDX})), dx, dy)).xy * 2.0 - 1.0; }
-      const float SITE_TILE[${LAYERS.length}] = float[${LAYERS.length}](${TILE.map((v) => (1 / v).toFixed(5)).join(', ')});
-      const float SITE_ALB[${LAYERS.length}] = float[${LAYERS.length}](${OWN ? OWN.albedo : `0.74, 0.76, 0.80, 0.62, 0.66, 0.80, 0.95, 0.60, 0.74, 0.74, 0.78, 0.85${JUNGLE ? ', 1.0'.repeat(13) : CITY ? ', 1.0, 1.0, 1.0, 1.0, 0.80, 0.95, 1.0, 0.86, 1.0, 1.0, 1.0, 0.9, 1.0, 1.0' : ''}`}); // sunlit walls get three times the light of the ground
+      const float SITE_TILE[${BASE}] = float[${BASE}](${TILE.map((v) => (1 / v).toFixed(5)).join(', ')});
+      const float SITE_ALB[${BASE}] = float[${BASE}](${OWN ? OWN.albedo : `0.74, 0.76, 0.80, 0.62, 0.66, 0.80, 0.95, 0.60, 0.74, 0.74, 0.78, 0.85${JUNGLE ? ', 1.0'.repeat(13) : CITY ? ', 1.0, 1.0, 1.0, 1.0, 0.80, 0.95, 1.0, 0.86, 1.0, 1.0, 1.0, 0.9, 1.0, 1.0' : ''}`}); // sunlit walls get three times the light of the ground
       float siH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float siV(highp vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(siH(i), siH(i + vec3(1, 0, 0)), f.x), mix(siH(i + vec3(0, 1, 0)), siH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(siH(i + vec3(0, 0, 1)), siH(i + vec3(1, 0, 1)), f.x), mix(siH(i + vec3(0, 1, 1)), siH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
       vec3 siN; float siR, siM, siAO; vec3 siGlow = vec3(0.0);${CITY ? '\n      #ifdef SITE_ROOMS\n      ' + ROOM_DECL + '\n      #endif' : ''}
@@ -77,7 +79,7 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
         if (w.z > 0.0) { highp vec2 u = P.xy, q = siU(L, u); vec2 t = siTB(q, L, dx.xy, dy.xy); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.xy * 5.3, dy.xy * 5.3); r.c += w.z * siTA(q, L, dx.xy, dy.xy); r.p += w.z * vec3(t.x, t.y, 0.0); }
         return r; }`)
     .replace('#include <map_fragment>', /* glsl */`{
-      int L = vLay & 15, pt = vLay >> 6;
+      int L = vLay & 15, pt = vLay >> 6, scn = -1, gr9 = 0; vec3 mk0 = vMk; if (pt == 3 && L >= 12) { scn = L - 12; pt = 0; gr9 = int(vMk.x * 63.75 + 0.5); mk0.x = 0.0; L = gr9 == 6 ? 6 : 9; }
       #ifdef SITE_CITY
         if (pt == 1) L += 16; pt = 0; float smk = 0.0; if (L == 26) { smk = 1.0; float ex = abs(vSuv.x - 0.5) * 2.0, cv = (1.0 - vSuv.y) * (1.0 - smoothstep(0.45 + 0.3 * vSuv.y, 1.0, ex)) * 1.75 + 0.30 * (siV(vLp * vec3(3.1, 1.2, 3.1)) - 0.5); highp vec3 g3 = fract(vec3(gl_FragCoord.xyx) * 0.1031); g3 += dot(g3, g3.yzx + 33.33); if (cv < mix(0.08 + 0.84 * fract((g3.x + g3.y) * g3.z), 0.42, smoothstep(0.004, 0.016, fwidth(vSuv.y)))) discard; L = 16; }
       #endif
@@ -89,13 +91,15 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
       #ifdef SITE_LOW
         dk = 0.0;
       #endif
-      if (tri) a = siTri(L, vLp, dx, dy, n, dk);
+      if (scn >= 0) { highp vec3 su = vec3(vSuv, float(${SCAN0} + scn)); a.c = textureGrad(tSA, su, ux, uy); vec2 t = textureGrad(tSB, su, ux, uy).xy * 2.0 - 1.0; vec3 q1 = cross(dy, n), q0 = cross(n, dx), Tn = q1 * ux.x + q0 * uy.x, Bn = q1 * ux.y + q0 * uy.y; a.p = (Tn * inversesqrt(max(dot(Tn, Tn), 1e-20)) * t.x + Bn * inversesqrt(max(dot(Bn, Bn), 1e-20)) * t.y) * 1.25;
+        float near = 1.0 - smoothstep(0.0025, 0.0100, foot); if (gr9 > 0 && near > 0.0) { Srf g = siTri(gr9, vLp, dx, dy, n, 0.0); vec3 av = gr9 >= 8 && gr9 < 11 ? textureLod(tSC, vec3(0.5, 0.5, float(gr9 - 8)), 9.0).rgb : textureLod(tSA, vec3(0.5, 0.5, float(gr9)), 9.0).rgb; a.c.rgb *= mix(vec3(1.0), clamp(g.c.rgb / max(av, vec3(0.02)), 0.3, 2.0), 0.8 * near); a.p += g.p * 0.8 * near; } }
+      else if (tri) a = siTri(L, vLp, dx, dy, n, dk);
       else { a.c = siTA(vSuv, L, ux, uy); vec2 t = siTB(vSuv, L, ux, uy); vec3 q1 = cross(dy, n), q0 = cross(n, dx), Tn = q1 * ux.x + q0 * uy.x, Bn = q1 * ux.y + q0 * uy.y; float sc = 1.0 / sqrt(max(max(dot(Tn, Tn), dot(Bn, Bn)), 1e-20)); a.p = (Tn * t.x + Bn * t.y) * sc; }
       ${OWN ? OWN.hole.cut : ''}#ifdef SITE_CITY
-      if (L != 25) { float fr = smoothstep(0.012, 0.075, foot) * (L == 17 || L == 6 ? 0.85 : 0.6); if (fr > 0.0) { vec3 av = L >= 8 && L < 11 ? textureLod(tSC, vec3(0.5, 0.5, float(L - 8)), 9.0).rgb : textureLod(tSA, vec3(0.5, 0.5, float(${IDX})), 9.0).rgb; a.c.rgb = mix(a.c.rgb, av * (0.82 + 0.36 * siV(vLp * 0.35)), fr); } } // far away the same few square metres over and over look like wallpaper
+      if (L != 25 && scn < 0) { float fr = smoothstep(0.012, 0.075, foot) * (L == 17 || L == 6 ? 0.85 : 0.6); if (fr > 0.0) { vec3 av = L >= 8 && L < 11 ? textureLod(tSC, vec3(0.5, 0.5, float(L - 8)), 9.0).rgb : textureLod(tSA, vec3(0.5, 0.5, float(${IDX})), 9.0).rgb; a.c.rgb = mix(a.c.rgb, av * (0.82 + 0.36 * siV(vLp * 0.35)), fr); } } // far away the same few square metres over and over look like wallpaper
       if (smk > 0.5) a.c.rgb = vec3(0.045, 0.040, 0.036);
       #endif
-      vec3 alb = a.c.rgb; vec3 Mk = clamp(vMk, 0.0, 1.0);${OWN ? '' : `
+      vec3 alb = a.c.rgb; vec3 Mk = clamp(mk0, 0.0, 1.0);${OWN ? '' : `
       #ifdef SITE_HOLES
         float ru = ruinAt(vLp); if (ru < 1.0) discard; float rn = siV(vLp * 9.0) * 0.5; Mk.x = max(Mk.x, 1.0 - smoothstep(1.03, 1.30, ru - rn * 0.45)); float soot = 1.0 - smoothstep(1.0, 1.9, ru - rn * 0.5);
       #endif`}
@@ -130,7 +134,7 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
       alb *= clamp(tint, 0.0, 2.0) * SITE_ALB[L];
       #ifdef SITE_JUNGLE
       #ifndef USE_INSTANCING
-      { float far1 = smoothstep(0.012, 0.075, foot) * 0.7; if (L == 6 || L == 24 || L == 21) { vec3 av = textureLod(tSA, vec3(0.5, 0.5, float(${IDX})), 9.0).rgb * clamp(tint, 0.0, 2.0) * SITE_ALB[L]; alb = mix(alb, av, far1); }
+      { float far1 = smoothstep(0.012, 0.075, foot) * 0.7; if (scn < 0 && (L == 6 || L == 24 || L == 21)) { vec3 av = textureLod(tSA, vec3(0.5, 0.5, float(${IDX})), 9.0).rgb * clamp(tint, 0.0, 2.0) * SITE_ALB[L]; alb = mix(alb, av, far1); }
         if (L >= 20 && !inn) { float g1 = siV(vLp * 0.42 + 3.0), g2 = siV(vLp * 2.7), g3 = siV(vLp * 11.0), up = max(n.y, 0.0), grn = L == 24 ? 0.62 : L == 20 ? 0.30 : 0.20, mo = smoothstep(0.50, 0.78, g1 * 0.55 + g2 * 0.30 + g3 * 0.15 + 0.24 * up + 0.30 * (1.0 - smoothstep(0.0, 0.9, vLp.y)) + (L == 24 ? 0.10 : 0.0)); alb *= (0.62 + 0.62 * g1) * (0.80 + 0.40 * g2); alb = mix(alb, vec3(0.052, 0.074, 0.022) * (0.55 + 0.9 * g3), mo * grn * 1.25); if (L == 24) { float run = siV(vec3(vLp.x * 2.3, vLp.y * 0.22, vLp.z * 2.3)); alb *= 1.0 - 0.45 * smoothstep(0.52, 0.80, run); } }
         else if (L == 6 && !inn) alb *= 0.55 + 0.75 * siV(vLp * vec3(0.8, 0.8, 0.8)); }
       #endif
