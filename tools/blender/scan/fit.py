@@ -50,9 +50,14 @@ def joints(V,F,H,ov={}):
             if len(tips)>=5: break
         tips=best
         # thumb = the tip farthest from the mean of the others, then index..pinky by distance from it
-        Pt=V[hand[tips]]; iso=[np.sort(np.linalg.norm(Pt-q,axis=1))[1] for q in Pt]; th=int(np.argmax(iso)); order=sorted(tips,key=lambda i:np.linalg.norm(V[hand[i]]-Pt[th])); 
+        Pt=V[hand[tips]]; iso=[np.sort(np.linalg.norm(Pt-q,axis=1))[1] for q in Pt]; th=int(np.argmax(iso));
+        if os.environ.get('THUMB')=='front' and len(tips)>=4: short=np.argsort([d[i] for i in tips])[:2]; th=int(max(short,key=lambda q:Pt[q][2]))   # palms down: of the two shortest the thumb is the one in front
+        order=sorted(tips,key=lambda i:np.linalg.norm(V[hand[i]]-Pt[th])); 
         if len(order)>5: order=order[:1]+sorted(sorted(order[1:],key=lambda i:-d[i])[:4],key=lambda i:np.linalg.norm(V[hand[i]]-Pt[th]))
         if len(order)==5: r4=order[1:]; ax4=V[hand[r4[-1]]]-V[hand[r4[0]]]; order=order[:1]+sorted(r4,key=lambda i:V[hand[i]]@ax4)
+        if os.environ.get('MITT'): # fingers that lie against each other: the thumb of the left hand is given, the other four share the end of the hand from front to back
+            Hv=V[hand]; th0=Hv[int(np.argmin(np.linalg.norm(Hv-np.array([float(c) for c in os.environ['MITT'].split(',')])*[sg,1,1],axis=1)))]; th_=int(np.argmin(np.linalg.norm(Hv-th0,axis=1))); ac=np.array([0,0,1.])-u*u[2]; ac/=np.linalg.norm(ac); far_=(np.linalg.norm(Hv-th0,axis=1)>.034*k)&((Hv-wc)@u>.10*k); tt=(Hv-wc)@u; ax_=(Hv-wc)@ac; end=far_&(tt>tt[far_].max()-.05*k); hi,lo=np.percentile(ax_[end],98),np.percentile(ax_[end],2); order=[th_]
+            for q in range(4): b_=end&(ax_<=hi-(hi-lo)*q/4+1e-9)&(ax_>=hi-(hi-lo)*(q+1)/4-1e-9); mid=hi-(hi-lo)*(q+.5)/4; order.append(int(np.flatnonzero(b_)[np.argmax(tt[b_]-4*np.abs(ax_[b_]-mid))]))
         J['_tips'+s]=V[hand[order]]; J['_n'+s]=len(order)
         names=['thumb','index','middle','ring','pinky']
         if len(order)!=5: print('WARNING',s,'found',len(order),'finger tips'); 
@@ -69,6 +74,12 @@ def joints(V,F,H,ov={}):
             aa=np.array([c[0] for c in C]); cc=np.array([c[1] for c in C]); f=lambda x: np.array([np.interp(x,aa,cc[:,b]) if x<=aa[-1] else cc[-1,b]+(cc[-1,b]-cc[len(cc)//2,b])/(aa[-1]-aa[len(cc)//2])*(x-aa[-1]) for b in range(3)])
             J[nme+'End'+s]=V[hand[i]]; acc=np.cumsum(ln*hk); 
             for nn,a in zip('321',acc): J[nme+nn+s]=f(a)
+        if os.environ.get('MITT'): # the other four run side by side from the row of knuckles to the tips: cut the hand across, a quarter of its width for each
+            nn_=np.cross(u,ac); dd=(Hv-wc)@nn_; no_thumb=np.linalg.norm(Hv-th0,axis=1)>.034*k; tm=max(tt[i] for i in order[1:])
+            def cut(t_,q): m_=no_thumb&(np.abs(tt-t_)<.008*k); h_,l_=np.percentile(ax_[m_],96),np.percentile(ax_[m_],4); w_=min(h_-l_,.088*k); return wc+u*t_+ac*(l_+w_*(1-(q+.5)/4))+nn_*(np.percentile(dd[m_],5)+np.percentile(dd[m_],95))/2
+            for q,nme in enumerate(names[1:]):
+                te=tt[order[q+1]]; J[nme+'End'+s]=V[hand[order[q+1]]]; L_=(.078,.084,.079,.066)[q]*k
+                for nn,f_ in(('1',1.),('2',.55),('3',.26)): J[nme+nn+s]=cut(te-L_*f_,q)
         J['hand'+s]=wc; tot=np.linalg.norm(S-wc); J['upperArm'+s]=S
         line=lambda q: S+(wc-S)*q
         el=line(.527); t2=(V-el)@u; r2=np.linalg.norm(V-el-np.outer(t2,u),axis=1); m=(np.abs(t2)<.015)&(r2<.085)&(X>.20*k); J['foreArm'+s]=ring(V[m]) if m.sum()>20 else el
@@ -95,7 +106,7 @@ def dense(V,F,n):
 if __name__=='__main__':
     ov=json.loads(sys.argv[sys.argv.index('--ov')+1]) if '--ov' in sys.argv else {}
     V,N,U,F,img=load(sys.argv[1]); H=float(sys.argv[sys.argv.index('--h')+1]) if '--h' in sys.argv else 1.80
-    k=H/np.ptp(V[:,1]); V=V*k; V[:,1]-=V[:,1].min(); V[:,0]-=np.median(V[(V[:,1]>.95)&(V[:,1]<1.4)&(np.abs(V[:,0])<.2),0]); q=np.round(V/1e-5).astype(np.int64); _,first,inv=np.unique(q,axis=0,return_index=True,return_inverse=True); inv=inv.reshape(-1); W=V[first]; FW=inv[F]; ok=(FW[:,0]!=FW[:,1])&(FW[:,1]!=FW[:,2])&(FW[:,0]!=FW[:,2]); FW=FW[ok]
+    k=H/np.ptp(V[:,1]); V=V*k; V[:,1]-=V[:,1].min(); V[:,0]-=(V[:,0].min()+V[:,0].max())/2 if os.environ.get('CENTRE')=='hands' else np.median(V[(V[:,1]>.95)&(V[:,1]<1.4)&(np.abs(V[:,0])<.2),0]); q=np.round(V/1e-5).astype(np.int64); _,first,inv=np.unique(q,axis=0,return_index=True,return_inverse=True); inv=inv.reshape(-1); W=V[first]; FW=inv[F]; ok=(FW[:,0]!=FW[:,1])&(FW[:,1]!=FW[:,2])&(FW[:,0]!=FW[:,2]); FW=FW[ok]
     DV,DF=dense(W,FW,int(os.environ.get('DENSE','0'))); J,G=joints(DV,DF,H,ov); print('verts',len(V),'welded',len(W)); 
     for s in 'LR': print(s,'tips',J['_tips'+s].round(3).tolist(),'arm',np.linalg.norm(J['upperArm'+s]-J['foreArm'+s]).round(3),np.linalg.norm(J['foreArm'+s]-J['hand'+s]).round(3))
     np.savez(sys.argv[2],V=V,N=N,U=U,F=F,W=W,FW=FW,inv=inv,names=np.array(BN),J=np.array([J[b] for b in BN]),T=np.array([TP[b] for b in BN]),P=np.array([BN.index(PAR[b]) if PAR[b] else -1 for b in BN]))

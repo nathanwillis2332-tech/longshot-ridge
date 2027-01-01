@@ -3,7 +3,7 @@ Writes public/assets/[modes/zombies/]human/loose.dat (gzip): u32 header length, 
 import json,struct,gzip,os,sys,numpy as np; from PIL import Image
 D=os.path.dirname(os.path.abspath(__file__))+'/../../../public/assets/'+('modes/zombies/' if 'zombies' in sys.argv else '')+'human/'; head={}; out=[]
 S=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); T={5126:'<f4',5120:'i1',5121:'u1',5123:'<u2',5125:'<u4'}
-for n in (['nurse','hoodie','office','fat','riot','brute','woman','man'] if 'zombies' in sys.argv else ['man0','man1','man2','man3','man4','man5','sniper']): # python3 loose.py [zombies]
+for n in sorted(f[:-4] for f in os.listdir(D) if f.endswith('.glb')): # python3 loose.py [zombies]
     b=open(D+n+'.glb','rb').read(); jl=struct.unpack_from('<I',b,12)[0]; j=json.loads(b[20:20+jl]); B=b[28+jl:]; head[n]=[]; mk=np.asarray(Image.open(D+n+'_m.webp').convert('RGB')).astype(float)/255
     def get(k):
         a=j['accessors'][k]; v=j['bufferViews'][a['bufferView']]; c={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}[a['type']]; t=np.dtype(T[a['componentType']]); st=v.get('byteStride') or c*t.itemsize; o=v.get('byteOffset',0)+a.get('byteOffset',0)

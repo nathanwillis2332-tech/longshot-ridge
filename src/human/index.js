@@ -7,6 +7,7 @@ import { aerialMaterial, clothMaterial, skinMaterial, foliageMaterial, depthMate
 import { variant, makeWarp, PLAYER, COUNT } from './outfits/variants.js';
 import { growGhillie } from './outfits/ghillie.js';
 import { loadScans, scanFactory, scanPlayer, PLAYER_BASE } from './outfits/scans.js';
+import { DONOR } from './cast.js';
 import { makeRng } from '../core/noise.js';
 import { mode } from '../core/mode.js';
 /* ctx.humans: every visible person. Parts are baked in tools/blender/human, merged here per character into 2 skinned meshes per LOD (cloth + skin). */
@@ -17,7 +18,7 @@ const onArm = (x, y, z) => (Math.abs(x) - A0.x) * D45.x + (y - A0.y) * D45.y;
 
 export default async function init(ctx) {
   const weapons = await loadWeapons(ctx).catch((e) => { console.warn('weapons failed', e); return null; }); let lib = null, tex = null;
-  const all = new Set(); let person = null, hero = null; const friends = {}, own = mode.people?.heroes(ctx); if (!ctx.params?.has('oldpeople')) try { const b = await loadScans(ctx); person = scanFactory(ctx, b); const [s] = await loadScans(ctx, own ? [{ name: own.me[1] }] : PLAYER_BASE); hero = scanPlayer(ctx, s, own ? null : b.find((x) => x.name === 'man3')); if (own && ctx.params.has('duo')) { /* the other player may be either of the two, and has wounds of his own */ const [b2] = await loadScans(ctx, [{ name: own.other[1] }]); friends[own.me[0]] = scanPlayer(ctx, s); friends[own.other[0]] = scanPlayer(ctx, b2); } } catch (e) { console.warn('people missing, using the older bodies:', String(e.stack || e).slice(0, 300)); }
+  const all = new Set(); let person = null, hero = null; const friends = {}, own = mode.people?.heroes(ctx); if (!ctx.params?.has('oldpeople')) try { const b = await loadScans(ctx); person = scanFactory(ctx, b); const [s] = await loadScans(ctx, own ? [{ name: own.me[1] }] : PLAYER_BASE); hero = scanPlayer(ctx, s, own ? null : b.find((x) => x.name === DONOR)); if (own && ctx.params.has('duo')) { /* the other player may be either of the two, and has wounds of his own */ const [b2] = await loadScans(ctx, [{ name: own.other[1] }]); friends[own.me[0]] = scanPlayer(ctx, s); friends[own.other[0]] = scanPlayer(ctx, b2); } } catch (e) { console.warn('people missing, using the older bodies:', String(e.stack || e).slice(0, 300)); }
   try {
     const t = (f, srgb, rep = false, an = 8) => ctx.assets.texture('human/' + f, { srgb, repeat: rep, aniso: an });
     if (hero) { tex = hero.grow ? { foliage: await ctx.assets.texture('human/foliage.webp', { srgb: true, repeat: false, aniso: 8, max: ctx.settings?.phone ? 1024 : 0 }) } : {}; lib = { parts: {}, outer: null }; } // the older bodies and their 150 MB of textures stay on the server

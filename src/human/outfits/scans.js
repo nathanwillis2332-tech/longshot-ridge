@@ -5,11 +5,17 @@ import { assetUrl } from '../../core/assets.js';
 import { makeRng } from '../../core/noise.js';
 import { SHADOW_LAYER0 } from '../../world/shadows.js';
 import { mode } from '../../core/mode.js';
+import { castOf, DONOR } from '../cast.js';
 const OWN = mode.people, SH = OWN?.shader;   // a mode may bring other bodies (modes/zombies/people.js)
 /* Realistic people. Each base (public/assets/human/<name>.glb + _c/_n/_m textures) is one skinned mesh in skeleton.json's rest pose, built by tools/blender/scan.
    lod0 is textured (38k), lod1/2 are welded meshes with vertex colours (alpha = region code). lods.dat adds cheaper index lists over the same vertices: 16k textured,
    4.5k coloured, and two shadow casters (4k, 1k). The level drawn follows the size on the screen (pick), not a fixed distance. Region masks let one base be re-dyed. */
-export const BASES = (OWN?.bases || ['man0', 'man3', 'man1', 'man5', 'man4', 'man2']).map((name) => ({ name }));
+const U = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+/** What the choice of bodies hangs on: with friends the room, mode and map, which all of them know; alone the seed, or chance. */
+export const castWord = (ctx) => (U.get('duo') ? `${U.get('duo').slice(0, 6).toUpperCase()}/${ctx.settings?.map || U.get('map') || ''}` : U.get('seed') || String(Date.now()));
+export const castSmall = (ctx) => !!ctx.settings.phone || ctx.settings.quality === 'low' || U.has('duo');
+/** The bodies of this match: fighters and the people of the town (human/cast.js); a mode may bring its own. Afterwards bases.town says how many of them, at the end of the list, live in the town. */
+export function bodies(ctx) { if (OWN) { const l = OWN.cast(ctx, castWord(ctx), castSmall(ctx)).map((name) => ({ name })); l.town = 0; return l; } const c = U.get('cast') ? { fighters: [DONOR, ...U.get('cast').split(',').filter((n) => n !== DONOR)], town: U.get('cast').split(',') } : castOf(castWord(ctx), castSmall(ctx)), l = [...new Set([...c.fighters, ...c.town])].map((name) => ({ name })); l.fighters = c.fighters; l.people = c.town; return l; }
 export const PLAYER_BASE = [{ name: 'sniper' }];
 const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false });
 /** Show an object to the shadow cascades a..b only: neither the camera nor the other cascades draw it. */
@@ -59,7 +65,7 @@ ${SH?.skinned ? '#ifdef USE_SKINNING\n' : ''}{ vec3 sw = uSway.xyz; float sl = l
   };
   m.customProgramCacheKey = () => (SH?.key || 'lr-person-8') + (tex ? 't' : 'v'); return m;
 }
-export async function loadScans(ctx, list = BASES) {
+export async function loadScans(ctx, list = bodies(ctx)) {
   const q = ctx.settings.quality, out = []; const [c, n, k] = ctx.settings.phone ? (q === 'low' ? [768, 512, 256] : [1024, 768, 512]) : q === 'high' ? [0, 0, 0] : q === 'medium' ? [0, 1024, 512] : [1024, 512, 512];
   lists ||= await loadLists(); loose ||= await loadLoose(); for (const b of list) {
     const g = await ctx.assets.glb('human/' + b.name + '.glb'), geo = [0, 1, 2].map((l) => { const s = g.scene.getObjectByName('lod' + l), e = s.geometry; e.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 1.7); e.boundingBox = new THREE.Box3(V3(-1, 0, -1), V3(1, 1.9, 1)); e.setAttribute('aLoose', new THREE.BufferAttribute(loose[b.name][l], 4, true)); OWN?.geometry(e, s.skeleton.bones); return e; });
@@ -67,7 +73,7 @@ export async function loadScans(ctx, list = BASES) {
     const L = lists[b.name], draw = [geo[0], relist(geo[0], L[0]), relist(geo[1], L[3]), geo[2]], cast = [relist(geo[0], L[1]), relist(geo[0], L[2])];
     out.push({ ...b, geo, draw, cast, tex: { c: await P('_c.webp', 'bc1', true, c), n: await P('_n.webp', 'bc5', false, n), m: await P('_m.webp', 'bc1', false, k) } });
   }
-  return out;
+  const of = (l) => l?.map((n) => out.find((b) => b.name === n)); out.fighters = of(list.fighters) || out; out.people = of(list.people) || out; return out;
 }
 const swayUniforms = () => ({ uSway: { value: new THREE.Vector4() }, uFlut: { value: new THREE.Vector4(.002, 0, 0, 0) } });
 /** One damped spring in world space pulls every loose edge: wind against the body's own speed, and the kick of starting and stopping. */
@@ -79,9 +85,9 @@ function spring(ctx, u, t) {
 }
 export function scanFactory(ctx, bases) {
   return function create(variant = 0, kind = false) {   // kind: true = one of the town's people, a name = that body
-    const civil = kind === true, base = bases.find((b) => b.name === kind) || bases[variant % bases.length], turn = Math.floor(variant / bases.length), R = makeRng(977 + variant * 131), pick = (a) => a[Math.floor(R() * a.length)], scale = .965 + R() * .075;
+    const civil = kind === true, set = civil ? bases.people : bases.fighters, base = bases.find((b) => b.name === kind) || set[variant % set.length], turn = Math.floor(variant / set.length), R = makeRng(977 + variant * 131), pick = (a) => a[Math.floor(R() * a.length)], scale = .965 + R() * .075;
     const dye = (k, set = civil ? BRIGHT : DYES) => { const c = pick(set); return new THREE.Vector4(c[0] * (.85 + .3 * R()), c[1] * (.85 + .3 * R()), c[2] * (.85 + .3 * R()), k); };
-    const own = turn === 0 && !civil; // the first of each base keeps the clothes it came with
+    const own = turn === 0; // the first of each base keeps the clothes it came with
     const u = { ...(OWN ? OWN.outfit(base, R, pick) : { uTop: { value: dye(own ? 0 : .80) }, uLeg: { value: dye(own ? 0 : .85, civil ? PALE : DYES) }, uScarf: { value: dye(own ? 0 : .9) }, uSkinT: { value: V3(...(own ? SKINS[0] : pick(SKINS))) }, uDusty: { value: new THREE.Vector2(.35 + .35 * R(), 0) } }), uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, ...swayUniforms() }, sway = spring(ctx, u, variant * 1.7);
     const rig = new Rig(), near = material(base.tex, u), far = material(null, u), tris = base.draw.map((g) => g.index.count / 3), sphere = new THREE.Sphere(V3(0, .9, 0), 1.7); rig.root.name = 'person-' + variant; let cur = -1, want = 1;
     const mk = (g, m, n) => { const s = new THREE.SkinnedMesh(g, m); s.name = `person${variant}-${n}`; s.castShadow = false; s.receiveShadow = true; rig.root.add(s); s.bind(rig.skeleton, new THREE.Matrix4()); s.boundingSphere = sphere; s.computeBoundingSphere = () => {}; return s; };
