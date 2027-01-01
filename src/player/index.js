@@ -101,7 +101,7 @@ export default async function init(ctx) {
     if (!clipped) { clipped = new Set(); ctx.renderer.localClippingEnabled = true; } for (const m of H.meshes || []) { const t = m.material; if (t && !clipped.has(t)) { clipped.add(t); t.clippingPlanes = [clip]; t.clipShadows = false; t.needsUpdate = true; } }
     if (a > 0.45) { clip.normal.copy(_t); clip.constant = -(_t.dot(v.eye) + 0.15 + 0.17 * g.rl); if (!leafOff) leaves(false); } else { clip.constant = 1e7; if (leafOff) leaves(true); }
   }
-  const smooth = (x) => x * x * (3 - 2 * x); function leaves(on) { leafOff = !on; H.root.traverse((o) => { if (o.isMesh && /-leaf|ghillie|antenna|pack/i.test(o.name)) { if (!on) { o.userData.mask0 ??= o.layers.mask; o.layers.set(31); } else if (o.userData.mask0 != null) o.layers.mask = o.userData.mask0; } }); }
+  const smooth = (x) => x * x * (3 - 2 * x); function leaves(on) { leafOff = !on; H.root.traverse((o) => { if (o.isMesh && /-leaf|ghillie|antenna|pack|ownhead/i.test(o.name)) { if (!on) { o.userData.mask0 ??= o.layers.mask; o.layers.set(31); } else if (o.userData.mask0 != null) o.layers.mask = o.userData.mask0; } }); }
   player.clipReady = () => sights({ a: 0 });
   function fallbackPose() {
     const rifle = player.rifle, r = H.root, t = groundTilt(player.pos.x, player.pos.z, player.bodyYaw); r.position.copy(player.pos); r.rotation.set(0, player.bodyYaw, 0, 'YXZ'); const b = H.rig.bones; H.rig.resetPose();

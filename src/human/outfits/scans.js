@@ -112,10 +112,12 @@ export function scanFactory(ctx, bases) {
 export function scanPlayer(ctx, body) {
   const u = { ...swayUniforms(), uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeg: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkinT: { value: V3(1, 1, 1) }, uDusty: { value: new THREE.Vector2(body.name === 'operator' ? .12 : .3, 0) }, uChar: { value: 0 }, uGore: { value: 0 }, uWound: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, ...OWN?.heroUniforms() };
   const near = material(body.tex, u), far = material(null, u), S = new THREE.Sphere(V3(0, .9, 0), 1.7);
+  // helmet, face and scarf are a mesh of their own: his own eye is in there when he aims, so player/index.js hides it then (its shadow stays)
+  const part = (want) => { const P = body.geo[0].attributes.position, I = body.geo[0].index.array, o = []; for (let i = 0; i < I.length; i += 3) { const y = (P.getY(I[i]) + P.getY(I[i + 1]) + P.getY(I[i + 2])) / 3, x = Math.abs(P.getX(I[i]) + P.getX(I[i + 1]) + P.getX(I[i + 2])) / 3; if ((y > 1.455 + x * .25 && x < .24) === want) o.push(I[i], I[i + 1], I[i + 2]); } return relist(body.geo[0], new I.constructor(o)); }, head = part(true), rest = part(false);
   const make = (rig, l) => {
     const mk = (g, m, cast, recv, n) => { const s = new THREE.SkinnedMesh(g, m); s.name = 'player-' + n + l; s.castShadow = cast; s.receiveShadow = recv; rig.root.add(s); s.bind(rig.skeleton, new THREE.Matrix4()); s.boundingSphere = S.clone(); s.computeBoundingSphere = () => {}; return s; };
     if (l) return [mk(body.geo[l], far, true, true, 'body')];
-    return [mk(body.geo[0], near, false, true, 'body'), castOnly(mk(body.cast[0], SHADOW_ONLY, true, false, 'shade'), 0), castOnly(mk(body.cast[1], SHADOW_ONLY, true, false, 'shade2'), 1)];
+    return [mk(rest, near, false, true, 'body'), mk(head, near, false, true, 'ownhead'), castOnly(mk(body.cast[0], SHADOW_ONLY, true, false, 'shade'), 0), castOnly(mk(body.cast[1], SHADOW_ONLY, true, false, 'shade2'), 1)];
   };
   return { make, sway: { uSway: u.uSway, uFlut: u.uFlut }, uniforms: u, materials: { near, far }, dispose() { near.dispose(); far.dispose(); } };
 }
