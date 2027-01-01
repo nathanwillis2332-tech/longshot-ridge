@@ -11,7 +11,7 @@ const OWN = mode.look.walls;   // a mode with walls of its own (colours, damage)
 export const LAYERS = ['plaster', 'brick', 'dirt', 'stone', 'concrete', 'wood', 'metal', 'alu', 'cloth', 'bark', 'reed', 'rug', ...(CITY ? [null, null, null, null, '../city/plaster', '../city/brick', '../city/asphalt', '../city/stone', '../city/roof', '../city/slate', '../city/paving', '../city/shutter', '../city/cobble', null] : JUNGLE ? [null, null, null, null, ...['litter', 'mud', 'grass', 'rock', 'thatch', 'bamboo', 'planks', 'bank', 'temple'].map((n) => '../jungle/' + n)] : OWN?.layers || [])];   // the city adds its own surfaces from 16 on; 25 is window glass, made in the shader
 const TILE = [...(OWN?.tile || [2, 1.44, 2, 2.4, 2, .8, 1]), 2, .28, 1, .8, 1, ...(CITY ? [1, 1, 1, 1, 2, 1.5, 3, 2, 2.6, 1.5, 1.8, 2, 2, 1] : JUNGLE ? [1, 1, 1, 1, 2.3, 1.9, 2, 3, 1.1, 1.6, 1.5, 2.4, 2] : OWN?.tileMore || [])];
 
-/** Scanned props (tools/blender/sites/scans.py): four pictures after all others, each with the pieces of one to three things on it. aMat.x = 204 + number, aMat.y = 4 x the surface whose grain is laid over it up close. */
+/** Scanned props (tools/blender/sites/scans.py): four pictures after all others, each with the pieces of one to three things on it. aMat.x = 76 + number (from 128 on the city folds things away, city/trim.js), aMat.y = 4 x the surface whose grain is laid over it up close. */
 const BASE = LAYERS.length; LAYERS.push('scan0', 'scan1', 'scan2', 'scan3');
 const BIG = [0, 1, 2, 3, 4, 5, 6, 7, 11, ...(CITY || JUNGLE ? [16, 17, 18, 19, 20, 21, 22, 23, 24] : OWN?.big || []), BASE, BASE + 1, BASE + 2, BASE + 3], SCAN0 = BIG.length - 4, SMALL = [8, 9, 10];            // cloth, bark and reed repeat over short distances: half size is enough
 
@@ -79,7 +79,7 @@ ${OWN ? '' : `      #ifdef SITE_HOLES
         if (w.z > 0.0) { highp vec2 u = P.xy, q = siU(L, u); vec2 t = siTB(q, L, dx.xy, dy.xy); if (dk > 0.0) t += dk * siTB(u * 5.3, L, dx.xy * 5.3, dy.xy * 5.3); r.c += w.z * siTA(q, L, dx.xy, dy.xy); r.p += w.z * vec3(t.x, t.y, 0.0); }
         return r; }`)
     .replace('#include <map_fragment>', /* glsl */`{
-      int L = vLay & 15, pt = vLay >> 6, scn = -1, gr9 = 0; vec3 mk0 = vMk; if (pt == 3 && L >= 12) { scn = L - 12; pt = 0; gr9 = int(vMk.x * 63.75 + 0.5); mk0.x = 0.0; L = gr9 == 6 ? 6 : 9; }
+      int L = vLay & 15, pt = vLay >> 6, scn = -1, gr9 = 0; vec3 mk0 = vMk; if (pt == 1 && L >= 12) { scn = L - 12; pt = 0; gr9 = int(vMk.x * 63.75 + 0.5); mk0.x = 0.0; L = gr9 == 6 ? 6 : 9; }
       #ifdef SITE_CITY
         if (pt == 1) L += 16; pt = 0; float smk = 0.0; if (L == 26) { smk = 1.0; float ex = abs(vSuv.x - 0.5) * 2.0, cv = (1.0 - vSuv.y) * (1.0 - smoothstep(0.45 + 0.3 * vSuv.y, 1.0, ex)) * 1.75 + 0.30 * (siV(vLp * vec3(3.1, 1.2, 3.1)) - 0.5); highp vec3 g3 = fract(vec3(gl_FragCoord.xyx) * 0.1031); g3 += dot(g3, g3.yzx + 33.33); if (cv < mix(0.08 + 0.84 * fract((g3.x + g3.y) * g3.z), 0.42, smoothstep(0.004, 0.016, fwidth(vSuv.y)))) discard; L = 16; }
       #endif

@@ -50,7 +50,7 @@ def enc(m,blob):
     m=reorder(sorttris(m)); m.F=m.F[tipsify(m.F.astype(np.int64),len(m.P),24)]; m=reorder(m); n=len(m.P); lo=m.P.min(0); sc=max(.0018 if (m.P.max(0)-lo).max()>4 else .0004,float((m.P.max(0)-lo).max()/65535)); q=np.round((m.P-lo)/sc).astype(np.int64)
     uv=m.UV-np.floor(m.UV.min(0)); 
     if np.abs(uv).max()>31: print('uv range',uv.max())
-    uq=np.round(np.clip(uv,0,31.9)*1024).astype(np.int64)*2; uq*=((m.L<32)|(m.L>=204))[:,None]; h={'nv':n,'nt':len(m.F),'o':[round(float(x),4) for x in lo],'s':sc,'at':len(blob)}
+    uq=np.round(np.clip(uv,0,31.9)*1024).astype(np.int64)*2; uq*=((m.L<32)|((m.L>=76)&(m.L<80)))[:,None]; h={'nv':n,'nt':len(m.F),'o':[round(float(x),4) for x in lo],'s':sc,'at':len(blob)}
     def p16(a): d=np.diff(a,prepend=0)&0xffff; blob.extend((d&255).astype(np.uint8).tobytes()); blob.extend((d>>8).astype(np.uint8).tobytes())
     def p8(a): blob.extend((np.diff(a.astype(np.int64),prepend=0)&255).astype(np.uint8).tobytes())
     for k in range(3): p16(q[:,k])

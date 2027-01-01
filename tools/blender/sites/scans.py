@@ -5,7 +5,7 @@ Work folder: <LR_TMP>/sites. `bake` needs Blender as a module (bpy); `layers` wr
 import numpy as np, sys, os, time, json, subprocess, tempfile
 HERE=os.path.dirname(os.path.abspath(__file__)); T=os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(),'sites')+os.sep; OUT=os.path.join(HERE,'../../../public/assets/sites')
 # name: layer, place on it (u0,v0,u1,v1), size x y z in metres (front +z), triangles near, middle, far, surface whose fine grain is laid over it, turn in quarter circles after straightening
-S=dict(sandbags=(0,(0,0,1,1),(2.02,.97,.68),(5200,2000,900),'cloth'),
+S=dict(sandbags=(0,(0,0,1,1),(2.02,.97,.68),(4950,2000,900),'cloth'),
  sacks=(1,(0,0,1,.5),(1.22,.66,.88),(2600,1000,420),'cloth'), firewood=(1,(0,.5,1,1),(1.66,.74,.60),(3600,1300,600),'wood'),
  rubble=(2,(0,0,1,.5),(2.1,.50,1.7),(3600,1600,700),'concrete'), hay=(2,(0,.5,1,1),(1.10,.46,.72),(2200,800,300),'reed'),
  barrel=(3,(0,0,1,.5),(.58,.885,.58),(1500,600,300),'metal'), tyre=(3,(0,.5,.5,1),(.745,.215,.745),(1400,560,240),None), jar=(3,(.5,.5,1,1),(.56,.80,.50),(1500,560,240),'concrete'))
@@ -79,12 +79,17 @@ def load(name,colour=(.5,.5,.5),dust=.35):
     from kit import M; from pack import reorder
     lay,(u0,v0,u1,v1),size,tris,det=S[name]; z=np.load(T+f'scan_{name}.npz'); P,N,F=z['P'],z['N'],z['F']; uv=z['UV']*[u1-u0,v1-v0]+[u0,v0]
     L=[F]+simplify(P,N,z['UV'],F,tris[1:]); o=[]
-    for f in L: m=M(P=P.copy(),N=N.copy(),UV=uv.copy(),F=f,L=np.full(len(P),204.+lay),MA=np.full(len(P),DET[det]/63 if det else 0.),C=np.array(colour,float),DU=np.clip(.10-P[:,1],0,.1)*10*dust,AO=np.clip(.62+P[:,1]*3,0,.985)); o.append(reorder(m))
+    for f in L: m=M(P=P.copy(),N=N.copy(),UV=uv.copy(),F=f,L=np.full(len(P),76.+lay),MA=np.full(len(P),DET[det]/63 if det else 0.),C=np.array(colour,float),DU=np.clip(.10-P[:,1],0,.1)*10*dust,AO=np.clip(.62+P[:,1]*3,0,.985)); o.append(reorder(m))
     return o
+def relight(m,want):
+    from pack import reorder
+    from kit import M
+    return reorder(M(F=simplify(m.P,m.N,m.UV,m.F,(want,))[0],**{a:getattr(m,a) for a in M.K}))
 def props():
     import kit,pack; from kit import rot,join,M
     K=(.60,.60,.60); out={}; cp=lambda L: [m.copy() for m in L]; has=lambda n: os.path.exists(T+f'scan_{n}.npz')
-    if has('sandbags'): out['sandbags']=load('sandbags',(.50,.47,.43),.55)
+    if has('sandbags'):
+        L=load('sandbags',(.50,.47,.43),.55); L[0]=relight(L[0],4900); out['sandbags']=[m.xf(sc=(1.09,1,.985)) for m in L] # 2.2 m: walls side by side reach into each other
     if has('sacks'):
         out['sacks']=load('sacks',(.50,.48,.45),.4)
         y=.425; L=[]
@@ -106,11 +111,22 @@ def props():
     if has('tyre'):
         L=load('tyre',(.46,.45,.44),.3); out['tyre']=L[:2]+[M()]; out['tyre_edf5e']=[m.at(0,-.1075,0).rx(1.2).at(0,.362,0) for m in cp(L[:2])]+[M()]; q=[(.3,.03,-.02),(2.9,-.04,.03),(4.6,.02,.04)]
         out['tyres']=[join(*[m.copy().ry(a).at(x,i*.208,z) for i,(a,x,z) in enumerate(q)]) for m in L]
+    import props as PR, kit as KT # not scans, but their farther levels used to be other stones and other branches: now they are made from the near one
+    for n,f,t in(('stones',stones,(3000,640,200)),('treeDead',PR.treeDead,(0,1100,420))):
+        KT.setq(1); KT.seed(sum(ord(ch)*(j+7) for j,ch in enumerate(n))%9973); m=f()
+        if t[0]: m=pack.reorder(M(F=simplify(m.P,m.N,m.UV,m.F,t[:1])[0],**{a:getattr(m,a) for a in M.K}))
+        KT.bake_ao(m,28); out[n]=[m]+[pack.reorder(M(F=g,**{a:getattr(m,a).copy() for a in M.K})) for g in simplify(m.P,m.N,m.UV,m.F,t[1:])]
     return out
-def patch(file):
+def stones():
+    """broken field stones of very different size, half in the ground, no two alike"""
+    from kit import rock,join,rnd; import kit; L=[]
+    for i in range(17):
+        s=.045+.15*rnd(0,1)**2.2; r=rock(s,s*rnd(.55,.95),s*rnd(.6,1.35),'concrete',np.array([.47,.40,.325])*rnd(.8,1.1),3,int(rnd(13,20)),.035,24).rx(rnd(-.7,.7)).ry(rnd(0,6.28)); r.P[:,1]-=r.P[:,1].min()+s*rnd(.25,.6); a,d=rnd(0,6.28),abs(kit.RNG.normal(0,.95)); m=r.at(d*np.cos(a),0,d*np.sin(a)); m.DU=np.clip(.06-m.P[:,1],0,.06)*9; L.append(m)
+    return join(*L)
+def patch(file,new):
     """puts the scans into a sites.dat and leaves every other shape in it as it is, byte for byte"""
     import gzip,struct; from pack import enc
-    b=gzip.open(file).read(); n=struct.unpack('<I',b[:4])[0]; H=json.loads(b[4:4+n]); bin_=b[4+n:]; new=props(); allh=sorted([h for g in('shells','props') for v in H[g].values() for h in v if h.get('nt')],key=lambda h:h['at']); end={id(h):(allh[i+1]['at'] if i+1<len(allh) else len(bin_)) for i,h in enumerate(allh)}; blob=bytearray(); was={}
+    b=gzip.open(file).read(); n=struct.unpack('<I',b[:4])[0]; H=json.loads(b[4:4+n]); bin_=b[4+n:]; allh=sorted([h for g in('shells','props') for v in H[g].values() for h in v if h.get('nt')],key=lambda h:h['at']); end={id(h):(allh[i+1]['at'] if i+1<len(allh) else len(bin_)) for i,h in enumerate(allh)}; blob=bytearray(); was={}
     for g in('shells','props'):
         for k,v in H[g].items():
             if g=='props' and k in new: was[k]=[h['nt'] for h in v]; H[g][k]=[enc(m,blob) for m in new[k]]; print(k,was[k],'->',[h['nt'] for h in H[g][k]]); continue
@@ -120,5 +136,6 @@ def patch(file):
     j=json.dumps(H,separators=(',',':')).encode(); j+=b' '*((-len(j))%4); d=gzip.compress(np.uint32(len(j)).tobytes()+j+bytes(blob),9); open(file,'wb').write(d); print(os.path.basename(file),len(b)>>10,'->',(len(blob)+len(j))>>10,'kB raw,',len(d)>>10,'kB')
 if __name__=='__main__' and sys.argv[1]=='layers': layers()
 if __name__=='__main__' and sys.argv[1]=='patch':
-    for f in sys.argv[2:]: patch(f)
+    new=props()
+    for f in sys.argv[2:]: patch(f,{k:[m.copy() for m in v] for k,v in new.items()})
 if __name__=='__main__' and sys.argv[1]=='bake': bake(sys.argv[2],sys.argv[3])
