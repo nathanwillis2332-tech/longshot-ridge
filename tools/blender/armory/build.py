@@ -5,6 +5,9 @@ REG = dict(ar=(autos.ar_core, autos.AR_CORE), ak=(autos.ak, autos.AK), smg=(auto
 for mod in ('snipers', 'launcher', 'heavy', 'props'):
     try: REG.update(__import__(mod).REG)
     except ModuleNotFoundError as e: print(e)
+import outside
+for g in outside.SKINNED:
+    if g in REG: REG[g] = (outside.core(REG[g][0], g), *REG[g][1:])   # only what the textured skin (skin.py) does not cover
 VIEW = {}
 def bake_open(m, n, maxd, angle, lift):
     """occlusion with the lid lifted away, so that the inside is lit when it opens"""
@@ -12,7 +15,7 @@ def bake_open(m, n, maxd, angle, lift):
     up = np.array([0, 2., 0]); nd = m.nodes[lift]; nd['parts'] = [(V + up, *r) for V, *r in nd['parts']]; bk = m.bake(ao_n=n, maxd=maxd, angle=angle); bk[lift]['V'] = (bk[lift]['V'] - up).astype(np.float32); return bk
 def underside(bk, zs):
     """lowest point of the gun without its legs and sling at the two cradle positions, used to lay it on a rack"""
-    V = np.concatenate([d['V'][d['M'] != WEB] for n, d in bk.items() if d['V'] is not None and n not in ('BipodL', 'BipodR', 'Magazine', 'Monopod')]); return [[z, float(V[np.abs(V[:, 2] - z) < .02][:, 1].min())] for z in zs]
+    V = np.concatenate([d['V'][d['M'] != WEB] for n, d in bk.items() if d['V'] is not None and n not in ('BipodL', 'BipodR', 'Magazine', 'Monopod')]); return [[z, float(V[np.abs(V[:, 2] - z) < .02][:, 1].min(initial=0))] for z in zs]   # (a gun with a skin: skin.py measures again)
 if __name__ == '__main__':
     a = [x for x in sys.argv[1:] if not x.startswith('--')]; fast = '--fast' in sys.argv; os.makedirs(SHOT, exist_ok=True); fn = OUT + '/sockets.json'; J = json.load(open(fn)) if os.path.exists(fn) else dict(note='metres; +Z muzzle, +Y up, +X left, origin at the pistol grip. Rest pose, weapon root space.', sockets={}, nodes={}, bounds={}, rest={}, tris={})
     for k, v in REG.items():
