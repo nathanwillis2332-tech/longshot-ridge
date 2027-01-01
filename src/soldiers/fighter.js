@@ -238,10 +238,10 @@ export class Fighter {
   /** Two peeks without a clear shot: a rocket man goes to the nearest place where the launcher is free, cover or not: first one that sees all the way to the enemy, else one with room in front of him. */
   _stepOut() {
     const D = this.dir, S = this.ctx.solids, e = this.P.threat, a0 = Math.atan2(e.x - this.pos.x, e.z - this.pos.z); this.noPeek = 0;
-    for (const all of [true, false]) for (const m of [3, 5, 8, 12, 17, 24]) for (const o of [1.2, -1.2, 0.5, -0.5, 1.9, -1.9, 3.1]) {
-      const x = this.pos.x + Math.sin(a0 + o) * m, z = this.pos.z + Math.cos(a0 + o) * m, y = D.tac.floor(x, z, this.pos.y + 1); if (Math.abs(y - this.pos.y) > 1.6 || !this.ctx.nav.free(x, z)) continue;
+    for (const wide of [false, true]) /* boxed in: look closer and farther afield before he stands there for good */ for (const all of [true, false]) for (const m of wide ? [2, 4, 6.5, 10, 14, 20, 28, 36] : [3, 5, 8, 12, 17, 24]) for (const o of wide ? [0.25, -0.25, 0.85, -0.85, 1.55, -1.55, 2.3, -2.3, 2.8, -2.8] : [1.2, -1.2, 0.5, -0.5, 1.9, -1.9, 3.1]) {
+      const x = this.pos.x + Math.sin(a0 + o) * m, z = this.pos.z + Math.cos(a0 + o) * m, y = D.tac.floor(x, z, this.pos.y + 1); if (Math.abs(y - this.pos.y) > (wide ? 4 : 1.6) || !this.ctx.nav.free(x, z)) continue;
       const l = Math.hypot(e.x - x, e.y - y - 1.42, e.z - z) || 1, n = all ? Math.max(l - 0.6, l * 0.8) : Math.min(l * 0.8, 45); let ok = true; for (const s of [0, 0.3, -0.3]) { _a.set(x + Math.cos(a0) * s, y + 1.42, z - Math.sin(a0) * s); _b.set(e.x - x, e.y - y - 1.42, e.z - z).multiplyScalar(n / l).add(_a); if (!S.clear(_a, _b)) { ok = false; break; } } if (!ok) continue;
-      const p = D.path(this.pos, { x, y, z }); if (!p?.length || p.length > 6) continue; const pos = new V3(x, y, z); this.spot = { pos, stance: 'stand', over: true, up: true, height: 'low' }; this.path = p; this.pace = 'run'; this.mode = 'run'; this.state = 'cover'; this.stuck = 0; this.S.aim = 0; this.S.weaponHold = 'ready'; this.S.look = this._estimate(); return true;
+      const p = D.path(this.pos, { x, y, z }); if (!p?.length || p.length > (wide ? 14 : 6)) continue; const pos = new V3(x, y, z); this.spot = { pos, stance: 'stand', over: true, up: true, height: 'low' }; this.path = p; this.pace = 'run'; this.mode = 'run'; this.state = 'cover'; this.stuck = 0; this.S.aim = 0; this.S.weaponHold = 'ready'; this.S.look = this._estimate(); return true;
     }
     return false;
   }
