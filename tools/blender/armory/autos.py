@@ -84,6 +84,29 @@ _f = face
 def _ringmount(m, G, x, y, z): m.add(G, STEEL, _f(lathe([(-.002, .0085), (.0018, .0085, .0008), (.0018, .0045), (-.001, .004)], 20), (np.sign(x), 0, 0), (x, y, z)), .2)
 AR = dict(socket_muzzle=(0, .062, .509), socket_eject=(-.020, .062, .062), socket_gripR=(0, 0, 0), socket_gripL=(0, .036, .235), socket_butt=(0, .026, -.333), socket_cheek=(0, .083, -.215), socket_sight=(0, .1285, -.165), socket_reticle=(0, .1285, .046), socket_magGrab=dict(parent='Magazine', pos=(0, -.085, .096)), socket_charge=dict(parent='ChargingHandle', pos=(0, .0795, -.0930)), socket_trigger=dict(parent='Trigger', pos=(0, .002, .036)))
 
+def ar_core(lod):
+    """what the textured AR (skin.py: receiver, handguard, suppressor, stock, grip, magazine in one scan-like skin) still takes from here: sight, sling, the parts that move, the inside of the magazine"""
+    l = L(lod); hi = l.hi; m = Model(); G = 'Body'; m.node(G); by = .062; top = .0890; kw = l.kw
+    if lod == 2: # far away and for the shadow: the whole gun as a few plain shapes
+        m.add(G, STEEL, lathe([(.400, 0), (.400, .0085), (.409, .0085), (.409, .0160), (.573, .0160), (.573, 0)], 10, c=(0, by, 0), **l.lk), .1); m.add(G, TANP, lathe([(.128, 0), (.128, .0235), (.398, .0235), (.398, 0)], 10, c=(0, by - .002, 0), **l.lk), .2); m.add(G, ANOD, box((0, .066, .050), (.033, .046, .160), .001, .002, **NG), .1)
+        m.add(G, TANP, extrude([(-.046, .045), (-.046, .024), (.0460, .0165), (.0460, -.004), (.1300, .002), (.1300, .045)], -.0140, .0140, .001, .002, **NG), .2); m.add(G, ANOD, lathe([(-.100, 0), (-.100, .0145), (-.040, .0145), (-.040, 0)], 8, c=(0, by, 0), **l.lk), .1); m.add(G, TANP, extrude([(-.096, .078), (-.096, .046), (-.225, -.022), (-.245, -.028), (-.247, .078)], -.0150, .0150, .001, .002, **NG), .3)
+        m.add(G, STIP, extrude([(.012, .020), (-.026, .022), (-.068, -.062), (-.030, -.078)], -.0140, .0140, .001, .002, **NG), .3); m.add(G, TANP, box((0, .098, .308), (.050, .018, .075), .001, .002, **NG), .3); m.add(G, TANP, extrude([(.235, .038), (.325, .038), (.325, .028), (.248, -.006), (.238, -.004)], -.010, .010, .001, .002, **NG), .3)
+    reddot(m, l, .1285, .0400, top)
+    m.add(G, DARK, box((0, -.0040, .1000), (.0230, .0020, .0620), .0003, .002, **NG))   # the dark well when the magazine is out
+    m.node('BoltCarrier', (0, by, .062), dict(travel=.055, axis='z', note='position.z -= travel'))
+    C = 'ChargingHandle'; m.node(C, (0, .0800, -.036), dict(travel=.070, axis='z', note='position.z -= travel'))
+    m.add(C, ANOD, extrude([(-.0210, -.0480, .003), (-.0225, -.0400, .002), (-.0090, -.0340, .002), (.0090, -.0340, .002), (.0225, -.0400, .002), (.0210, -.0480, .003)], .0775, .0840, .0012, .002, axis='y', **kw), .2)
+    if hi: m.add(C, ANOD, box((0, .0800, .010), (.0085, .0036, .09), .0006, .001), .2); [m.add(C, ANOD, box((s * .0170, .0808, -.0485), (.010, .0078, .0016), .0004, .001, **NG), .2) for s in (-1, 1)]
+    m.node('FireSelector', (0, .029, -.012), dict(axis='x', safe=0., semi=-1.571, auto=-3.1416)); m.node('Trigger', (0, .018, .028), dict(angle=.3))
+    M = 'Magazine'; m.node(M, (0, .0100, .0950)); m.add(M, TANP, box((0, .0100, .0985), (.0215, .0340, .0570), .0015, .002, **NG), .3)
+    if lod == 2: m.add(M, TANP, extrude([(.0660, -.004), (.1290, .002), (.1500, -.088), (.0920, -.108)], -.0125, .0125, .001, .002, **NG), .3)
+    if hi:
+        for s in (1, -1): m.add(M, STEEL, extrude([(.0720, .0240), (.1250, .0240), (.1240, .0330, .002), (.1000, .0365, .003), (.0780, .0365, .003), (.0720, .0320)], *sorted((s * .0092, s * .0106)), .0004, .001, **NG), .3)
+        round_(m, M, (.0030, .0340, .0715), .0530, .0046, n=14, seed=.3); round_(m, M, (-.0035, .0265, .0715), .0530, .0046, n=14, seed=.5)
+    if l.mid: sling(m, l, [(.0150, -.014, -.2280), (.0200, -.050, -.165), (.0230, -.108, -.040), (.0235, -.114, .085), (.0235, -.065, .215), (.0245, .038, .3300)], .026, 2)
+    return m
+AR_CORE = dict(socket_muzzle=(0, .062, .574), socket_eject=(-.022, .060, .078), socket_gripR=(0, 0, 0), socket_gripL=(0, .026, .262), socket_butt=(0, .030, -.247), socket_cheek=(0, .083, -.180), socket_sight=(0, .1285, -.165), socket_reticle=(0, .1285, .063), socket_magGrab=dict(parent='Magazine', pos=(0, -.085, .108)), socket_charge=dict(parent='ChargingHandle', pos=(0, .0800, -.0480)), socket_trigger=dict(parent='Trigger', pos=(0, .002, .036)))
+
 def ak(lod):
     l = L(lod); hi = l.hi; m = Model(); G = 'Body'; m.node(G); by = .060; kw, lk, n = l.kw, l.lk, l.n
     m.add(G, BLUED, lathe([(.10, .0115), (.155, .0105), (.36, .0092), (.362, .0082), (.520, .0078)], n(24), r=0, c=(0, by, 0), **lk), .1)

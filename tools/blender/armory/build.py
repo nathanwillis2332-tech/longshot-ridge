@@ -1,7 +1,7 @@
 """python3 tools/blender/armory/build.py [names] [--fast]   writes public/assets/armory/*.glb and sockets.json"""
 import time; from core import *
 import autos
-REG = dict(ar=(autos.ar, autos.AR), ak=(autos.ak, autos.AK), smg=(autos.smg, autos.SMG))
+REG = dict(ar=(autos.ar_core, autos.AR_CORE), ak=(autos.ak, autos.AK), smg=(autos.smg, autos.SMG))
 for mod in ('snipers', 'launcher', 'heavy', 'props'):
     try: REG.update(__import__(mod).REG)
     except ModuleNotFoundError as e: print(e)
@@ -26,4 +26,4 @@ if __name__ == '__main__':
         if '--view' in sys.argv: preview(Ls[0], f'{SHOT}/{k}_L.png', (1, .18, .2), size=(1300, 600)); preview(Ls[0], f'{SHOT}/{k}_R.png', (-1, .25, -.2), size=(1300, 600))
         print(k, round(time.time() - t, 1), 's')
     import tempfile; mo = os.environ.get('MESHOPT') or os.path.join(os.environ.get('LR_TMP') or tempfile.gettempdir(), 'mo/node_modules/meshoptimizer/index.js')
-    if os.path.exists(mo) and '--raw' not in sys.argv: import subprocess, glob; print(subprocess.run(['node', os.path.join(HERE, 'pack.mjs'), *sorted(glob.glob(OUT + '/*.glb'))], env={**os.environ, 'MESHOPT': mo}, capture_output=True, text=True))
+    if os.path.exists(mo) and '--raw' not in sys.argv: import subprocess, glob; print(subprocess.run(['node', os.path.join(HERE, 'pack.mjs'), *sorted(f for f in glob.glob(OUT + '/*.glb') if not f.endswith('_skin.glb'))], env={**os.environ, 'MESHOPT': mo}, capture_output=True, text=True))

@@ -71,4 +71,4 @@ def main():
     j['bufferViews'][iv]={'buffer':0,'byteOffset':len(B),'byteLength':len(d)}; im=next(i for i in j['images'] if i.get('bufferView')==iv); im['mimeType']='image/jpeg'; B.extend(d)
     while len(B)%4: B.append(0)
     j['buffers']=[{'byteLength':len(B)}]; t=json.dumps(j).encode(); t+=b' '*(-len(t)%4); open(dst,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(t)+len(B))+struct.pack('<I4s',len(t),b'JSON')+t+struct.pack('<I4s',len(B),b'BIN\0')+bytes(B))
-main()
+if __name__=='__main__': main()
