@@ -6,7 +6,7 @@ import sys, os, json, numpy as np; from core import *; import core as C
 KEEP = dict(
     ak=lambda y0, y1, z0, z1: z0 > .085 and z1 < .155 and y1 > .0915 or z0 > .455 and y1 > .1, smg=lambda y0, y1, z0, z1: y1 > .0765, dmr=lambda y0, y1, z0, z1: y1 > .1, amr=lambda y0, y1, z0, z1: z0 > .39 and y1 > .135 or y1 > .165,
     shotgun=lambda y0, y1, z0, z1: y1 > .105, lmg5=lambda y0, y1, z0, z1: y1 > .125, mmg=lambda y0, y1, z0, z1: y1 > .1195, gl=lambda y0, y1, z0, z1: y1 > .17, rpg=lambda y0, y1, z0, z1: y1 > .137 or y0 > .095 and y1 > .13, sniper=lambda y0, y1, z0, z1: y1 > .1)
-SKINNED = ('sniper', 'ak', 'smg', 'dmr', 'amr')  # guns that wear a finished skin; the builders ask here
+SKINNED = ('sniper', 'ak', 'smg', 'dmr', 'amr', 'shotgun', 'lmg5', 'mmg', 'gl', 'rpg')  # guns that wear a finished skin; the builders ask here
 SOFT = {WRAP, JUTE, TAPE}
 STAY = {'scope', 'reddot', 'sling'}; GO = {'tape', 'tails', 'wrap'}; WHOLE = dict(gl=('Magazine',), rpg=('Rocket',))  # parts that stay modelled altogether
 def tagged(fn, lod):

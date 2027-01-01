@@ -11,7 +11,7 @@ const FILES = { sniper: 'sniper', carbine: 'carbine', carbineA: 'carbine', carbi
 const ARMORY = ['lmg5', 'mmg', 'shotgun', 'gl', 'round40', 'casing12', 'casing40', 'dmr', 'amr', 'ar', 'ak', 'smg', 'rpg', 'rocket', 'frag', 'ammoCrate', 'ammoTin', 'weaponRack', 'casing9', 'casing556', 'casing762', 'casing762r', 'casing50'];
 for (const k of ARMORY) FILES[k] = k;
 /** Guns whose outside is a textured skin (tools/blender/armory/skin.py: <gun>_skin.glb and three pictures). <gun>.glb keeps the sight, the sling, what moves, the sockets, and as level 2 a plain whole gun for far away and for the shadow. */
-const SKINS = ['ar', 'sniper', 'ak', 'smg', 'dmr', 'amr'];
+const SKINS = ['ar', 'sniper', 'ak', 'smg', 'dmr', 'amr', 'shotgun', 'lmg5', 'mmg', 'gl', 'rpg'];
 // 16 blued 17 tan polymer 18 stamped steel 19 pine 20 laminated wood 21 olive paint on steel 22 cardboard 23 stippled polymer 24 tape 25 rust 26 rope 27 tan coating on metal
 //            0 steel          1 chassis        2 rubber         3 polymer         4 brass          5 copper         6 glass  7 wrap           8 wood           9 bright          10 anodised       11 webbing       12 olive          13 jute            14 dark
 const BASE = [[.118, .117, .116], [.225, .190, .132], [.024, .024, .024], [.030, .030, .029], [.52, .36, .13], [.46, .21, .10], [.02, .03, .04], [.205, .180, .112], [.120, .064, .032], [.46, .45, .43], [.060, .061, .064], [.082, .076, .050], [.098, .108, .062], [.215, .168, .098], [.004, .004, .004], [.50, .46, .385],
