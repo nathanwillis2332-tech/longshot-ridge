@@ -150,7 +150,7 @@ def build(lod=0):
             m.add(nm, ANOD, box(piv + sp * .135 + np.array([0, 0, .010]), (.006, .012, .007), .001, .002))
     # --- sling, cloth wraps and tape
     if lod < 2:
-        sl = spline([(.018, .020, -.310), (.030, -.030, -.255), (.043, -.090, -.130), (.047, -.116, .040), (.044, -.098, .220), (.036, -.040, .370), (.029, .016, .440)], 60 if hi else 14); nr = np.tile([1., .12, 0], (len(sl), 1)); nr[:, 0] += .15 * np.sin(np.linspace(0, 9, len(sl))); nr[:, 1] += .25 * np.sin(np.linspace(0, 7, len(sl))); m.add(G, WEB, ribbon(sl, nr, .028, .0018, .01, 3), .2)
+        sl = spline([(.018, .020, -.310), (.034, -.004, -.255), (.045, -.034, -.130), (.047, -.047, .040), (.044, -.040, .220), (.038, -.011, .370), (.029, .016, .440)], 60 if hi else 14); nr = np.tile([1., .12, 0], (len(sl), 1)); nr[:, 0] += .15 * np.sin(np.linspace(0, 9, len(sl))); nr[:, 1] += .25 * np.sin(np.linspace(0, 7, len(sl))); m.add(G, WEB, ribbon(sl, nr, .028, .0018, .01, 3), .2)
         if hi:
             for i, k in ((8, .034), (49, .034)): p = sl[i]; d = sl[i + 1] - sl[i - 1]; an = np.arctan2(d[1], d[2]); m.add(G, STEEL, move(box((0, 0, 0), (.005, .036, .016), .001, .003), p, rx=-an))
             for p in (sl[0], sl[-1]): a = np.linspace(0, 2 * np.pi, 15); m.add(G, STEEL, tube(np.stack([p[0] - .004 + 0 * a, p[1] + .016 * np.cos(a), p[2] + .010 * np.sin(a)], 1), .0018, 7, cap=False, up=(1, 0, 0)))
