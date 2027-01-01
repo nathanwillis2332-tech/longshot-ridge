@@ -17,7 +17,7 @@ export default defineConfig({
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 6000, modulePreload: false,
     // Few and big files. The start page and a mode's light values must stay out of `game`: they are read before it (src/core/mode.js).
     rollupOptions: { output: { codeSplitting: { groups: [
-      { name: 'mode', test: /[\\/]src[\\/](core[\\/](mode|map)|net[\\/](door|room|address))\.js/, priority: 40 },   // with the way to the room of two players, which comes before the game too
+      { name: 'mode', test: /[\\/]src[\\/](core[\\/](mode|map)|human[\\/]cast|net[\\/](door|room|address))\.js/, priority: 40 },   // with the way to the room of two players, which comes before the game too, and the list of bodies, which the values of Zombies read
       { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 30 },
       { name: 'game', test: /[\\/]src[\\/](?!(main|game)\.js|modes[\\/]|soldiers[\\/]|net[\\/])/, priority: 20 },
       { name: 'soldiers', test: /[\\/]src[\\/]soldiers[\\/](?!duo\.js|crew\.js)/, priority: 10 },
