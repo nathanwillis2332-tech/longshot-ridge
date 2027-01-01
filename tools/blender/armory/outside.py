@@ -5,8 +5,9 @@ KEEP: which parts of Body stay, told by their box (y1 = top, y0 = bottom, z0 z1 
 import sys, os, json, numpy as np; from core import *; import core as C
 KEEP = dict(
     ak=lambda y0, y1, z0, z1: z0 > .085 and z1 < .155 and y1 > .0915 or z0 > .455 and y1 > .1, smg=lambda y0, y1, z0, z1: y1 > .0765, dmr=lambda y0, y1, z0, z1: y1 > .1, amr=lambda y0, y1, z0, z1: z0 > .39 and y1 > .135 or y1 > .165,
-    shotgun=lambda y0, y1, z0, z1: y1 > .105, lmg5=lambda y0, y1, z0, z1: y1 > .125, mmg=lambda y0, y1, z0, z1: y1 > .1195, gl=lambda y0, y1, z0, z1: y1 > .17, rpg=lambda y0, y1, z0, z1: y1 > .137 or y0 > .095 and y1 > .13, sniper=lambda y0, y1, z0, z1: y1 > .1)
+    shotgun=lambda y0, y1, z0, z1: y1 > .105, lmg5=lambda y0, y1, z0, z1: y1 > .125 or y0 > .078 and y1 > .089 and z1 < .34, mmg=lambda y0, y1, z0, z1: y1 > .1195 or y0 > .0865 and z1 < .21 or y0 > .094 and z0 > .30, gl=lambda y0, y1, z0, z1: y1 > .17, rpg=lambda y0, y1, z0, z1: y1 > .137 or y0 > .095 and y1 > .13, sniper=lambda y0, y1, z0, z1: y1 > .1)
 SKINNED = ('sniper', 'ak', 'smg', 'dmr', 'amr', 'shotgun', 'lmg5', 'mmg', 'gl', 'rpg')  # guns that wear a finished skin; the builders ask here
+BOX = dict(lmg5=.42, mmg=.42)
 SOFT = {WRAP, JUTE, TAPE}
 STAY = {'scope', 'reddot', 'sling'}; GO = {'tape', 'tails', 'wrap'}; WHOLE = dict(gl=('Magazine',), rpg=('Rocket',))  # parts that stay modelled altogether
 def tagged(fn, lod):
@@ -34,7 +35,10 @@ def parts(fn, gun, lod=0):
     return M, tags, out
 def core(fn, gun):
     def f(lod):
-        if lod == 2: return fn(2)
+        if lod == 2:   # this level casts the shadow at every distance: an ammunition box wider than the new one would lay the new one in its own shadow
+            M = fn(2)
+            if gun in BOX: d = (M[0] if isinstance(M, tuple) else M).nodes['Magazine']; A = np.concatenate([np.asarray(p[0]) for p in d['parts']]); c = (A.min(0) + A.max(0)) / 2; d['parts'] = [((np.asarray(V, float) - c * [0, 1, 1]) * [BOX[gun], .96, .94] + c * [0, 1, 1], *r) for V, *r in d['parts']]
+            return M
         M, tags, keep = parts(fn, gun, lod); o = Model()
         for n in M.order:
             d = M.nodes[n]; o.node(n, d['pivot'], d['extras'], d['parent']); mag = n == 'Magazine' and n not in WHOLE.get(gun, ())
