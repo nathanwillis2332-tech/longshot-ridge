@@ -16,7 +16,7 @@ export const Orders = {
   _here() { const p = this.o.place; if (this.cycles || !p || this._how().team < 2 || p.type === 'street' || flat(p, this.pos) > 1.5 || Math.abs(p.y - this.pos.y) > 1) return false; const s = this.ctx.places?.spot(p, this.P.threat); return s ? this._take(s) : false; },
   _inTeam() { const T = this.team; return !!T && T.how.team > 1 && T.alive() > 1 && !T.back && this.role !== 'flank' && !this.dir.endgame; },
   /** May he run on now? In a team only when it is the turn of his pair, once. */
-  _turn() { return !this._inTeam() || this.team.may(this, this.dir.time); },
+  _myTurn() { return !this._inTeam() || this.team.may(this, this.dir.time); },
   /** He has a place that will do, and it is not his turn. */
   _waits() { const s = this.spot; return !!s && !s.wait && !!this.cycles && (this.role === 'there' || (this._inTeam() && !this.team.turn(this))) && s.pos.distanceTo(this.pos) < 1.2 && this.heat <= 1.5; },
   /** Out of his sight a few steps from here until it is his turn. */

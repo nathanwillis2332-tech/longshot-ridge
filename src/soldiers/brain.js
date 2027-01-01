@@ -23,7 +23,7 @@ export const PLACE = sel('choose a place',
   when('his team moves up', (f) => !!f.team?.push && f.cycles > 0 && !f.role && f.P.d > f._how().keep, act('next cover nearer to him', (f) => f._doBound())),
   when('houses near', (f) => f.P.stage === 0 && f._likesHouses(), act('take a window or roof', (f) => f._doHouse())),
   act('take cover', (f) => f._doCover()),
-  when('he cannot be seen from here', (f) => f.P.d < 240 && !f.sees && f._turn(), act('move up', (f) => f._advance(f.P.threat))),
+  when('he cannot be seen from here', (f) => f.P.d < 240 && !f.sees && f._myTurn(), act('move up', (f) => f._advance(f.P.threat))),
   when('the others go first', (f) => f.P.d < 240 && f._inTeam() && !f.sees, act('wait behind something', (f) => f._doWait())),
   act('fight in the open', (f) => f._doOpen(false)));
 
