@@ -21,7 +21,7 @@ import { Assault } from './assault.js';
 import { Wounds } from './wounds.js';
 import { ROLES, dress, armour, lob } from './roles.js';
 import { Orders } from './orders.js';
-import { Charge, strikes } from './charge.js';
+import { Charge, strikes, meets } from './charge.js';
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SPD = { walk: 1.3, jog: 3.0, run: 4.7, sneak: 1.75, side: 1.6 };
 
@@ -59,7 +59,7 @@ export class Fighter {
 
   // ------------------------------------------------------------------ damage
   raycast(o, d, max, mode) {
-    if (this.benched || this.pieces) return null; if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; const h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0.02 + Math.min(0.03, o.distanceTo(this.pos) * 0.00005)); if (!h) return null;
+    if (this.benched || this.pieces) return null; if (mode === 'camera' || (this.ragdoll && mode !== 'range' && this.ragdoll.t < 0.02)) return null; let h = this.vol.cast(o, d, max, null, mode === 'range' ? 0.05 : 0.02 + Math.min(0.03, o.distanceTo(this.pos) * 0.00005)); if (this.pack && this.alive) { const t = meets(this, o, d, max); if (t != null && (!h || t < h.t)) h = { t, point: o.clone().addScaledVector(d, t), normal: d.clone().negate(), part: 'torso', bone: 'upperChest' }; } if (!h) return null;
     return { t: h.t, point: h.point, normal: h.normal, surface: h.part === 'head' ? 'body' : 'cloth', owner: this, part: h.part, bone: h.bone, pass: h.part === 'arm' ? 0.6 : 0.3, onHit: (info) => this.onHit(info, h) };
   }
   onHit(info, h) {

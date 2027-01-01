@@ -8,7 +8,7 @@ AMMO.charge ||= { ...AMMO.frag, fuse: 4.2, dmg: 230, radius: 3.6, blastR: 13, fr
 const AT = [0, -0.1, -0.27], SIZE = 0.60, NEAR = 0.27;
 let model = null;
 /** Read once while the game loads. */
-export async function loadPack(ctx) { if (model) return model; const g = await ctx.assets.glb('human/charge.glb'); let m = null; g.scene.traverse((o) => { if (o.isMesh) m = o; }); m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, s = SIZE / (b.max.y - b.min.y), geo = m.geometry.clone().translate(0, -(b.max.y + b.min.y) / 2, -(b.max.z + b.min.z) / 2).scale(s, s, s), mat = m.material; mat.side = THREE.FrontSide; mat.roughness = 1; mat.metalness = 1; const lamp = new THREE.MeshBasicMaterial({ color: 0xff2a18 }); return (model = { geo, mat, lamp, bulb: new THREE.SphereGeometry(0.02, 8, 6), top: SIZE / 2 }); }
+export async function loadPack(ctx) { if (model) return model; const g = await ctx.assets.glb('human/charge.glb'); let m = null; g.scene.traverse((o) => { if (o.isMesh) m = o; }); m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, s = SIZE / (b.max.y - b.min.y), geo = m.geometry.clone().translate(0, -(b.max.y + b.min.y) / 2, -(b.max.z + b.min.z) / 2).scale(s, s, s), mat = m.material; mat.side = THREE.FrontSide; mat.roughness = 1; mat.metalness = 1; const lamp = new THREE.MeshBasicMaterial({ color: 0xff2a18 }); model = { geo, mat, lamp, bulb: new THREE.SphereGeometry(0.02, 8, 6), top: SIZE / 2 }; const w = packMesh(); w.visible = false; w.name = 'charge-ready'; ctx.scene.add(w); /* hidden, so that core/warm.js prepares its shaders while the game loads */ return model; }
 export function packMesh() { const o = new THREE.Group(); o.name = 'charge'; if (!model) return o; const m = new THREE.Mesh(model.geo, model.mat), l = new THREE.Mesh(model.bulb, model.lamp); m.castShadow = m.receiveShadow = true; l.position.set(0, model.top - 0.006, 0.075); l.name = 'Lamp'; o.add(m, l); return o; }
 /** On his back, or off it. */
 export function wear(f, on) { f.packOn?.removeFromParent(); f.packOn = null; f.pack = !!on; if (!on) return; const B = f.rig?.bones; if (!B?.upperChest) return; const m = packMesh(); m.position.set(...AT); m.rotation.x = 0.06; B.upperChest.add(m); f.packOn = m; }
@@ -16,11 +16,13 @@ export function wear(f, on) { f.packOn?.removeFromParent(); f.packOn = null; f.p
 const shed = (f) => { wear(f, false); f.worn = 'shed'; };
 /** The middle of the pack in the world. */
 const middle = (f, out) => (f.packOn ? f.packOn.getWorldPosition(out) : out.copy(f.pos).setY(f.pos.y + 1.2));
+/** Distance along a ray to the pack, or null: it stands out from him at the back and the sides, where there is no body to hit. */
+export function meets(f, o, d, max) { if (!f.pack || !f.packOn) return null; middle(f, _p); const t = _q.subVectors(_p, o).dot(d); if (t < 0 || t > max + 0.3) return null; const r2 = _q.addScaledVector(d, -t).lengthSq(), R = 0.25; if (r2 > R * R) return null; const at = t - Math.sqrt(R * R - r2); return at > 0 && at < max ? at : null; }
 /** Does a round with this way through the world meet the pack? Seen from behind and from the side it is bigger than he is; from in front the round has to go through him. */
 export function strikes(f, point, dir) { if (!f.pack) return false; middle(f, _p); _d.copy(dir).normalize(); const t = _q.subVectors(_p, point).dot(_d); return _q.addScaledVector(_d, -t).length() < NEAR && t > -0.45 && t < 0.75; }
 export const Charge = {
   /** Something hit the pack (or he was blown up with it): it goes off where he is. */
-  _packOff(by = 'player', wait = 0.02) { if (!this.pack) return; this.pack = false; const at = middle(this, new V3()).clone(), D = this.dir; D.later(wait, () => { if (this.packOn) middle(this, at); shed(this); this.ctx.combat?.explode?.({ pos: at, ammo: 'charge', shooter: by }); }); },
+  _packOff(by = 'player', wait = 0.02) { if (!this.pack || this.puppet) return; /* a friend's machine only reports the hit: the host lets it go off */ this.pack = false; const at = middle(this, new V3()).clone(), D = this.dir; D.later(wait, () => { if (this.packOn) middle(this, at); shed(this); this.ctx.combat?.explode?.({ pos: at, ammo: 'charge', shooter: by }); }); },
   /** Is it his turn to run? One after the other, and only when he can get there. */
   _mayCharge() { const k = this.squad.known, D = this.dir; if (!this.pack || this.seat || this.puppet || this.wounds > 1 || this.S.limp || !k || k.err > 14 || D.playerDown || D.time < 10) return false; if (this.mode === 'charge') return true; if (D.charger?.alive && D.charger !== this && D.charger.pack && D.charger.mode === 'charge') return false; return k.pos.distanceTo(this.pos) < 150 && D.time - k.t < 15 && D.time > (this.chargeAt || 0); },
   _charge(dt) {
