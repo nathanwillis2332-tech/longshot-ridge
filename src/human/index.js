@@ -7,7 +7,6 @@ import { aerialMaterial, clothMaterial, skinMaterial, foliageMaterial, depthMate
 import { variant, makeWarp, PLAYER, COUNT } from './outfits/variants.js';
 import { growGhillie } from './outfits/ghillie.js';
 import { loadScans, scanFactory, scanPlayer, PLAYER_BASE } from './outfits/scans.js';
-import { DONOR } from './cast.js';
 import { makeRng } from '../core/noise.js';
 import { mode } from '../core/mode.js';
 /* ctx.humans: every visible person. Parts are baked in tools/blender/human, merged here per character into 2 skinned meshes per LOD (cloth + skin). */

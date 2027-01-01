@@ -107,6 +107,8 @@ Pictures land in `shots/`. Without `--base` they use the development server (`np
 | `fx/bake/*.py` | make the smoke and fire pictures |
 | `fx2/seq`, `misc`, `streamers`, `perf`, `reset` | explosions at three distances, strikes by surface, blowing sand; cost and leftovers |
 | `audio/browser`, `phone`, `render` (last two node), `analyze.py` | every sound by name; loudness on a phone speaker; sounds as files, and their measurement |
+| `player/ownhead` (all modes, runs with the others) | his own helmet is out of the picture while he aims and back afterwards: five guns, three stances |
+| `armory/models.test` (node, runs with the others) | no gun or item has slivers between its parts; textured guns are complete |
 | `audio/steps` (all modes, runs with the others) | footsteps on sand, dirt and leaves are the recordings and hold no ringing tones, which are heard as water; the wind does not rise when he walks |
 | `audio/phone48k` (node) | start by one tap with a 48 kHz sound card: `node tools/tests/audio/phone48k.mjs <port or address> <word> <mode>` |
 | `quality/views` | fixed views on every map: draw calls, triangles, pictures, to lay two builds side by side (`OUT=before PEOPLE=0 PICS=0`); `LOOK=1` takes places close to walls, windows and ground instead |

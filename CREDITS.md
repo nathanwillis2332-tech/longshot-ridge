@@ -68,13 +68,15 @@ The six people, the camel and the donkey were generated for this game with Higgs
 
 Twelve more bodies (trader, elder, baker, mechanic, captain, scout, gunner, runner; granny, gaunt, worker, fireman) and the bomb runner's pack (`human/charge.glb`) were made on 31 December 2026 the same way: views drawn with Nano Banana 3, models with Hunyuan3D 3.1, both by way of Higgsfield from the owner's account; fitted by `tools/blender/scan/people.sh` and `prop.py`. No real person was the model for any of them.
 
+The player's soldier (`human/operator`) and the outside of the AR (`armory/ar_skin`) were made the same way on 1 January 2027: views drawn with Nano Banana 3, models with Hunyuan3D 3.1, by way of Higgsfield from the owner's account; fitted by `tools/blender/scan/project.py`, `people.sh` and `tools/blender/armory/skin.py`. Invented gear, no real person, unit, brand or badge was the model.
+
 Eight props (sandbag wall, sacks, straw bale, tyre, clay jar, oil drum, rubble, firewood; `sites/scan0..3`) were made the same way on 31 December 2026: a picture each with Nano Banana 3, a model each with Hunyuan3D 3.1, both by way of Higgsfield from the owner's account, then reduced, unwrapped and baked in Blender. The numbers engraved on the guns are invented.
 
 ## Made for this game
 
 Footsteps on sand, dirt and leaves (`public/assets/sound/steps.dat`): generated for this game with the Mirelo sound model through the owner's Higgsfield account (1 January 2027), cut by `tools/audio/steps.py`. No library recording is used.
 
-Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and textures not listed above were made in code and in Blender (scripts in `tools/blender` and `tools/textures`). All sounds are synthesised in the browser (`src/audio/synth.js`); no recordings are used.
+Buildings, trucks, guns, props, plants, rocks, terrain, animation, effects and textures not listed above were made in code and in Blender (scripts in `tools/blender` and `tools/textures`). All other sounds are synthesised in the browser (`src/audio/synth.js`).
 
 ## Software
 

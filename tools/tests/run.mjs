@@ -16,7 +16,7 @@ const PAGE = [
   { f: 'world/day', m: ALL }, { f: 'world/day', m: M, u: '?map=city&seed=7' }, { f: 'world/day', m: W, u: '?map=jungle&seed=7' },
   { f: 'animals/all', m: M }, { f: 'enemies/rocketview', m: M, show: /^ +place \d/ }, { f: 'enemies/pressure', m: M }, { f: 'civilians/town', m: M }, { f: 'sites/route', m: M }, { f: 'weapons/crate', m: M }, { f: 'weapons/heavy', m: M },
   { f: 'audio/cover', m: M, u: G }, { f: 'audio/mix', m: M, u: G, tries: 2 }, { f: 'audio/noworker', m: M, u: G }, { f: 'audio/steps', m: ALL, u: G },
-  { f: 'combat/aim', m: M, u: G + '&aim=1', w: 640, h: 360 }, { f: 'combat/guns', m: M }, { f: 'combat/items', m: M }, { f: 'combat/recoil', m: M, u: G }, { f: 'combat/pc', m: M, u: G + '&overlay=1', w: 1280, h: 720 },
+  { f: 'combat/aim', m: M, u: G + '&aim=1', w: 640, h: 360 }, { f: 'combat/guns', m: M }, { f: 'combat/items', m: M }, { f: 'player/ownhead', m: ALL, u: G }, { f: 'combat/recoil', m: M, u: G }, { f: 'combat/pc', m: M, u: G + '&overlay=1', w: 1280, h: 720 },
   { f: 'combat/scope', m: M, u: '?touch=1&god=1&seed=5&help=0&aim=0', w: 844, h: 390 }, { f: 'combat/touch', m: M, u: '?touch=1&god=1&seed=5&overlay=1', w: 844, h: 390 }, { f: 'touch/layout', m: ALL, u: '?touch=1&god=1&seed=5', w: 844, h: 340 },
   { f: 'fx/freeze', m: ALL, q: 'high', u: '?phone=1&seed=3', w: 393, h: 760, touch: true },
   { f: 'fx/fight', m: ALL, q: 'high', u: '?phone=1&seed=3', w: 393, h: 760, touch: true, limit: 900 },
